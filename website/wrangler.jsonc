@@ -1,0 +1,11 @@
+{
+  "name": "multi-ai-website",
+  "compatibility_date": "2026-12-01",
+  "routes": [
+    { "pattern": "multi-ai.app", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "./",
+    "not_found_handling": "404-page"
+  }
+}
