@@ -2535,6 +2535,47 @@ const GROUP_SKILL_PRESETS: Array<Omit<GroupSharedSkill, "id" | "enabled">> = [
 const BUILTIN_BRAIN_AGENT_ID = "00000000-0000-4000-8000-000000000b01";
 const MOBILE_BRAIN_AGENT_ID = "00000000-0000-4000-8000-000000000b02";
 
+// cc-switch 支持的官方模型厂商（OpenAI 兼容端点）与本地推理服务。
+// 仅收录稳定、可靠的官方厂商；中转/聚合类服务未纳入，可用「自定义」手动配置。
+const CC_API_VENDOR_PRESETS: Array<{
+  presetId: string;
+  label: string;
+  baseUrl: string;
+  model: string;
+  supportsVision: boolean;
+}> = [
+  // 国内官方模型厂商
+  { presetId: "zhipu", label: "智谱 GLM", baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4.6", supportsVision: true },
+  { presetId: "kimi", label: "Kimi", baseUrl: "https://api.moonshot.cn/v1", model: "kimi-k2-0711", supportsVision: false },
+  { presetId: "minimax", label: "MiniMax", baseUrl: "https://api.minimaxi.com/v1", model: "MiniMax-M2.1", supportsVision: true },
+  { presetId: "stepfun", label: "StepFun", baseUrl: "https://api.stepfun.com/v1", model: "step-2-16k", supportsVision: true },
+  { presetId: "qwen", label: "千问", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus", supportsVision: true },
+  { presetId: "siliconflow", label: "SiliconFlow", baseUrl: "https://api.siliconflow.cn/v1", model: "Qwen/Qwen3-Coder-480B-A35B-Instruct", supportsVision: true },
+  { presetId: "volcengine", label: "火山方舟", baseUrl: "https://ark.cn-beijing.volces.com/api/v3", model: "doubao-seed-1-6-250615", supportsVision: true },
+  { presetId: "hunyuan", label: "腾讯混元", baseUrl: "https://api.hunyuan.cloud.tencent.com/v1", model: "hunyuan-turbos-latest", supportsVision: true },
+  { presetId: "qianfan", label: "百度千帆", baseUrl: "https://qianfan.baidubce.com/v2", model: "ernie-4.5-turbo-128k", supportsVision: true },
+  { presetId: "mimo", label: "小米 MiMo", baseUrl: "https://api.xiaomimimo.com/v1", model: "MiMo-7B-RL", supportsVision: true },
+  { presetId: "longcat", label: "Longcat", baseUrl: "https://api.longcat.chat/openai/v1", model: "LongCat-Flash-Chat", supportsVision: false },
+  { presetId: "modelscope", label: "ModelScope", baseUrl: "https://api-inference.modelscope.cn/v1", model: "Qwen/Qwen2.5-72B-Instruct", supportsVision: false },
+  { presetId: "ollama_cloud", label: "Ollama Cloud", baseUrl: "https://ollama.com/v1", model: "llama3.3", supportsVision: false },
+  // 海外官方模型厂商
+  { presetId: "nvidia", label: "NVIDIA NIM", baseUrl: "https://integrate.api.nvidia.com/v1", model: "meta/llama-3.3-70b-instruct", supportsVision: false },
+  { presetId: "groq", label: "Groq", baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile", supportsVision: false },
+  { presetId: "mistral", label: "Mistral AI", baseUrl: "https://api.mistral.ai/v1", model: "mistral-large-latest", supportsVision: false },
+  { presetId: "xai", label: "xAI (Grok)", baseUrl: "https://api.x.ai/v1", model: "grok-3", supportsVision: true },
+  { presetId: "deepinfra", label: "DeepInfra", baseUrl: "https://api.deepinfra.com/v1", model: "meta-llama/Meta-Llama-3.3-70B-Instruct", supportsVision: false },
+  { presetId: "fireworks", label: "Fireworks AI", baseUrl: "https://api.fireworks.ai/inference/v1", model: "accounts/fireworks/models/llama-v3p3-70b-instruct", supportsVision: false },
+  { presetId: "novita", label: "Novita AI", baseUrl: "https://api.novita.ai/openai/v1", model: "meta-llama/llama-3.3-70b-instruct", supportsVision: false },
+  { presetId: "sambanova", label: "SambaNova", baseUrl: "https://api.sambanova.ai/v1", model: "Meta-Llama-3.3-70B-Instruct", supportsVision: false },
+  { presetId: "huggingface", label: "Hugging Face", baseUrl: "https://router.huggingface.co/v1", model: "meta-llama/Llama-3.3-70B-Instruct", supportsVision: false },
+  { presetId: "vercel", label: "Vercel AI Gateway", baseUrl: "https://ai-gateway.vercel.sh/v1", model: "openai/gpt-4o", supportsVision: true },
+  { presetId: "meta", label: "Meta Model API", baseUrl: "https://api.meta.ai/v1", model: "Llama-4-Maverick", supportsVision: true },
+  // 本地推理服务
+  { presetId: "lmstudio", label: "LM Studio 本地", baseUrl: "http://127.0.0.1:1234/v1", model: "", supportsVision: true },
+  { presetId: "vllm", label: "vLLM 本地", baseUrl: "http://127.0.0.1:8000/v1", model: "", supportsVision: true },
+  { presetId: "llamacpp", label: "llama.cpp 本地", baseUrl: "http://127.0.0.1:8080/v1", model: "", supportsVision: false },
+];
+
 const BRAIN_MODEL_PRESETS: Array<{
   presetId: string;
   label: string;
@@ -2591,6 +2632,14 @@ const BRAIN_MODEL_PRESETS: Array<{
     model: "qwen2.5vl:7b",
     supportsVision: true,
   },
+  ...CC_API_VENDOR_PRESETS.map((v) => ({
+    presetId: v.presetId,
+    label: v.label,
+    name: "内置大脑",
+    baseUrl: v.baseUrl,
+    model: v.model,
+    supportsVision: v.supportsVision,
+  })),
 ];
 
 const EXTERNAL_AGENT_PRESETS: Array<{
@@ -2681,6 +2730,17 @@ const EXTERNAL_AGENT_PRESETS: Array<{
     args: "exec {prompt}",
     supportsVision: false,
   },
+  ...CC_API_VENDOR_PRESETS.map((v) => ({
+    presetId: v.presetId,
+    label: v.label,
+    kind: "openai_api" as const,
+    name: v.label,
+    baseUrl: v.baseUrl,
+    model: v.model,
+    command: "",
+    args: "",
+    supportsVision: v.supportsVision,
+  })),
 ];
 
 const ICON_REFRESH = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>`;
