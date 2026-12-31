@@ -2,12 +2,12 @@
 
 [简体中文](README.md) | **English**
 
-[![Website](https://img.shields.io/badge/Website-multi-ai.app-1556e8?style=flat-square)](https://multi-ai.app)
+[![Repository](https://img.shields.io/badge/Repository-navysummer%2Fmulti--ai-1556e8?style=flat-square)](https://github.com/navysummer/multi-ai)
 [![Release](https://img.shields.io/github/v/release/navysummer/multi-ai?style=flat-square&label=Release)](https://github.com/navysummer/multi-ai/releases)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-2ea44f?style=flat-square)](#download--installation)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](LICENSE)
 
-> **Website**: [multi-ai.app](https://multi-ai.app)
+> **Repository**: [github.com/navysummer/multi-ai](https://github.com/navysummer/multi-ai)
 
 [Quick Start](#3-minute-quick-start) · [Features](#key-features) · [Screenshots](#screenshots) · [Download](#download--installation) · [Development](#local-development)
 
@@ -21,7 +21,7 @@
 2. **Add your first account**: Pick a platform on the left → click **+ Add** to sign in. If Google sign-in is blocked, export cookies from Chrome and paste them in.
 3. **Explore as needed**: Use **Proxy Pool** for separate exit IPs, **QR Sync** for mobile, or **Group Chat** to coordinate multiple AIs.
 
-> Step-by-step illustrated walkthroughs live at **[multi-ai.app/guide](https://multi-ai.app/guide)**.
+> Step-by-step illustrated walkthroughs live at **[the repository README](https://github.com/navysummer/multi-ai/blob/main/README.en.md)**.
 
 ## Supported Platforms
 
@@ -93,4 +93,4 @@ cd sync-server-cf && npx wrangler deploy
 ## Credits & License
 
 - Technical references: [qybaihe/botark](https://github.com/qybaihe/botark) (native protocol ideas), [Resinat/Resin](https://github.com/Resinat/Resin) (sticky proxy routing).
-- Licensed under [Apache-2.0](LICENSE); a derivative of the multi-agent-account-manager project (Apache-2.0). Releases provide both Official builds and pure open-source Community builds (`multi-ai-community-*`); see [PRIVACY.md](PRIVACY.md) for build differences, outbound requests, and SHA-256 verification.
+- Licensed under [Apache-2.0](LICENSE); an independent implementation of Multi-AI (多AI协同), maintained by navysummer. Releases provide both Official builds and pure open-source Community builds (`multi-ai-community-*`); see [PRIVACY.md](PRIVACY.md) for build differences, outbound requests, and SHA-256 verification.

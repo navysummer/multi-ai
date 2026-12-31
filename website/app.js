@@ -254,14 +254,9 @@
       comm_desc: "问题反馈 · 许愿新平台适配 · 交流多账号与智能体玩法",
       comm_x_desc: "关注作者动态、版本预告与新功能分享",
       comm_qq: "作者 QQ",
-      comm_qq2: "QQ 交流 3群",
-      comm_wechat: "作者个人微信",
-      comm_wechat2: "微信交流 4群",
-      comm_wechat_tip: "扫码加好友",
-      comm_wechat2_tip: "扫码入微信4群",
-      comm_show_qr: "查看二维码",
-      comm_hide_qr: "收起二维码",
-      footer_sub: "Multi-Agent Account Manager",
+      comm_qq2: "QQ 交流群",
+      comm_wechat: "作者微信",
+      footer_sub: "多AI协同 · Multi-AI",
       footer_releases: "发布记录",
       footer_issues: "问题反馈",
     },
@@ -394,14 +389,9 @@
       comm_desc: "Feedback · Platform requests · Multi-agent workflows",
       comm_x_desc: "Follow updates, release previews & tips",
       comm_qq: "Author QQ",
-      comm_qq2: "QQ Group 3",
+      comm_qq2: "QQ Group",
       comm_wechat: "Author WeChat",
-      comm_wechat2: "WeChat Group 4",
-      comm_wechat_tip: "Scan to add",
-      comm_wechat2_tip: "Scan to join WeChat 4",
-      comm_show_qr: "Show QR",
-      comm_hide_qr: "Hide QR",
-      footer_sub: "Multi-Agent Account Manager",
+      footer_sub: "Multi-AI · 多AI协同",
       footer_releases: "Releases",
       footer_issues: "Issues",
     },
@@ -410,31 +400,7 @@
   const isChineseLocale = (raw) => /^zh(?:[-_]|$)/i.test(String(raw || "").trim());
   let currentLang = "en";
   let activeTab = "group";
-  let activeQr = null;
   let detectedOs = detectOs();
-
-  const QR_INFO = {
-    qq2: {
-      src: "./assets/community-qr-2.jpg",
-      zh: "QQ 交流 3群（1138663613）",
-      en: "QQ Group 3 (1138663613)",
-    },
-    wechat2: {
-      src: "./assets/community-wechat-qr-2.jpg",
-      zh: "微信交流 4群（扫码入群）",
-      en: "WeChat Group 4 (Scan to join)",
-    },
-    qq: {
-      src: "./assets/community-qr.jpg",
-      zh: "作者 QQ（550964438）",
-      en: "Author QQ (550964438)",
-    },
-    wechat: {
-      src: "./assets/community-wechat-qr.jpg",
-      zh: "作者个人微信（扫码加好友）",
-      en: "Author WeChat (Scan to add)",
-    },
-  };
 
   function detectOs() {
     const ua = navigator.userAgent || "";
@@ -547,39 +513,13 @@
     }
   }
 
-  function syncQrDrawer() {
-    const drawer = document.getElementById("qr-drawer");
-    const titleEl = document.getElementById("qr-drawer-title");
-    const imgEl = document.getElementById("qr-drawer-img");
-    const dict = I18N[currentLang];
-
-    document.querySelectorAll("[data-qr-toggle]").forEach((btn) => {
-      const isOpen = activeQr === btn.dataset.qrToggle;
-      btn.classList.toggle("is-open", isOpen);
-      btn.setAttribute("aria-expanded", String(isOpen));
-      btn.textContent = isOpen ? dict.comm_hide_qr : dict.comm_show_qr;
-    });
-
-    if (!drawer || !titleEl || !imgEl) return;
-    if (!activeQr || !QR_INFO[activeQr]) {
-      drawer.hidden = true;
-      return;
-    }
-
-    const info = QR_INFO[activeQr];
-    titleEl.textContent = info[currentLang];
-    imgEl.src = info.src;
-    imgEl.alt = info[currentLang];
-    drawer.hidden = false;
-  }
-
   function applyLanguage(lang) {
     currentLang = isChineseLocale(lang) ? "zh" : "en";
     safeStorageSet("multi-ai-lang", currentLang);
     document.documentElement.lang = currentLang === "en" ? "en" : "zh-CN";
     document.title =
       currentLang === "en"
-        ? "Multi-AI · Multi-Agent Account Manager"
+        ? "Multi-AI · 多AI协同"
         : "多AI协同 · AI 多账号与智能体协作工作台";
 
     const dict = I18N[currentLang];
@@ -593,7 +533,6 @@
 
     updateOsRecommendation();
     renderShowcase(activeTab, false);
-    syncQrDrawer();
   }
 
   async function fetchLatestRelease() {
@@ -692,19 +631,6 @@
         activeTab = tab;
         renderShowcase(tab, true);
       });
-    });
-
-    document.querySelectorAll("[data-qr-toggle]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.dataset.qrToggle;
-        activeQr = activeQr === key ? null : key;
-        syncQrDrawer();
-      });
-    });
-
-    document.getElementById("qr-drawer-close")?.addEventListener("click", () => {
-      activeQr = null;
-      syncQrDrawer();
     });
 
     window.addEventListener("resize", positionShowcaseSlider);

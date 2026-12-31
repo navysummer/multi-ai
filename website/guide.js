@@ -954,7 +954,7 @@ npx -y @playwright/mcp@latest`;
       zoom_hint: "点击放大",
       copy: "复制",
       copied: "已复制",
-      footer_sub: "Multi-Agent Account Manager",
+      footer_sub: "多AI协同 · Multi-AI",
       footer_community: "交流群",
     },
     en: {
@@ -981,7 +981,7 @@ npx -y @playwright/mcp@latest`;
       zoom_hint: "Click to zoom",
       copy: "Copy",
       copied: "Copied",
-      footer_sub: "Multi-Agent Account Manager",
+      footer_sub: "Multi-AI · 多AI协同",
       footer_community: "Community",
     },
   };

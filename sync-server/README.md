@@ -1,6 +1,6 @@
 # Multi-AI Sync Server (`multi-ai-sync-server`)
 
-Self-hosted, zero-knowledge multi-device sync backend for **Multi-AI (Multi-Agent Account Manager)**.
+Self-hosted, zero-knowledge multi-device sync backend for **多AI协同（Multi-AI）**.
 Supports user/device authentication, optimistic-locked encrypted snapshots, incremental encrypted event logs (group chats, direct chats, notes), WebSocket realtime push, and encrypted blob storage.
 
 ## Quick Start (Docker)

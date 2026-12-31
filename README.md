@@ -2,12 +2,12 @@
 
 **简体中文** | [English](README.en.md)
 
-[![Website](https://img.shields.io/badge/Website-multi-ai.app-1556e8?style=flat-square)](https://multi-ai.app)
+[![Repository](https://img.shields.io/badge/Repository-navysummer%2Fmulti--ai-1556e8?style=flat-square)](https://github.com/navysummer/multi-ai)
 [![Release](https://img.shields.io/github/v/release/navysummer/multi-ai?style=flat-square&label=Release)](https://github.com/navysummer/multi-ai/releases)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20iOS-2ea44f?style=flat-square)](#下载与安装)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue?style=flat-square)](LICENSE)
 
-> **官网**：[multi-ai.app](https://multi-ai.app)
+> **仓库**：[github.com/navysummer/multi-ai](https://github.com/navysummer/multi-ai)
 
 [快速开始](#3-分钟快速开始) · [核心功能](#核心功能) · [界面预览](#界面预览) · [下载与安装](#下载与安装) · [本地开发](#本地开发)
 
@@ -21,7 +21,7 @@
 2. **添加第一个号**：左侧选平台 → 点右上角 **「+ 新增」** 登录。若 Google 登录被拦，在 Chrome 登录好后导出 Cookie 粘贴导入即可。
 3. **按需再开进阶**：号多怕串 IP → 用内置 **代理池**；想在手机上用 → **扫码同步**；想让几个 AI 一起干活 → **拉群**。
 
-> 完整图文步骤（含 Cookie 导入、代理池、Clash Verge 脚本、自建同步、控电脑与 MCP）见 **[官网教程](https://multi-ai.app/guide)**。
+> 完整图文步骤（含 Cookie 导入、代理池、Clash Verge 脚本、自建同步、控电脑与 MCP）见 **[使用指南](https://github.com/navysummer/multi-ai/blob/main/README.md)**。
 
 ## 支持平台
 
@@ -93,4 +93,4 @@ cd sync-server-cf && npx wrangler deploy
 ## 参考与许可
 
 - 技术参考：[qybaihe/botark](https://github.com/qybaihe/botark)（原生协议思路）、[Resinat/Resin](https://github.com/Resinat/Resin)（粘性代理路由）。
-- 本项目基于 [Apache-2.0](LICENSE) 开源，为 multi-agent-account-manager（Apache-2.0）的衍生工作。Releases 同时提供官方版与纯开源社区版（`multi-ai-community-*`）；构建差异、网络请求清单及校验方式见 [PRIVACY.md](PRIVACY.md)。
+- 本项目基于 [Apache-2.0](LICENSE) 开源，为「多AI协同（Multi-AI）」的独立实现，由 navysummer 维护。Releases 同时提供官方版与纯开源社区版（`multi-ai-community-*`）；构建差异、网络请求清单及校验方式见 [PRIVACY.md](PRIVACY.md)。

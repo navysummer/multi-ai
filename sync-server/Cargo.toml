@@ -3,7 +3,7 @@ name = "multi-ai-sync-server"
 version = "0.6.1"
 edition = "2021"
 rust-version = "1.89"
-description = "Self-hosted zero-knowledge sync server for Multi-AI (Multi-Agent Account Manager)"
+description = "Self-hosted zero-knowledge sync server for 多AI协同 (Multi-AI)"
 
 [dependencies]
 axum = { version = "0.7", features = ["ws"] }

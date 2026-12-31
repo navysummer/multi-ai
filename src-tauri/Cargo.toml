@@ -3,7 +3,7 @@ name = "multi-ai"
 version = "0.10.0"
 edition = "2021"
 rust-version = "1.85"
-homepage = "https://multi-ai.app"
+homepage = "https://github.com/navysummer/multi-ai"
 
 [lib]
 name = "multi_ai_lib"
