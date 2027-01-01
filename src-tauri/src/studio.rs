@@ -47,6 +47,10 @@ pub struct StudioNode {
   pub output_path: Option<String>,
   #[serde(default)]
   pub error: Option<String>,
+  #[serde(default)]
+  pub x: f64,
+  #[serde(default)]
+  pub y: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -182,27 +186,51 @@ async fn run_node(
   app: &AppHandle,
   mgr: &Arc<SessionManager>,
   node: &mut StudioNode,
+  upstream: &str,
 ) -> Result<(), String> {
   match node.kind.as_str() {
     "text" => {
       node.status = "done".to_string();
-      node.output = Some(node.prompt.clone());
+      node.output = Some(if node.prompt.trim().is_empty() { upstream.to_string() } else { node.prompt.clone() });
       Ok(())
     }
-    "asset" => {
-      node.status = "done".to_string();
-      node.output_path = node.image_path.clone();
-      node.output = Some("参考图节点".to_string());
+    "pick_image" => {
+      let picked = node.image_path.clone().or_else(|| {
+        let u = upstream.trim();
+        if u.starts_with('/') || u.starts_with("http") { Some(u.to_string()) } else { None }
+      });
+      match picked {
+        Some(path) => {
+          node.status = "done".to_string();
+          node.output_path = Some(path.clone());
+          node.output = Some(path);
+        }
+        None => {
+          node.status = "degraded".to_string();
+          node.output = Some(upstream.to_string());
+          node.error = Some("选图节点无上游产物且未指定图片".to_string());
+        }
+      }
       Ok(())
     }
+    "asset" => match node.image_path.clone() {
+      Some(path) => {
+        node.status = "done".to_string();
+        node.output_path = Some(path.clone());
+        node.output = Some(path);
+        Ok(())
+      }
+      None => Err("参考图节点未指定图片路径".to_string()),
+    },
     "ai_write" => {
       let pid = node.provider_id.clone().unwrap_or_else(|| "muse".to_string());
       let uid = node.account_uuid.clone().ok_or_else(|| "ai_write 节点未指定令牌".to_string())?;
-      let prompt = if node.prompt.trim().is_empty() {
+      let base = if node.prompt.trim().is_empty() {
         "请根据上游内容撰写一段文案。".to_string()
       } else {
         node.prompt.clone()
       };
+      let prompt = if upstream.trim().is_empty() { base } else { format!("{base}\n\n【上游内容】\n{upstream}") };
       let snap = mgr.send_direct_message(app, &pid, &uid, &prompt, None).await?;
       let reply = snap
         .cue_direct_chats
@@ -213,19 +241,24 @@ async fn run_node(
         })
         .and_then(|c| c.messages.iter().rev().find(|m| m.role != "user"))
         .map(|m| m.content.clone());
-      node.status = "done".to_string();
-      node.output = reply;
-      Ok(())
+      match reply {
+        Some(text) if !text.trim().is_empty() => {
+          node.status = "done".to_string();
+          node.output = Some(text);
+          Ok(())
+        }
+        _ => Err("令牌未回传文本（可能未入阁或本源法门不可用）".to_string()),
+      }
     }
     "ai_image" | "ai_video" => {
-      // 复用既有令牌直聊媒体通道：向支持生图/生视频的令牌传令笺注词，
+      // 复用既有令牌直聊媒体通道：向支持生图/生视频的令牌发送提示词，
       // 从回复中提取真实图片/视频 URL 或本地缓存路径。
       let pid = node.provider_id.clone().unwrap_or_else(|| "muse".to_string());
       let uid = node
         .account_uuid
         .clone()
         .ok_or_else(|| "该节点未指定令牌（需选择支持媒体生成的令牌）".to_string())?;
-      let prompt = if node.prompt.trim().is_empty() {
+      let base = if node.prompt.trim().is_empty() {
         if node.kind == "ai_image" {
           "请生成一张图片：简约古风水墨风格。".to_string()
         } else {
@@ -234,6 +267,16 @@ async fn run_node(
       } else {
         node.prompt.clone()
       };
+      let mut hints: Vec<String> = Vec::new();
+      if let Some(r) = &node.aspect_ratio { hints.push(format!("画幅 {r}")); }
+      if node.kind == "ai_video" {
+        if let Some(d) = node.duration_secs { hints.push(format!("时长 {d} 秒")); }
+      }
+      if node.kind == "ai_image" {
+        if let Some(c) = node.candidate_count { hints.push(format!("生成 {c} 张候选")); }
+      }
+      let base = if hints.is_empty() { base } else { format!("{base}（{}）", hints.join("，")) };
+      let prompt = if upstream.trim().is_empty() { base } else { format!("{base}\n\n【上游内容】\n{upstream}") };
       let snap = mgr.send_direct_message(app, &pid, &uid, &prompt, None).await?;
       // 从最近一条非用户传讯中提取媒体
       let media_opt = snap
@@ -273,20 +316,21 @@ async fn run_node(
           .map(|m| m.content.clone());
         if let Some(t) = text {
           if !t.trim().is_empty() {
-            node.status = "done".to_string();
+            node.status = "degraded".to_string();
+            node.error = Some("令牌只回传文本，未产出媒体".to_string());
             node.output = Some(t);
             return Ok(());
           }
         }
         node.status = "degraded".to_string();
         node.output =
-          Some("令牌未回身媒体，请核准该令牌支持生图/生视频，或改用文本节点。".to_string());
+          Some("令牌未回传媒体，请核准该令牌支持生图/生视频，或改用文本节点。".to_string());
         Ok(())
       }
     }
     "export" => {
       node.status = "done".to_string();
-      node.output = Some("抄录完成（开源版将各节点输出汇总为文本）".to_string());
+      node.output = Some(upstream.to_string());
       Ok(())
     }
     _ => {
@@ -351,6 +395,8 @@ pub async fn execute_studio_tool(
           output: None,
           output_path: None,
           error: None,
+          x: n.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
+          y: n.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
         })
         .collect();
       let edges: Vec<StudioEdge> = args
@@ -473,8 +519,21 @@ pub async fn run_project(
   let run_id = uuid::Uuid::new_v4().simple().to_string();
   store.projects[idx].last_run_id = Some(run_id.clone());
 
-  // 逐节点执行
+  // 逐节点执行（仅直属上游下传；失败只阻断下游，独立分支继续）
+  let mut outputs: HashMap<String, String> = HashMap::new();
+  let mut blocked: std::collections::HashSet<String> = std::collections::HashSet::new();
   for key in &order {
+    let preds: Vec<String> = store.projects[idx].edges.iter().filter(|e| &e.to == key).map(|e| e.from.clone()).collect();
+    if preds.iter().any(|k| blocked.contains(k)) {
+      if let Some(n) = store.projects[idx].nodes.iter_mut().find(|n| &n.key == key) {
+        n.status = "error".to_string();
+        n.error = Some("上游节点未成，已跳过".to_string());
+      }
+      blocked.insert(key.clone());
+      save_store(app, &store);
+      continue;
+    }
+    let upstream = preds.iter().filter_map(|k| outputs.get(k).cloned()).collect::<Vec<_>>().join("\n\n");
     let node_pos = store.projects[idx]
       .nodes
       .iter()
@@ -483,17 +542,20 @@ pub async fn run_project(
     store.projects[idx].nodes[node_pos].status = "running".to_string();
     save_store(app, &store);
     let mut node = store.projects[idx].nodes[node_pos].clone();
-    match run_node(app, mgr, &mut node).await {
+    match run_node(app, mgr, &mut node, &upstream).await {
       Ok(()) => {
         store.projects[idx].nodes[node_pos].status = node.status.clone();
         store.projects[idx].nodes[node_pos].output = node.output.clone();
         store.projects[idx].nodes[node_pos].output_path = node.output_path.clone();
-        store.projects[idx].nodes[node_pos].error = None;
+        store.projects[idx].nodes[node_pos].error = node.error.clone();
+        if let Some(out) = &node.output {
+          if !out.is_empty() { outputs.insert(key.clone(), out.clone()); }
+        }
       }
       Err(e) => {
         store.projects[idx].nodes[node_pos].status = "error".to_string();
         store.projects[idx].nodes[node_pos].error = Some(e);
-        break;
+        blocked.insert(key.clone());
       }
     }
     save_store(app, &store);
@@ -508,4 +570,24 @@ pub async fn run_project(
     "done".to_string()
   };
   Ok(RunOutcome { id: run_id, status })
+}
+
+// 前端造化坊与 MCP 共用同一存储：前端拉取合并、回写同步
+#[tauri::command]
+pub fn list_studio_projects(app: AppHandle) -> Vec<StudioProject> {
+  load_store(&app).projects
+}
+
+#[tauri::command]
+pub fn upsert_studio_project(app: AppHandle, project: StudioProject) {
+  let mut store = load_store(&app);
+  if let Some(existing) = store.projects.iter_mut().find(|p| p.id == project.id) {
+    if existing.running && !project.running && project.updated_at_ms < existing.updated_at_ms {
+      return;
+    }
+    *existing = project;
+  } else {
+    store.projects.insert(0, project);
+  }
+  save_store(&app, &store);
 }

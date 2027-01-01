@@ -865,3 +865,34 @@ mod webai_tests{
     assert_eq!(NATIVE_WEBAI.len(),8);
   }
 }
+
+// 造化坊连线校验镜像（与 studioExtension wouldCycle/建边校验同规则）
+pub fn studio_edge_verdict(edges: &[(&str, &str)], from: &str, to: &str) -> &'static str {
+  if from == to { return "self-loop"; }
+  if edges.iter().any(|(f, t)| *f == from && *t == to) { return "duplicate"; }
+  // from->to 是否成环：to 能否到达 from
+  let mut stack = vec![to];
+  let mut seen: Vec<&str> = Vec::new();
+  while let Some(cur) = stack.pop() {
+    if cur == from { return "cycle"; }
+    if seen.contains(&cur) { continue; }
+    seen.push(cur);
+    for (f, t) in edges {
+      if *f == cur { stack.push(t); }
+    }
+  }
+  "ok"
+}
+#[cfg(test)]
+mod studio_edge_tests {
+  use super::*;
+  #[test]
+  fn edge_verdicts() {
+    let edges = [("n1", "n2"), ("n2", "n3")];
+    assert_eq!(studio_edge_verdict(&edges, "n3", "n4"), "ok");
+    assert_eq!(studio_edge_verdict(&edges, "n1", "n1"), "self-loop");
+    assert_eq!(studio_edge_verdict(&edges, "n1", "n2"), "duplicate");
+    assert_eq!(studio_edge_verdict(&edges, "n3", "n1"), "cycle");
+    assert_eq!(studio_edge_verdict(&edges, "n1", "n3"), "ok");
+  }
+}

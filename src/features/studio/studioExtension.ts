@@ -14,6 +14,7 @@ import {
   upsertStudioProject,
   deleteStudioProject,
   createProjectFromSpec,
+  normalizeProject,
   autoLayout,
   kindLabel,
   type StudioProjectData,
@@ -40,7 +41,103 @@ const ui = {
   panStartX: 0,
   panStartY: 0,
   spaceDown: false,
+  selectedEdge: "",
+  linking: null as null | { fromKey: string; fromSide: "out" | "in"; x: number; y: number; snapKey: string },
+  panMoved: 0,
+  dragMoved: false,
+  dragStartClientX: 0,
+  dragStartClientY: 0,
+  panelX: null as number | null,
+  panelY: null as number | null,
+  panelDrag: null as null | { dx: number; dy: number },
 };
+
+const NODE_W = 260;
+const PORT_Y = 44;
+function edgeSig(from: string, to: string): string { return `${from}->${to}`; }
+function edgePathD(x1: number, y1: number, x2: number, y2: number): string {
+  const dx = Math.max(48, Math.abs(x2 - x1) / 2);
+  return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+}
+function wouldCycle(project: StudioProjectData, from: string, to: string): boolean {
+  const adj = new Map<string, string[]>();
+  for (const e of project.edges) {
+    if (!adj.has(e.from)) adj.set(e.from, []);
+    adj.get(e.from)!.push(e.to);
+  }
+  const stack = [to];
+  const seen = new Set<string>();
+  while (stack.length) {
+    const cur = stack.pop()!;
+    if (cur === from) return true;
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    for (const nx of adj.get(cur) ?? []) stack.push(nx);
+  }
+  return false;
+}
+function canvasWorld(ev: MouseEvent): { x: number; y: number } {
+  const canvas = document.getElementById("studio-canvas") as HTMLElement | null;
+  const rect = canvas?.getBoundingClientRect();
+  const cx = rect ? ev.clientX - rect.left : ev.clientX;
+  const cy = rect ? ev.clientY - rect.top : ev.clientY;
+  return { x: (cx - ui.panX) / ui.zoom, y: (cy - ui.panY) / ui.zoom };
+}
+function isTypingTarget(t: HTMLElement | null): boolean {
+  if (!t) return false;
+  const tag = t.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t.isContentEditable;
+}
+// 前端项目同步到 Rust 存储（MCP 可见）；失败静默（浏览器预览环境无 Tauri）
+let syncTimer: number | undefined;
+function syncProjectToBackend(project: StudioProjectData): void {
+  window.clearTimeout(syncTimer);
+  syncTimer = window.setTimeout(() => {
+    void invoke("upsert_studio_project", { project: toBackendProject(project) }).catch(() => {});
+  }, 400);
+}
+function toBackendProject(p: StudioProjectData): Record<string, unknown> {
+  return {
+    id: p.id, name: p.name,
+    nodes: p.nodes.map((n) => ({
+      key: n.key, kind: n.kind, title: n.title, prompt: n.prompt,
+      image_path: n.imagePath ?? null, duration_secs: n.durationSecs ?? null,
+      aspect_ratio: n.aspectRatio ?? null, candidate_count: n.candidateCount ?? null,
+      provider_id: n.providerId ?? null, account_uuid: n.accountUuid ?? null,
+      pool_id: n.poolId ?? null, status: n.status, output: n.output ?? null,
+      output_path: n.outputPath ?? null, error: n.error ?? null, x: n.x, y: n.y,
+    })),
+    edges: p.edges.map((e) => ({ from: e.from, to: e.to, from_port: e.fromPort ?? null, to_port: e.toPort ?? null })),
+    created_at_ms: p.createdAtMs, updated_at_ms: p.updatedAtMs,
+    running: p.running, last_run_id: p.lastRunId ?? null,
+  };
+}
+// 拉取 Rust 存储（MCP/聊天提案创建的项目）合并进本地，updatedAt 新者胜
+let backendSyncInFlight = false;
+async function syncFromBackend(ctx: DesktopExtensionContext): Promise<void> {
+  if (backendSyncInFlight) return;
+  backendSyncInFlight = true;
+  try {
+    const raw = await invoke<Array<Record<string, unknown>>>("list_studio_projects");
+    if (!Array.isArray(raw)) return;
+    let changed = false;
+    for (const item of raw) {
+      const incoming = normalizeProject(item);
+      if (!incoming) continue;
+      const local = getStudioProject(incoming.id);
+      if (!local || incoming.updatedAtMs > local.updatedAtMs) {
+        if (incoming.nodes.some((n) => !n.x && !n.y)) autoLayout(incoming.nodes, incoming.edges);
+        upsertStudioProject(incoming);
+        changed = true;
+      }
+    }
+    if (changed) ctx.rerender();
+  } catch {
+    // 无 Tauri 环境忽略
+  } finally {
+    backendSyncInFlight = false;
+  }
+}
 
 function applyViewportTransform(): void {
   const vp = document.getElementById("studio-viewport") as HTMLElement | null;
@@ -82,6 +179,7 @@ function activeProject(): StudioProjectData | null {
 function setActiveProject(ctx: DesktopExtensionContext, id: string): void {
   ui.activeProjectId = id;
   ui.selectedNodeKey = "";
+  ui.selectedEdge = "";
   ui.view = "canvas";
   ctx.rerender();
 }
@@ -89,6 +187,7 @@ function setActiveProject(ctx: DesktopExtensionContext, id: string): void {
 function persistProject(p: StudioProjectData): void {
   p.updatedAtMs = Date.now();
   upsertStudioProject(p);
+  syncProjectToBackend(p);
 }
 
 // ---- 节点执行（开源版） ----
@@ -145,16 +244,22 @@ async function runSingleNode(
         break;
       }
       case "asset": {
+        if (!node.imagePath) throw new Error("参考图节点未指定图片路径（在节点弹窗填写图片路径）");
         node.outputPath = node.imagePath;
-        node.output = "参考图节点";
+        node.output = node.imagePath;
         node.status = "done";
         break;
       }
       case "pick_image": {
         const upstream = Array.from(upstreamOutputs.values()).find(Boolean) ?? "";
-        node.output = upstream;
-        node.outputPath = node.imagePath;
-        node.status = "done";
+        node.output = node.imagePath || upstream;
+        node.outputPath = node.imagePath || (upstream.startsWith("/") ? upstream : undefined);
+        if (!node.output) {
+          node.status = "degraded";
+          node.error = "选图节点无上游产物且未指定图片";
+        } else {
+          node.status = "done";
+        }
         break;
       }
       case "ai_write": {
@@ -170,13 +275,15 @@ async function runSingleNode(
           content: prompt,
           attachments: null,
         });
-        node.output = extractReply(snap, pid, node.accountUuid) ?? undefined;
+        const reply = extractReply(snap, pid, node.accountUuid);
+        if (!reply) throw new Error("令牌未回传文本（可能未入阁或本源法门不可用）");
+        node.output = reply;
         node.status = "done";
         break;
       }
       case "ai_image":
       case "ai_video": {
-        // 复用既有令牌直聊媒体通道：向支持生图/生视频的令牌传令笺注词，
+        // 复用既有令牌直聊媒体通道：向支持生图/生视频的令牌发送提示词，
         // 从回复中提取真实图片/视频 URL 或本地缓存路径。
         const pid = node.providerId || "muse";
         const uid = node.accountUuid;
@@ -184,7 +291,13 @@ async function runSingleNode(
           throw new Error("该节点未指定令牌（需选择支持媒体生成的令牌）");
         }
         const upstream = Array.from(upstreamOutputs.values()).join("\n\n");
-        const prompt = upstream ? `${node.prompt}\n\n【上游内容】\n${upstream}` : node.prompt;
+        const hints = [
+          node.aspectRatio ? `画幅 ${node.aspectRatio}` : "",
+          node.kind === "ai_video" && node.durationSecs ? `时长 ${node.durationSecs} 秒` : "",
+          node.kind === "ai_image" && node.candidateCount ? `生成 ${node.candidateCount} 张候选` : "",
+        ].filter(Boolean).join("，");
+        const basePrompt = hints ? `${node.prompt}（${hints}）` : node.prompt;
+        const prompt = upstream ? `${basePrompt}\n\n【上游内容】\n${upstream}` : basePrompt;
         const snap = await invoke<ManagerSnapshot>("send_direct_message", {
           providerId: pid,
           uuid: uid,
@@ -201,10 +314,11 @@ async function runSingleNode(
         const text = extractReply(snap, pid, uid);
         if (text) {
           node.output = text;
-          node.status = "done";
+          node.status = "degraded";
+          node.error = "令牌只回传文本，未产出媒体";
           break;
         }
-        throw new Error("令牌未回身媒体，请核准该令牌支持生图/生视频");
+        throw new Error("令牌未回传媒体，请核准该令牌支持生图/生视频");
       }
       case "export": {
         node.output = Array.from(upstreamOutputs.values()).join("\n\n---\n\n");
@@ -216,7 +330,7 @@ async function runSingleNode(
         node.status = "done";
       }
     }
-    node.error = undefined;
+    if (node.status !== "degraded") node.error = undefined;
   } catch (err) {
     node.status = "error";
     node.error = String(err);
@@ -277,26 +391,42 @@ async function runWorkflow(ctx: DesktopExtensionContext): Promise<void> {
     return;
   }
 
-  const upstreamOutputs = new Map<string, string>();
+  const outputs = new Map<string, string>();
+  const blocked = new Set<string>();
   let failed = false;
   for (const key of order) {
     const node = project.nodes.find((n) => n.key === key);
     if (!node) continue;
-    await runSingleNode(ctx, project, node, upstreamOutputs);
-    if (node.output) upstreamOutputs.set(node.key, node.output);
+    const preds = project.edges.filter((e) => e.to === key).map((e) => e.from);
+    if (preds.some((k) => blocked.has(k))) {
+      node.status = "error";
+      node.error = "上游节点未成，已跳过";
+      blocked.add(key);
+      failed = true;
+      upsertStudioProject(project);
+      ctx.rerender();
+      continue;
+    }
+    const upstream = new Map<string, string>();
+    for (const k of preds) {
+      const v = outputs.get(k);
+      if (v) upstream.set(k, v);
+    }
+    await runSingleNode(ctx, project, node, upstream);
+    if (node.output) outputs.set(node.key, node.output);
     if (node.status === "error") {
       failed = true;
-      break;
+      blocked.add(key);
     }
   }
   project.running = false;
-  upsertStudioProject(project);
+  persistProject(project);
   ctx.rerender();
   ctx.showToast(
     failed
-      ? "工作流运行中断，存在未成节点"
+      ? "工作流运行结束，存在未成节点（独立分支已继续执行）"
       : project.nodes.some((n) => n.status === "degraded")
-        ? "工作流已完成（部分节点降级：令牌未回身媒体）"
+        ? "工作流已完成（部分节点降级：令牌未回传媒体）"
         : "工作流运行完成"
   );
 }
@@ -370,16 +500,27 @@ function addNode(ctx: DesktopExtensionContext, kind: StudioNodeData["kind"]): vo
   if (!project) return;
   const i = project.nodes.length;
   const key = `n${Date.now().toString(36)}${i}`;
+  const canvas = document.getElementById("studio-canvas") as HTMLElement | null;
+  const rect = canvas?.getBoundingClientRect();
+  const cx = rect ? (rect.width / 2 - ui.panX) / ui.zoom - NODE_W / 2 : 80 + (i % 3) * 340;
+  const cy = rect ? (rect.height / 2 - ui.panY) / ui.zoom - 44 : 60 + Math.floor(i / 3) * 260;
+  const jitter = (i % 5) * 28;
   project.nodes.push({
     key,
     kind,
     title: kindLabel(kind),
     prompt: "",
-    x: 80 + (i % 3) * 340,
-    y: 60 + Math.floor(i / 3) * 260,
+    x: Math.max(0, Math.round(cx + jitter)),
+    y: Math.max(0, Math.round(cy + jitter)),
     status: "idle",
   });
+  const fromKey = ui.selectedNodeKey;
+  if (fromKey && fromKey !== key && project.nodes.some((n) => n.key === fromKey)) {
+    project.edges.push({ from: fromKey, to: key });
+    ctx.showToast(`已增添${kindLabel(kind)}节点并自动连线`);
+  }
   ui.selectedNodeKey = key;
+  ui.selectedEdge = "";
   persistProject(project);
   ctx.rerender();
 }
@@ -450,6 +591,8 @@ function renderNodeCard(ctx: DesktopExtensionContext, node: StudioNodeData): str
       ${node.prompt ? `<div class="studio-node-prompt">${esc(node.prompt.slice(0, 40))}</div>` : ""}
       ${outPreview ? `<div class="studio-node-out">${esc(outPreview)}</div>` : ""}
       ${node.error ? `<div class="studio-node-err">${esc(node.error.slice(0, 60))}</div>` : ""}
+      <span class="studio-port studio-port-in" data-studio-port-in="${esc(node.key)}" title="输入端口：拖到此处连线"></span>
+      <span class="studio-port studio-port-out" data-studio-port-out="${esc(node.key)}" title="输出端口：按住拖拽到目标节点连线"></span>
     </div>
   `;
 }
@@ -483,14 +626,19 @@ function renderCanvasStage(ctx: DesktopExtensionContext): string {
       const from = project.nodes.find((n) => n.key === e.from);
       const to = project.nodes.find((n) => n.key === e.to);
       if (!from || !to) return "";
-      const x1 = from.x + 130;
-      const y1 = from.y + 30;
-      const x2 = to.x + 130;
-      const y2 = to.y + 30;
-      const mx = (x1 + x2) / 2;
-      return `<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" class="studio-edge" />`;
+      const d = edgePathD(from.x + NODE_W, from.y + PORT_Y, to.x, to.y + PORT_Y);
+      const sig = edgeSig(e.from, e.to);
+      const sel = ui.selectedEdge === sig ? " is-selected" : "";
+      return `<g class="studio-edge-group${sel}" data-studio-edge="${esc(sig)}">
+        <path d="${d}" class="studio-edge-hit" data-edge-from="${esc(e.from)}" data-edge-to="${esc(e.to)}" />
+        <path d="${d}" class="studio-edge" data-edge-from="${esc(e.from)}" data-edge-to="${esc(e.to)}" marker-end="url(#studio-arrow)" />
+      </g>`;
     })
     .join("");
+  const selEdgeObj = project.edges.find((e) => edgeSig(e.from, e.to) === ui.selectedEdge);
+  const selEdgeChip = selEdgeObj
+    ? `<div class="studio-edge-chip"><span>连线：${esc(project.nodes.find((n) => n.key === selEdgeObj.from)?.title ?? selEdgeObj.from)} → ${esc(project.nodes.find((n) => n.key === selEdgeObj.to)?.title ?? selEdgeObj.to)}</span><button class="wx-pill-btn danger" data-studio-delete-edge="1" type="button">${ctx.tHtml("抹去连线")}</button></div>`
+    : "";
   const nodesHtml = project.nodes.map((n) => renderNodeCard(ctx, n)).join("");
   const selNode = project.nodes.find((n) => n.key === ui.selectedNodeKey);
   const selPanel = selNode ? renderNodePanel(ctx, selNode) : "";
@@ -504,6 +652,8 @@ function renderCanvasStage(ctx: DesktopExtensionContext): string {
         <button class="wx-pill-btn" data-studio-add="ai_write" type="button">${ctx.tHtml("+ AI 写作")}</button>
         <button class="wx-pill-btn" data-studio-add="ai_image" type="button">${ctx.tHtml("+ AI 出图")}</button>
         <button class="wx-pill-btn" data-studio-add="ai_video" type="button">${ctx.tHtml("+ AI 视频")}</button>
+        <button class="wx-pill-btn" data-studio-add="asset" type="button">${ctx.tHtml("+ 参考图")}</button>
+        <button class="wx-pill-btn" data-studio-add="pick_image" type="button">${ctx.tHtml("+ 选图")}</button>
         <button class="wx-pill-btn" data-studio-add="export" type="button">${ctx.tHtml("+ 抄录")}</button>
         <span class="studio-toolbar-sep"></span>
         <button class="wx-pill-btn" data-studio-autolayout="1" type="button">${ctx.tHtml("自动排版")}</button>
@@ -522,9 +672,15 @@ function renderCanvasStage(ctx: DesktopExtensionContext): string {
       </div>
       <div class="studio-canvas" id="studio-canvas" data-studio-pan="1">
         <div class="studio-viewport" id="studio-viewport" style="transform:translate(${ui.panX}px, ${ui.panY}px) scale(${ui.zoom});">
-          <svg class="studio-edges" width="100%" height="100%">${edgesHtml}</svg>
+          <svg class="studio-edges" width="100%" height="100%">
+            <defs><marker id="studio-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#c9a25f" /></marker></defs>
+            ${edgesHtml}
+            <path id="studio-edge-preview" class="studio-edge-preview" d="" style="display:none" />
+          </svg>
           ${nodesHtml}
         </div>
+        <div class="studio-canvas-hint">${ctx.tHtml("拖拽节点右侧端口到目标节点连线 · 点击连线可抹去 · 空白拖拽平移 · 滚轮缩放")}</div>
+        ${selEdgeChip}
       </div>
       ${selPanel}
     </div>
@@ -876,15 +1032,24 @@ async function refreshGatewayStatus(ctx: DesktopExtensionContext): Promise<void>
 }
 
 function renderNodePanel(ctx: DesktopExtensionContext, node: StudioNodeData): string {
-  void ctx;
-  const uid = node.accountUuid ?? "";
   const accounts = (ctx.snapshot.accounts ?? []).filter((a) => a.authState !== "logged_out");
+  const curVal = node.accountUuid ? `${node.providerId ?? ""}:${node.accountUuid}` : "";
   const accountOpts = accounts
-    .map((a) => `<option value="${esc(a.uuid)}" ${a.uuid === uid ? "selected" : ""}>${esc(a.alias || a.uuid)}</option>`)
+    .map((a) => {
+      const v = `${a.providerId}:${a.uuid}`;
+      const sel = v === curVal || (!node.providerId && a.uuid === node.accountUuid) ? "selected" : "";
+      return `<option value="${esc(v)}" ${sel}>${esc(a.alias || a.uuid)}（${esc(a.providerId)}）</option>`;
+    })
     .join("");
+  const isAi = node.kind === "ai_write" || node.kind === "ai_image" || node.kind === "ai_video";
+  const isMedia = node.kind === "ai_image" || node.kind === "ai_video";
+  const posStyle = ui.panelX !== null && ui.panelY !== null
+    ? `left:${ui.panelX}px;top:${ui.panelY}px;right:auto;`
+    : "";
   return `
-    <div class="studio-node-panel">
-      <div class="studio-panel-title">${ctx.tHtml("节点规制")} · ${esc(kindLabel(node.kind))}</div>
+    <div class="studio-node-panel" id="studio-node-panel" style="${posStyle}">
+      <button class="studio-panel-close" data-studio-close-panel="1" type="button" title="关闭（Esc）" aria-label="关闭">×</button>
+      <div class="studio-panel-title" data-studio-panel-drag="1" title="按住拖拽移动" style="cursor:move;user-select:none;padding-right:30px;">${ctx.tHtml("节点规制")} · ${esc(kindLabel(node.kind))}</div>
       <label class="studio-field">
         <span>${ctx.tHtml("标题")}</span>
         <input class="studio-input" data-studio-field="title" data-node="${esc(node.key)}" value="${esc(node.title)}" />
@@ -893,13 +1058,20 @@ function renderNodePanel(ctx: DesktopExtensionContext, node: StudioNodeData): st
         <span>${ctx.tHtml("笺注词")}</span>
         <textarea class="studio-input" rows="4" data-studio-field="prompt" data-node="${esc(node.key)}">${esc(node.prompt)}</textarea>
       </label>
+      ${node.kind === "asset" || node.kind === "pick_image" ? `
+      <label class="studio-field">
+        <span>${ctx.tHtml("图片路径")}</span>
+        <input class="studio-input" data-studio-field="imagePath" data-node="${esc(node.key)}" value="${esc(node.imagePath ?? "")}" placeholder="/path/to/image.png" />
+      </label>` : ""}
+      ${isAi ? `
       <label class="studio-field">
         <span>${ctx.tHtml("令牌")}</span>
-        <select class="studio-input" data-studio-field="accountUuid" data-node="${esc(node.key)}">
+        <select class="studio-input" data-studio-field="account" data-node="${esc(node.key)}">
           <option value="">${ctx.tHtml("（选择令牌）")}</option>
           ${accountOpts}
         </select>
-      </label>
+      </label>` : ""}
+      ${isMedia ? `
       <label class="studio-field">
         <span>${ctx.tHtml("画幅")}</span>
         <select class="studio-input" data-studio-field="aspectRatio" data-node="${esc(node.key)}">
@@ -908,7 +1080,19 @@ function renderNodePanel(ctx: DesktopExtensionContext, node: StudioNodeData): st
             .map((r) => `<option value="${r}" ${node.aspectRatio === r ? "selected" : ""}>${r}</option>`)
             .join("")}
         </select>
-      </label>
+      </label>` : ""}
+      ${node.kind === "ai_video" ? `
+      <label class="studio-field">
+        <span>${ctx.tHtml("时长（秒）")}</span>
+        <input class="studio-input" type="number" min="1" max="120" data-studio-field="durationSecs" data-node="${esc(node.key)}" value="${node.durationSecs ?? ""}" />
+      </label>` : ""}
+      ${node.kind === "ai_image" ? `
+      <label class="studio-field">
+        <span>${ctx.tHtml("候选数量")}</span>
+        <input class="studio-input" type="number" min="1" max="9" data-studio-field="candidateCount" data-node="${esc(node.key)}" value="${node.candidateCount ?? ""}" />
+      </label>` : ""}
+      ${node.output ? `<div class="studio-node-out" style="white-space:pre-wrap;max-height:120px;overflow:auto;">${esc(node.output.slice(0, 600))}</div>` : ""}
+      ${node.error ? `<div class="studio-node-err">${esc(node.error)}</div>` : ""}
       <div class="studio-panel-actions">
         <button class="wx-pill-btn" data-studio-run-node="${esc(node.key)}" type="button">${ctx.tHtml("运行此节点")}</button>
         <button class="wx-pill-btn danger" data-studio-delete-node="${esc(node.key)}" type="button">${ctx.tHtml("抹去节点")}</button>
@@ -938,9 +1122,12 @@ function importJsonFromFile(ctx: DesktopExtensionContext): void {
     void file.text().then((text) => {
       try {
         const parsed = JSON.parse(text) as { name?: string; nodes?: Array<Record<string, unknown>>; edges?: Array<Record<string, unknown>> };
+        if (!parsed || !Array.isArray(parsed.nodes)) throw new Error("bad spec");
         const project = createProjectFromSpec(parsed, false);
-        upsertStudioProject(project);
+        persistProject(project);
         ui.activeProjectId = project.id;
+        ui.view = "canvas";
+        ui.selectedNodeKey = "";
         ctx.rerender();
         ctx.showToast(`已纳录项目「${project.name}」`);
       } catch {
@@ -966,6 +1153,7 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
       const next = (navBtn.dataset.studioNav || "home") as StudioView;
       ui.view = next;
       curCtx().rerender();
+      void syncFromBackend(curCtx());
       if (next === "pools") void refreshGatewayStatus(curCtx());
       return;
     }
@@ -1090,6 +1278,8 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
             provider_id: n.providerId,
             account_uuid: n.accountUuid,
             pool_id: n.poolId,
+            x: n.x,
+            y: n.y,
           })),
           edges: project.edges.map((e) => ({ from: e.from, to: e.to, from_port: e.fromPort, to_port: e.toPort })),
         });
@@ -1112,12 +1302,46 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
       return;
     }
 
+    if (target.closest<HTMLElement>("[data-studio-close-panel]")) {
+      ui.selectedNodeKey = "";
+      curCtx().rerender();
+      return;
+    }
+
+    if (target.closest<HTMLElement>("[data-studio-delete-edge]")) {
+      const project = activeProject();
+      if (project && ui.selectedEdge) {
+        project.edges = project.edges.filter((e) => edgeSig(e.from, e.to) !== ui.selectedEdge);
+        ui.selectedEdge = "";
+        persistProject(project);
+        curCtx().rerender();
+        curCtx().showToast("连线已抹去");
+      }
+      return;
+    }
+
+    const edgeEl = target.closest<HTMLElement>("[data-studio-edge]");
+    if (edgeEl) {
+      ui.selectedEdge = edgeEl.dataset.studioEdge ?? "";
+      ui.selectedNodeKey = "";
+      curCtx().rerender();
+      return;
+    }
+
     const runNode = target.closest<HTMLElement>("[data-studio-run-node]");
     if (runNode) {
       const project = activeProject();
       const node = project?.nodes.find((n) => n.key === runNode.dataset.studioRunNode);
       if (project && node) {
+        if (project.running) {
+          curCtx().showToast("工作流运行中，稍后再试");
+          return;
+        }
         const upstream = new Map<string, string>();
+        for (const e of project.edges.filter((x) => x.to === node.key)) {
+          const up = project.nodes.find((n) => n.key === e.from);
+          if (up?.output) upstream.set(up.key, up.output);
+        }
         void runSingleNode(curCtx(), project, node, upstream);
       }
       return;
@@ -1137,36 +1361,86 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
       return;
     }
 
-    // 节点选中
+    if (target.closest<HTMLElement>("[data-studio-port-in],[data-studio-port-out]")) return;
+
+    // 节点选中（拖拽刚结束的 click 不重复处理）
     const nodeEl = target.closest<HTMLElement>("[data-studio-node]");
     if (nodeEl) {
-      ui.selectedNodeKey = nodeEl.dataset.studioNode ?? "";
-      curCtx().rerender();
+      if (!ui.dragMoved) {
+        ui.selectedNodeKey = nodeEl.dataset.studioNode ?? "";
+        ui.selectedEdge = "";
+        curCtx().rerender();
+      }
+      ui.dragMoved = false;
       return;
     }
+
+    // 点击画卷空白：关闭节点弹窗/取消连线选中（平移拖拽后不触发）
+    const canvasEl = target.closest<HTMLElement>("[data-studio-pan]");
+    if (canvasEl && ui.panMoved <= 3 && (ui.selectedNodeKey || ui.selectedEdge)) {
+      ui.selectedNodeKey = "";
+      ui.selectedEdge = "";
+      curCtx().rerender();
+    }
+    ui.panMoved = 0;
   });
 
-  // 节点拖拽 + 画卷平移 + 缩放
+  // 端口连线 + 节点拖拽 + 画卷平移 + 弹窗拖拽
   document.addEventListener("mousedown", (ev) => {
     const target = ev.target as HTMLElement | null;
     if (!target) return;
+
+    const panelDragEl = target.closest<HTMLElement>("[data-studio-panel-drag]");
+    if (panelDragEl) {
+      const panel = document.getElementById("studio-node-panel") as HTMLElement | null;
+      const wrap = panel?.closest<HTMLElement>(".studio-stage-wrap");
+      if (panel && wrap) {
+        const pr = panel.getBoundingClientRect();
+        const wr = wrap.getBoundingClientRect();
+        ui.panelX = pr.left - wr.left;
+        ui.panelY = pr.top - wr.top;
+        ui.panelDrag = { dx: ev.clientX - pr.left, dy: ev.clientY - pr.top };
+        ev.preventDefault();
+      }
+      return;
+    }
+
+    const portOut = target.closest<HTMLElement>("[data-studio-port-out]");
+    const portIn = target.closest<HTMLElement>("[data-studio-port-in]");
+    const portEl = portOut ?? portIn;
+    if (portEl) {
+      const key = (portOut?.dataset.studioPortOut ?? portIn?.dataset.studioPortIn) ?? "";
+      const w = canvasWorld(ev);
+      ui.linking = { fromKey: key, fromSide: portOut ? "out" : "in", x: w.x, y: w.y, snapKey: "" };
+      ev.preventDefault();
+      ev.stopPropagation();
+      return;
+    }
+
     const dragEl = target.closest<HTMLElement>("[data-studio-drag]");
-    if (dragEl) {
+    if (dragEl && !target.closest<HTMLElement>(".studio-node-panel")) {
       const project = activeProject();
       const node = project?.nodes.find((n) => n.key === dragEl.dataset.studioDrag);
       if (!project || !node) return;
       ev.preventDefault();
-      // 记录鼠标相对节点左上角的偏移（世界坐标）
-      const worldX = (ev.clientX - ui.panX) / ui.zoom;
-      const worldY = (ev.clientY - ui.panY) / ui.zoom;
+      const w = canvasWorld(ev);
       ui.draggingNode = node.key;
-      ui.dragOffsetX = worldX - node.x;
-      ui.dragOffsetY = worldY - node.y;
+      ui.dragOffsetX = w.x - node.x;
+      ui.dragOffsetY = w.y - node.y;
+      ui.dragMoved = false;
+      ui.dragStartClientX = ev.clientX;
+      ui.dragStartClientY = ev.clientY;
+      if (ui.selectedNodeKey !== node.key) {
+        ui.selectedNodeKey = node.key;
+        ui.selectedEdge = "";
+        curCtx().rerender();
+      }
       return;
     }
     const canvas = target.closest<HTMLElement>("[data-studio-pan]");
-    if (canvas && (target === canvas || ui.spaceDown)) {
+    if (canvas && !target.closest<HTMLElement>(".studio-node,.studio-node-panel,.studio-edge-chip")) {
       ui.panning = true;
+      ui.panMoved = 0;
       ui.panStartX = ev.clientX;
       ui.panStartY = ev.clientY;
       canvas.style.cursor = "grabbing";
@@ -1175,22 +1449,95 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
   });
 
   document.addEventListener("mousemove", (ev) => {
+    if (ui.panelDrag) {
+      const panel = document.getElementById("studio-node-panel") as HTMLElement | null;
+      const wrap = panel?.closest<HTMLElement>(".studio-stage-wrap");
+      if (panel && wrap) {
+        const wr = wrap.getBoundingClientRect();
+        const maxX = Math.max(0, wr.width - panel.offsetWidth);
+        const maxY = Math.max(0, wr.height - 60);
+        ui.panelX = Math.min(maxX, Math.max(0, ev.clientX - wr.left - ui.panelDrag.dx));
+        ui.panelY = Math.min(maxY, Math.max(0, ev.clientY - wr.top - ui.panelDrag.dy));
+        panel.style.left = `${ui.panelX}px`;
+        panel.style.top = `${ui.panelY}px`;
+        panel.style.right = "auto";
+      }
+      return;
+    }
+    if (ui.linking) {
+      const project = activeProject();
+      const w = canvasWorld(ev);
+      ui.linking.x = w.x;
+      ui.linking.y = w.y;
+      // 落点吸附：最近的异侧端口/节点
+      let snap = "";
+      let best = 56 / ui.zoom + 30;
+      if (project) {
+        for (const n of project.nodes) {
+          if (n.key === ui.linking.fromKey) continue;
+          const px = ui.linking.fromSide === "out" ? n.x : n.x + NODE_W;
+          const py = n.y + PORT_Y;
+          const dist = Math.hypot(w.x - px, w.y - py);
+          const inRect = w.x >= n.x - 16 && w.x <= n.x + NODE_W + 16 && w.y >= n.y - 12 && w.y <= n.y + 110;
+          const score = inRect ? Math.min(dist, 40) : dist;
+          if (score < best) {
+            best = score;
+            snap = n.key;
+          }
+        }
+      }
+      ui.linking.snapKey = snap;
+      document.querySelectorAll<HTMLElement>(".studio-node.is-snap").forEach((el) => el.classList.remove("is-snap"));
+      if (snap) {
+        document.querySelector<HTMLElement>(`[data-studio-node="${CSS.escape(snap)}"]`)?.classList.add("is-snap");
+      }
+      const preview = document.getElementById("studio-edge-preview") as unknown as SVGPathElement | null;
+      const fromNode = project?.nodes.find((n) => n.key === ui.linking!.fromKey);
+      if (preview && fromNode) {
+        const snapNode = snap ? project?.nodes.find((n) => n.key === snap) : null;
+        let d: string;
+        if (ui.linking.fromSide === "out") {
+          const tx = snapNode ? snapNode.x : w.x;
+          const ty = snapNode ? snapNode.y + PORT_Y : w.y;
+          d = edgePathD(fromNode.x + NODE_W, fromNode.y + PORT_Y, tx, ty);
+        } else {
+          const tx = snapNode ? snapNode.x + NODE_W : w.x;
+          const ty = snapNode ? snapNode.y + PORT_Y : w.y;
+          d = edgePathD(tx, ty, fromNode.x, fromNode.y + PORT_Y);
+        }
+        preview.setAttribute("d", d);
+        preview.style.display = "";
+      }
+      return;
+    }
     if (ui.draggingNode) {
       const project = activeProject();
       const node = project?.nodes.find((n) => n.key === ui.draggingNode);
       if (project && node) {
-        const worldX = (ev.clientX - ui.panX) / ui.zoom - ui.dragOffsetX;
-        const worldY = (ev.clientY - ui.panY) / ui.zoom - ui.dragOffsetY;
-        node.x = Math.max(0, Math.round(worldX));
-        node.y = Math.max(0, Math.round(worldY));
-        persistProject(project);
-        curCtx().rerender();
+        if (Math.hypot(ev.clientX - ui.dragStartClientX, ev.clientY - ui.dragStartClientY) > 3) ui.dragMoved = true;
+        const w = canvasWorld(ev);
+        node.x = Math.max(0, Math.round(w.x - ui.dragOffsetX));
+        node.y = Math.max(0, Math.round(w.y - ui.dragOffsetY));
+        // 直接更新 DOM（不整页重渲染，避免拖拽卡顿/元素替换）
+        const el = document.querySelector<HTMLElement>(`[data-studio-node="${CSS.escape(node.key)}"]`);
+        if (el) {
+          el.style.left = `${node.x}px`;
+          el.style.top = `${node.y}px`;
+        }
+        document.querySelectorAll<SVGPathElement>(".studio-edge,.studio-edge-hit").forEach((path) => {
+          const f = project.nodes.find((n) => n.key === path.dataset.edgeFrom);
+          const t = project.nodes.find((n) => n.key === path.dataset.edgeTo);
+          if (f && t && (f.key === node.key || t.key === node.key)) {
+            path.setAttribute("d", edgePathD(f.x + NODE_W, f.y + PORT_Y, t.x, t.y + PORT_Y));
+          }
+        });
       }
       return;
     }
     if (ui.panning) {
       const dx = ev.clientX - ui.panStartX;
       const dy = ev.clientY - ui.panStartY;
+      ui.panMoved += Math.abs(dx) + Math.abs(dy);
       ui.panX += dx;
       ui.panY += dy;
       ui.panStartX = ev.clientX;
@@ -1200,7 +1547,43 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
   });
 
   document.addEventListener("mouseup", () => {
-    ui.draggingNode = null;
+    if (ui.panelDrag) {
+      ui.panelDrag = null;
+      return;
+    }
+    if (ui.linking) {
+      const linking = ui.linking;
+      ui.linking = null;
+      const project = activeProject();
+      const preview = document.getElementById("studio-edge-preview") as unknown as SVGPathElement | null;
+      if (preview) preview.style.display = "none";
+      document.querySelectorAll<HTMLElement>(".studio-node.is-snap").forEach((el) => el.classList.remove("is-snap"));
+      if (project && linking.snapKey) {
+        const from = linking.fromSide === "out" ? linking.fromKey : linking.snapKey;
+        const to = linking.fromSide === "out" ? linking.snapKey : linking.fromKey;
+        if (from === to) {
+          curCtx().showToast("不能连到自己（自环）");
+        } else if (project.edges.some((e) => e.from === from && e.to === to)) {
+          curCtx().showToast("这条连线已存在");
+        } else if (wouldCycle(project, from, to)) {
+          curCtx().showToast("这条连线会形成环路，已拒绝");
+        } else {
+          project.edges.push({ from, to });
+          ui.selectedEdge = edgeSig(from, to);
+          persistProject(project);
+          curCtx().showToast("连线已建立");
+        }
+        curCtx().rerender();
+      }
+      return;
+    }
+    if (ui.draggingNode) {
+      const project = activeProject();
+      ui.draggingNode = null;
+      if (project && ui.dragMoved) persistProject(project);
+      // dragMoved 保留给随后的 click 判断，click 处理后复位；无 click 时下次 mousedown 复位
+      setTimeout(() => { ui.dragMoved = false; }, 50);
+    }
     if (ui.panning) {
       ui.panning = false;
       const canvas = document.getElementById("studio-canvas") as HTMLElement | null;
@@ -1220,8 +1603,33 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
   }, { passive: false });
 
   document.addEventListener("keydown", (ev) => {
-    if (ev.code === "Space") {
+    const typing = isTypingTarget(ev.target as HTMLElement | null);
+    if (ev.code === "Space" && !typing) {
       ui.spaceDown = true;
+    }
+    if (ev.key === "Escape") {
+      if (ui.linking) {
+        ui.linking = null;
+        const preview = document.getElementById("studio-edge-preview") as unknown as SVGPathElement | null;
+        if (preview) preview.style.display = "none";
+        return;
+      }
+      if (ui.selectedNodeKey || ui.selectedEdge) {
+        ui.selectedNodeKey = "";
+        ui.selectedEdge = "";
+        curCtx().rerender();
+      }
+      return;
+    }
+    if ((ev.key === "Delete" || ev.key === "Backspace") && !typing && ui.selectedEdge) {
+      const project = activeProject();
+      if (project) {
+        project.edges = project.edges.filter((e) => edgeSig(e.from, e.to) !== ui.selectedEdge);
+        ui.selectedEdge = "";
+        persistProject(project);
+        curCtx().rerender();
+        curCtx().showToast("连线已抹去");
+      }
     }
   });
   document.addEventListener("keyup", (ev) => {
@@ -1242,8 +1650,19 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
     const val = (field as HTMLInputElement | HTMLTextAreaElement).value;
     if (fname === "title") node.title = val;
     else if (fname === "prompt") node.prompt = val;
-    else if (fname === "accountUuid") node.accountUuid = val || undefined;
+    else if (fname === "account") {
+      const sep = val.indexOf(":");
+      if (sep > 0) {
+        node.providerId = val.slice(0, sep);
+        node.accountUuid = val.slice(sep + 1) || undefined;
+      } else {
+        node.accountUuid = val || undefined;
+      }
+    } else if (fname === "accountUuid") node.accountUuid = val || undefined;
     else if (fname === "aspectRatio") node.aspectRatio = val || undefined;
+    else if (fname === "imagePath") node.imagePath = val || undefined;
+    else if (fname === "durationSecs") node.durationSecs = val ? Number(val) : undefined;
+    else if (fname === "candidateCount") node.candidateCount = val ? Number(val) : undefined;
     persistProject(project);
   });
 }
@@ -1263,7 +1682,7 @@ function studioTab(): DesktopExtensionTab {
     searchPlaceholder: () => "寻创作项目...",
     hidesNativeWebview: true,
     plusTitle: () => "新立创作项目",
-    onSelect: () => {},
+    onSelect: (ctx) => { void syncFromBackend(ctx); },
     renderList,
     renderStage,
     onPlusClick: (ctx) => {

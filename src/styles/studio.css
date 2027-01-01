@@ -61,8 +61,9 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 1px;
-  height: 1px;
+  /* 必须有真实尺寸：此前 1x1 导致内含 SVG 连线层被裁剪到 1px，连线全不可见 */
+  width: 6000px;
+  height: 4000px;
   transform-origin: 0 0;
 }
 
@@ -95,8 +96,40 @@
   transform-origin: 0 0;
 }
 .studio-canvas:active { cursor: grabbing; }
-.studio-edges { position: absolute; inset: 0; pointer-events: none; }
-.studio-edge { fill: none; stroke: #c9a25f; stroke-width: 2.5; stroke-opacity: 0.92; filter: drop-shadow(0 0 2px rgba(201, 162, 95, 0.45)); }
+.studio-edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.studio-edge { fill: none; stroke: #c9a25f; stroke-width: 2.5; stroke-opacity: 0.92; filter: drop-shadow(0 0 2px rgba(201, 162, 95, 0.45)); pointer-events: none; }
+.studio-edge-hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+.studio-edge-group:hover .studio-edge { stroke: #e8cf9a; stroke-width: 3.5; stroke-opacity: 1; }
+.studio-edge-group.is-selected .studio-edge { stroke: #f0d9a8; stroke-width: 4; stroke-opacity: 1; filter: drop-shadow(0 0 5px rgba(232, 207, 154, 0.8)); }
+.studio-edge-preview { fill: none; stroke: #e8cf9a; stroke-width: 2.5; stroke-dasharray: 7 5; stroke-opacity: 0.95; pointer-events: none; }
+.studio-port {
+  position: absolute; top: 37px; width: 15px; height: 15px; border-radius: 50%;
+  background: #17130d; border: 2px solid #c9a25f; box-sizing: border-box;
+  cursor: crosshair; z-index: 4; transition: transform .12s, background .12s, box-shadow .12s;
+}
+.studio-port-in { left: -8px; }
+.studio-port-out { right: -8px; }
+.studio-port:hover { background: #c9a25f; transform: scale(1.35); box-shadow: 0 0 0 5px rgba(201,162,95,0.25); }
+.studio-node.is-snap { border-color: #e8cf9a; box-shadow: 0 0 0 3px rgba(232,207,154,0.45), 0 6px 18px rgba(0,0,0,0.35); }
+.studio-node.is-snap .studio-port-in, .studio-node.is-snap .studio-port-out { background: #e8cf9a; transform: scale(1.5); }
+.studio-canvas-hint {
+  position: absolute; left: 12px; bottom: 10px; z-index: 4; font-size: 11px; color: var(--ink-2);
+  background: rgba(23,19,13,0.78); border: 1px solid rgba(219,181,121,0.18); border-radius: 8px; padding: 5px 9px;
+  pointer-events: none;
+}
+.studio-edge-chip {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 6;
+  display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-1);
+  background: rgba(23,19,13,0.95); border: 1px solid rgba(219,181,121,0.4); border-radius: 999px; padding: 5px 8px 5px 14px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+}
+.studio-panel-close {
+  position: absolute; right: 10px; top: 8px; width: 26px; height: 26px; border-radius: 50%;
+  border: 1px solid rgba(219,181,121,0.35); background: rgba(201,162,95,0.12); color: var(--ink-1);
+  font-size: 15px; line-height: 1; cursor: pointer; z-index: 7;
+}
+.studio-panel-close:hover { background: rgba(176,86,74,0.35); border-color: rgba(176,86,74,0.7); }
+.studio-node-panel { z-index: 8; }
 .studio-node {
   position: absolute;
   width: 260px;

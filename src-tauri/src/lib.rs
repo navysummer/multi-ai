@@ -4810,6 +4810,8 @@ pub fn run() {
       save_media_url_to_downloads,
       stage_dropped_attachment_chunk,
       apply_studio_workflow_from_chat,
+      studio::list_studio_projects,
+      studio::upsert_studio_project,
       sync_group_message_reply,
       delete_group_message,
       edit_and_resend_group_message,
