@@ -848,6 +848,7 @@ impl SessionManager {
           .as_deref()
           .and_then(|t| platform::parse_account_timezone(t).ok().flatten());
 
+        #[cfg(desktop)]
         let acc_key = AccountKey {
           provider_id: incoming.provider_id.clone(),
           uuid: incoming.uuid.clone(),
@@ -2092,6 +2093,7 @@ impl SessionManager {
       let mgr = Arc::clone(self);
       let app_bg = app.clone();
       let bg_keys = refreshed_keys;
+      #[cfg(desktop)]
       let prev_auth_keys = was_authenticated_before_sync;
       tauri::async_runtime::spawn(async move {
         let sem = Arc::new(tokio::sync::Semaphore::new(4));
@@ -2103,6 +2105,7 @@ impl SessionManager {
           };
           let mgr_item = Arc::clone(&mgr);
           let app_item = app_bg.clone();
+          #[cfg(desktop)]
           let was_auth = prev_auth_keys.contains(&key);
           handles.push(tauri::async_runtime::spawn(async move {
             let _permit = permit;

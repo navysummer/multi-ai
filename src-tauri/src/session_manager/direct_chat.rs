@@ -44,6 +44,7 @@ impl SessionManager {
     bound_thread_url: Option<&str>,
     progress_tx: Option<tokio::sync::mpsc::UnboundedSender<String>>,
   ) -> crate::protocol_client::ProtocolOutcome<crate::protocol_client::ProtocolReply> {
+    #[allow(unused_imports)]
     use crate::protocol_client::{ProtocolOutcome, ProtocolReply};
     let entry_url = resolve_provider(&key.provider_id).map(|s| s.info.entry_url);
     let is_gemini_site = entry_url

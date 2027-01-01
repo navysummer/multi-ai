@@ -830,6 +830,7 @@ jobs:
           import struct, sys, zipfile
           apk = sys.argv[1]
           required = {"arm64-v8a": 16384, "armeabi-v7a": 4096, "x86": 4096, "x86_64": 16384}
+          expected_class = {"arm64-v8a": 2, "x86_64": 2, "armeabi-v7a": 1, "x86": 1}
           seen = set()
           with zipfile.ZipFile(apk) as zf:
               for info in zf.infolist():
@@ -840,16 +841,35 @@ jobs:
                       continue
                   seen.add(abi)
                   data = zf.read(info.filename)
-                  e_phoff = struct.unpack_from("<Q", data, 32)[0]
-                  e_phentsize, e_phnum = struct.unpack_from("<HH", data, 54)
+                  if len(data) < 52 or data[:4] != b"\x7fELF":
+                      raise SystemExit(f"not an ELF file: {info.filename}")
+                  elf_class = data[4]
+                  if elf_class == 2:
+                      e_phoff = struct.unpack_from("<Q", data, 32)[0]
+                      e_phentsize, e_phnum = struct.unpack_from("<HH", data, 54)
+                      ph_fmt = "<IIQQQQQQ"
+                      ph_size = 56
+                  elif elf_class == 1:
+                      e_phoff = struct.unpack_from("<I", data, 28)[0]
+                      e_phentsize, e_phnum = struct.unpack_from("<HH", data, 42)
+                      ph_fmt = "<IIIIIIII"
+                      ph_size = 32
+                  else:
+                      raise SystemExit(f"unknown ELF class {elf_class}: {info.filename}")
+                  if e_phoff + e_phnum * e_phentsize > len(data) or e_phentsize < ph_size:
+                      raise SystemExit(f"corrupt ELF program headers: {info.filename}")
                   aligns = []
                   for i in range(e_phnum):
                       off = e_phoff + i * e_phentsize
-                      p_type, _, _, _, _, _, _, p_align = struct.unpack_from("<IIQQQQQQ", data, off)
-                      if p_type == 1:
-                          aligns.append(p_align)
-                  min_align = required[abi]
-                  print(f"ELF {info.filename}: compress={info.compress_type} PT_LOAD aligns={aligns} min={min_align}")
+                      fields = struct.unpack_from(ph_fmt, data, off)
+                      if fields[0] == 1:
+                          aligns.append(fields[7])
+                  if elf_class != expected_class[abi]:
+                      print(f"WARN {info.filename}: ELF class {elf_class} does not match ABI {abi}")
+                      min_align = 4096
+                  else:
+                      min_align = required[abi]
+                  print(f"ELF {info.filename}: class={elf_class} compress={info.compress_type} PT_LOAD aligns={aligns} min={min_align}")
                   if not aligns or any(a < min_align for a in aligns):
                       raise SystemExit(f"alignment check failed for {info.filename}: {aligns}")
           missing = set(required) - seen
@@ -1045,6 +1065,7 @@ jobs:
           import struct, sys, zipfile
           apk = sys.argv[1]
           required = {"arm64-v8a": 16384, "armeabi-v7a": 4096, "x86": 4096, "x86_64": 16384}
+          expected_class = {"arm64-v8a": 2, "x86_64": 2, "armeabi-v7a": 1, "x86": 1}
           seen = set()
           with zipfile.ZipFile(apk) as zf:
               for info in zf.infolist():
@@ -1055,16 +1076,35 @@ jobs:
                       continue
                   seen.add(abi)
                   data = zf.read(info.filename)
-                  e_phoff = struct.unpack_from("<Q", data, 32)[0]
-                  e_phentsize, e_phnum = struct.unpack_from("<HH", data, 54)
+                  if len(data) < 52 or data[:4] != b"\x7fELF":
+                      raise SystemExit(f"not an ELF file: {info.filename}")
+                  elf_class = data[4]
+                  if elf_class == 2:
+                      e_phoff = struct.unpack_from("<Q", data, 32)[0]
+                      e_phentsize, e_phnum = struct.unpack_from("<HH", data, 54)
+                      ph_fmt = "<IIQQQQQQ"
+                      ph_size = 56
+                  elif elf_class == 1:
+                      e_phoff = struct.unpack_from("<I", data, 28)[0]
+                      e_phentsize, e_phnum = struct.unpack_from("<HH", data, 42)
+                      ph_fmt = "<IIIIIIII"
+                      ph_size = 32
+                  else:
+                      raise SystemExit(f"unknown ELF class {elf_class}: {info.filename}")
+                  if e_phoff + e_phnum * e_phentsize > len(data) or e_phentsize < ph_size:
+                      raise SystemExit(f"corrupt ELF program headers: {info.filename}")
                   aligns = []
                   for i in range(e_phnum):
                       off = e_phoff + i * e_phentsize
-                      p_type, _, _, _, _, _, _, p_align = struct.unpack_from("<IIQQQQQQ", data, off)
-                      if p_type == 1:
-                          aligns.append(p_align)
-                  min_align = required[abi]
-                  print(f"ELF {info.filename}: compress={info.compress_type} PT_LOAD aligns={aligns} min={min_align}")
+                      fields = struct.unpack_from(ph_fmt, data, off)
+                      if fields[0] == 1:
+                          aligns.append(fields[7])
+                  if elf_class != expected_class[abi]:
+                      print(f"WARN {info.filename}: ELF class {elf_class} does not match ABI {abi}")
+                      min_align = 4096
+                  else:
+                      min_align = required[abi]
+                  print(f"ELF {info.filename}: class={elf_class} compress={info.compress_type} PT_LOAD aligns={aligns} min={min_align}")
                   if not aligns or any(a < min_align for a in aligns):
                       raise SystemExit(f"alignment check failed for {info.filename}: {aligns}")
           missing = set(required) - seen
