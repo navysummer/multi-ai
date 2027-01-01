@@ -3,29 +3,6 @@ name: Build installers
 on:
   push:
     tags: ["v*", "!*-community"]
-  workflow_dispatch:
-    inputs:
-      android_variant:
-        description: Android build type
-        type: choice
-        options: [release, debug]
-        default: release
-        required: true
-      publish_release:
-        description: Publish GitHub Release
-        type: boolean
-        default: false
-        required: false
-      republish_community_run_id:
-        description: Optional workflow run ID to republish Community Release from existing artifacts
-        type: string
-        default: ""
-        required: false
-      republish_tag:
-        description: Release tag when republishing (e.g. v0.10.0)
-        type: string
-        default: ""
-        required: false
 
 permissions:
   contents: read

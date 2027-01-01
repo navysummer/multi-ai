@@ -3,18 +3,6 @@ name: Build Sync Server Docker
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
-    inputs:
-      version_tag:
-        description: Optional version tag (e.g. v0.6.1)
-        type: string
-        default: ""
-        required: false
-      tag_latest:
-        description: Also tag as latest
-        type: boolean
-        default: true
-        required: false
 
 permissions:
   contents: read

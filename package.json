@@ -1,7 +1,7 @@
 {
   "name": "multi-ai",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.0.1",
   "homepage": "https://github.com/navysummer/multi-ai",
   "type": "module",
   "scripts": {
