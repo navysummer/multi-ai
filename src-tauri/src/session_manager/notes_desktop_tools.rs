@@ -335,7 +335,7 @@ impl SessionManager {
               kind: AiNoteActionKind::Create,
               status: AiNoteActionStatus::Error,
               note_id: None,
-              title: "新建笔记".to_string(),
+              title: "新立笔记".to_string(),
               content: String::new(),
               tags: Vec::new(),
               pinned: act.pinned,
@@ -352,7 +352,7 @@ impl SessionManager {
               .find(|l| !l.is_empty())
               .map(|l| l.trim_start_matches(['#', '-', '*', ' ']).chars().take(36).collect::<String>())
               .filter(|s| !s.is_empty())
-              .unwrap_or_else(|| "AI 新建笔记".to_string())
+              .unwrap_or_else(|| "AI 新立笔记".to_string())
           } else {
             raw_title
           };
@@ -381,7 +381,7 @@ impl SessionManager {
             tags,
             pinned: Some(pinned),
             previous_note: None,
-            summary: Some("已自动新建笔记".to_string()),
+            summary: Some("已自动新立笔记".to_string()),
             error: None,
           });
         }
@@ -511,7 +511,7 @@ impl SessionManager {
             pinned: act.pinned,
             previous_note: None,
             summary: Some(if preview.is_empty() {
-              "请求改写整篇笔记内容（需确认）".to_string()
+              "请求改写整篇笔记内容（需核准）".to_string()
             } else {
               format!("请求改写：{preview}")
             }),
@@ -537,7 +537,7 @@ impl SessionManager {
               pinned: None,
               previous_note: None,
               summary: None,
-              error: Some("未找到待删除的目标笔记".to_string()),
+              error: Some("未找到待抹去的目标笔记".to_string()),
             });
             continue;
           };
@@ -551,7 +551,7 @@ impl SessionManager {
             tags: Vec::new(),
             pinned: None,
             previous_note: None,
-            summary: Some("请求删除整篇笔记（需确认）".to_string()),
+            summary: Some("请求抹去整篇笔记（需核准）".to_string()),
             error: None,
           });
         }
@@ -689,8 +689,8 @@ impl SessionManager {
         .group_chats
         .iter()
         .find(|g| g.id == group_id)
-        .map(|g| format!("群聊 · {}", g.name))
-        .unwrap_or_else(|| "AI 群聊".to_string());
+        .map(|g| format!("会盟 · {}", g.name))
+        .unwrap_or_else(|| "AI 会盟".to_string());
       let (records, read_payloads, store_mutated) =
         Self::apply_parsed_note_actions_locked(&mut locked.store, parsed, &source_label, allow_read_followup);
       if records.is_empty() {
@@ -909,10 +909,10 @@ impl SessionManager {
     }
     let lower = combined.to_ascii_lowercase();
     const KEYWORDS: &[&str] = &[
-      "画布",
+      "画卷",
       "工作流",
       "工作台",
-      "无限画布",
+      "无限画卷",
       "图生视频",
       "文生视频",
       "参考图生图",
@@ -930,12 +930,12 @@ impl SessionManager {
   pub(super) fn build_studio_workflow_prompt() -> &'static str {
     concat!(
       "[多AI协同创意工作台协议]\n",
-      "你正在「多AI协同 (Multi-AI)」客户端中协助用户。当用户要求搭建/创建/设计画布或工作流时，**严禁自己编写 HTML/网页/ZIP 演示文件**，必须直接操作多AI协同内置的「创意工作台无限画布」：\n",
-      "只需在回复中输出一个 ```multi-ai-workflow 代码块（合法 JSON），前端会自动渲染「生成到工作台 / 生成并运行」按钮一键落地到用户的多AI协同画布：\n",
+      "你正在「多AI协同 (Multi-AI)」客户端中协助用户。当用户要求搭建/创建/设计画卷或工作流时，**严禁自己编写 HTML/网页/ZIP 演示文件**，必须直接操作多AI协同内置的「创意工作台无限画卷」：\n",
+      "只需在回复中输出一个 ```multi-ai-workflow 代码块（合法 JSON），前端会自动渲染「生成到工作台 / 生成并运行」按钮一键落地到用户的多AI协同画卷：\n",
       "```multi-ai-workflow\n",
-      "{\"name\":\"工作流名称\",\"nodes\":[{\"key\":\"n1\",\"kind\":\"asset\",\"title\":\"上传参考图片\"},{\"key\":\"n2\",\"kind\":\"ai_video\",\"title\":\"图生视频\",\"prompt\":\"镜头缓慢推进，画面自然生动\",\"duration_secs\":10,\"aspect_ratio\":\"16:9\"},{\"key\":\"n3\",\"kind\":\"export\",\"title\":\"导出\"}],\"edges\":[{\"from\":\"n1\",\"to\":\"n2\"},{\"from\":\"n2\",\"to\":\"n3\"}]}\n",
+      "{\"name\":\"工作流名称\",\"nodes\":[{\"key\":\"n1\",\"kind\":\"asset\",\"title\":\"上传参考图片\"},{\"key\":\"n2\",\"kind\":\"ai_video\",\"title\":\"图生视频\",\"prompt\":\"镜头缓慢推进，画面自然生动\",\"duration_secs\":10,\"aspect_ratio\":\"16:9\"},{\"key\":\"n3\",\"kind\":\"export\",\"title\":\"抄录\"}],\"edges\":[{\"from\":\"n1\",\"to\":\"n2\"},{\"from\":\"n2\",\"to\":\"n3\"}]}\n",
       "```\n",
-      "可用节点 kind：`asset`(上传图片/素材)、`text`(脚本/提示词)、`ai_image`(AI生图，可选 candidate_count/aspect_ratio)、`ai_video`(AI生视频，可选 duration_secs/aspect_ratio)、`llm`(大模型处理)、`export`(导出)。先直接给出可落地的工作流 JSON，无需反复追问。"
+      "可用节点 kind：`asset`(上传图片/素材)、`text`(脚本/笺注词)、`ai_image`(AI生图，可选 candidate_count/aspect_ratio)、`ai_video`(AI生视频，可选 duration_secs/aspect_ratio)、`llm`(大模型处理)、`export`(抄录)。先直接给出可落地的工作流 JSON，无需反复追问。"
     )
   }
 
@@ -1026,26 +1026,26 @@ impl SessionManager {
         .map(|g| format!("- {} (group_id={}, {}人)", g.name, g.id, g.members.len()))
         .collect();
       let accounts_block = if account_lines.is_empty() {
-        "（暂无其他可用账号，可先调用 multi_ai_list_accounts 确认）".to_string()
+        "（暂无其他可用令牌，可先调用 multi_ai_list_accounts 核准）".to_string()
       } else {
         account_lines.join("\n")
       };
       let groups_block = if group_lines.is_empty() {
-        "（暂无群聊）".to_string()
+        "（暂无会盟）".to_string()
       } else {
         group_lines.join("\n")
       };
       Some(format!(
         "[内置大脑跨 AI 调度协议]\n\
-        你是「多AI协同」的内置大脑调度中枢。仅当用户明确要求你指挥/派发/询问其他 AI 或群聊，或查询账号/群聊/任务状态时，在回复中输出 ```brain_dispatch 代码块（单个 JSON 对象或最多 4 项数组）；普通对话请直接回复，不要输出代码块。\n\
+        你是「多AI协同」的内置大脑调度中枢。仅当用户明确要求你指挥/派发/询问其他 AI 或会盟，或查询令牌/会盟/任务状态时，在回复中输出 ```brain_dispatch 代码块（单个 JSON 对象或最多 4 项数组）；普通对话请直接回复，不要输出代码块。\n\
         可用工具：multi_ai_list_accounts、multi_ai_ask_account、multi_ai_start_task、multi_ai_get_task、multi_ai_list_groups、multi_ai_send_group。\n\
         格式示例：\n\
         ```brain_dispatch\n\
         {{\"tool\":\"multi_ai_ask_account\",\"args\":{{\"alias\":\"目标别名\",\"prompt\":\"任务内容\"}}}}\n\
         ```\n\
-        严禁递归调用内置大脑自身或当前执行你的账号。\n\
+        严禁递归调用内置大脑自身或当前执行你的令牌。\n\
         当前可用 AI：\n{accounts_block}\n\
-        当前可用群聊：\n{groups_block}"
+        当前可用会盟：\n{groups_block}"
       ))
     }
     #[cfg(not(desktop))]
@@ -1302,7 +1302,7 @@ impl SessionManager {
       return None;
     }
     if !local_enabled && remote_hosts.is_empty() {
-      let hint = "检测到电脑控制指令，但尚未开启「电脑控制」开关（请在 设置 → 电脑控制 中开启）".to_string();
+      let hint = "检测到电脑控制指令，但尚未开启「电脑控制」开关（请在 规制 → 电脑控制 中开启）".to_string();
       let snap_opt = {
         let mut locked = self.inner.lock().await;
         let mut changed = false;
@@ -1386,7 +1386,7 @@ impl SessionManager {
           step,
           max_steps,
           action: if need_approval {
-            format!("等待确认：{summary}")
+            format!("等待核准：{summary}")
           } else {
             summary.clone()
           },
@@ -1464,7 +1464,7 @@ impl SessionManager {
         };
         if !state_saved {
           crate::desktop_tools::resolve_pending_desktop_approval(&approval_id, "deny");
-          result_blocks.push("[任务已手动停止，取消桌面控制等待]".to_string());
+          result_blocks.push("[任务已手动停止，作罢桌面控制等待]".to_string());
           aborted = true;
           break;
         }
@@ -1545,7 +1545,7 @@ impl SessionManager {
         Self::resolve_remote_host_target(act.target.as_deref(), &remote_hosts, !local_enabled);
       if remote_dest.is_none() && !local_enabled {
         result_blocks.push(format!(
-          "[工具 {}] 未找到匹配的在线远程电脑（可用设备：{}）",
+          "[工具 {}] 未找到匹配的在阁远程电脑（可用设备：{}）",
           act.tool,
           remote_hosts
             .iter()
@@ -1565,7 +1565,7 @@ impl SessionManager {
             continue;
           }
           if local_dev_id.is_empty() {
-            result_blocks.push(format!("[工具 {}] 本机同步设备标识未初始化", act.tool));
+            result_blocks.push(format!("[工具 {}] 本机同契设备标识未初始化", act.tool));
             continue;
           }
           let call_id = Uuid::new_v4().hyphenated().to_string();
@@ -1603,7 +1603,7 @@ impl SessionManager {
                 ));
               } else {
                 result_blocks.push(format!(
-                  "[远程:{target_dev_name} · {} 执行失败 · {summary}]\n{clipped}",
+                  "[远程:{target_dev_name} · {} 执行未成 · {summary}]\n{clipped}",
                   act.tool
                 ));
               }
@@ -1643,7 +1643,7 @@ impl SessionManager {
               }
             }
             Ok(Err(_)) => {
-              result_blocks.push(format!("[远程:{target_dev_name} · {}] 远程响应通道已关闭", act.tool));
+              result_blocks.push(format!("[远程:{target_dev_name} · {}] 远程响应通道已合上", act.tool));
             }
             Err(_) => {
               result_blocks.push(format!(
@@ -1661,7 +1661,7 @@ impl SessionManager {
               result_blocks.push(format!("[工具 {} · {summary}]\n{clipped}", act.tool));
             }
             Err(err) => {
-              result_blocks.push(format!("[工具 {} 执行失败 · {summary}]\n{err}", act.tool));
+              result_blocks.push(format!("[工具 {} 执行未成 · {summary}]\n{err}", act.tool));
             }
           }
         }
@@ -1702,7 +1702,7 @@ impl SessionManager {
             }
           }
           Err(err) => {
-            result_blocks.push(format!("[工具 {} 执行失败 · {summary}]\n{err}", act.tool));
+            result_blocks.push(format!("[工具 {} 执行未成 · {summary}]\n{err}", act.tool));
           }
         },
       }
@@ -1965,9 +1965,9 @@ impl SessionManager {
       };
       if exceeded {
         let msg = if cleaned_reply.is_empty() {
-          "已达到单次对话连续调度上限（3 轮），请确认后再继续。".to_string()
+          "已达到单次对话连续调度上限（3 轮），请核准后再继续。".to_string()
         } else {
-          format!("{cleaned_reply}\n\n（已达到单次对话连续调度上限 3 轮，请确认后再继续。）")
+          format!("{cleaned_reply}\n\n（已达到单次对话连续调度上限 3 轮，请核准后再继续。）")
         };
         self
           .update_direct_reply(
@@ -1988,9 +1988,9 @@ impl SessionManager {
       }
 
       let progress_text = if cleaned_reply.is_empty() {
-        "正在调度其他 AI / 群聊…".to_string()
+        "正在调度其他 AI / 会盟…".to_string()
       } else {
-        format!("{cleaned_reply}\n\n正在调度其他 AI / 群聊…")
+        format!("{cleaned_reply}\n\n正在调度其他 AI / 会盟…")
       };
       self
         .update_direct_reply(
@@ -2020,7 +2020,7 @@ impl SessionManager {
         )
         .await {
           Ok(res) => result_blocks.push(format!("[工具 {tool_name} · {summary}]\n{res}")),
-          Err(err) => result_blocks.push(format!("[工具 {tool_name} 执行失败 · {summary}]\n{err}")),
+          Err(err) => result_blocks.push(format!("[工具 {tool_name} 执行未成 · {summary}]\n{err}")),
         }
       }
 
@@ -2221,7 +2221,7 @@ impl SessionManager {
         (
           false,
           "本机".to_string(),
-          "尚未开启「电脑控制」开关（请在 设置 → 电脑控制 中开启）".to_string(),
+          "尚未开启「电脑控制」开关（请在 规制 → 电脑控制 中开启）".to_string(),
         )
       } else {
         let global_auto_enabled = self.auto_approve.load(Ordering::SeqCst);
@@ -2249,7 +2249,7 @@ impl SessionManager {
           (
             false,
             "本机".to_string(),
-            format!("需用户点击「允许执行」确认：{}", need_confirm_labels.join("；")),
+            format!("需用户点击「允许执行」核准：{}", need_confirm_labels.join("；")),
           )
         } else {
           let mut parts = Vec::new();
@@ -2286,7 +2286,7 @@ impl SessionManager {
                 }
                 if local_dev_id.is_empty() {
                   all_ok = false;
-                  parts.push(format!("[工具 {}] 本机同步设备标识未初始化", act.tool));
+                  parts.push(format!("[工具 {}] 本机同契设备标识未初始化", act.tool));
                   continue;
                 }
                 let call_id = Uuid::new_v4().hyphenated().to_string();
@@ -2321,12 +2321,12 @@ impl SessionManager {
                       parts.push(format!("[远程:{target_dev_name} · {} · {summary}]\n{clipped}", act.tool));
                     } else {
                       all_ok = false;
-                      parts.push(format!("[远程:{target_dev_name} · {} 失败 · {summary}]\n{clipped}", act.tool));
+                      parts.push(format!("[远程:{target_dev_name} · {} 未成 · {summary}]\n{clipped}", act.tool));
                     }
                   }
                   Ok(Err(_)) => {
                     all_ok = false;
-                    parts.push(format!("[远程:{target_dev_name} · {}] 远程响应通道已关闭", act.tool));
+                    parts.push(format!("[远程:{target_dev_name} · {}] 远程响应通道已合上", act.tool));
                   }
                   Err(_) => {
                     all_ok = false;
@@ -2344,7 +2344,7 @@ impl SessionManager {
                   }
                   Err(err) => {
                     all_ok = false;
-                    parts.push(format!("[工具 {} 执行失败 · {summary}]\n{err}", act.tool));
+                    parts.push(format!("[工具 {} 执行未成 · {summary}]\n{err}", act.tool));
                   }
                 }
               }
@@ -2369,7 +2369,7 @@ impl SessionManager {
                   }
                   Err(err) => {
                     all_ok = false;
-                    parts.push(format!("[工具 {} 执行失败 · {summary}]\n{err}", act.tool));
+                    parts.push(format!("[工具 {} 执行未成 · {summary}]\n{err}", act.tool));
                   }
                 }
               }
@@ -2492,7 +2492,7 @@ impl SessionManager {
     approve: bool,
   ) -> Result<bool, String> {
     if action.status != AiNoteActionStatus::PendingApproval {
-      return Err("该笔记操作已处理，无需重复确认".to_string());
+      return Err("该笔记操作已处理，无需重复核准".to_string());
     }
     let mut store_mutated = false;
     if !approve {
@@ -2524,7 +2524,7 @@ impl SessionManager {
           target_mut.updated_at_ms = now_ms();
           Self::sort_notes_vec(&mut store.notes);
           action.status = AiNoteActionStatus::Executed;
-          action.summary = Some("已确认改写笔记".to_string());
+          action.summary = Some("已核准改写笔记".to_string());
           store_mutated = true;
         } else {
           action.status = AiNoteActionStatus::Error;
@@ -2540,7 +2540,7 @@ impl SessionManager {
           let removed = store.notes.remove(idx);
           action.previous_note = Some(removed);
           action.status = AiNoteActionStatus::Executed;
-          action.summary = Some("已确认删除笔记".to_string());
+          action.summary = Some("已准予抹去笔记".to_string());
           store_mutated = true;
         } else {
           action.status = AiNoteActionStatus::Error;
@@ -2548,7 +2548,7 @@ impl SessionManager {
         }
       }
       _ => {
-        return Err("仅改写或删除操作需要确认".to_string());
+        return Err("仅改写或抹去操作需核准".to_string());
       }
     }
     Ok(store_mutated)
@@ -2569,7 +2569,7 @@ impl SessionManager {
         if let Some(ref nid) = action.note_id {
           store.notes.retain(|n| &n.id != nid);
         }
-        action.summary = Some("已撤销新建（笔记已移除）".to_string());
+        action.summary = Some("已撤销新立（笔记已移除）".to_string());
       }
       AiNoteActionKind::Append | AiNoteActionKind::Replace => {
         let prev = action
@@ -2588,12 +2588,12 @@ impl SessionManager {
         let prev = action
           .previous_note
           .clone()
-          .ok_or_else(|| "缺少删除前快照，无法恢复".to_string())?;
+          .ok_or_else(|| "缺少抹去前快照，无法恢复".to_string())?;
         if !store.notes.iter().any(|n| n.id == prev.id) {
           store.notes.push(prev);
           Self::sort_notes_vec(&mut store.notes);
         }
-        action.summary = Some("已恢复被删除笔记".to_string());
+        action.summary = Some("已恢复被抹去笔记".to_string());
       }
       AiNoteActionKind::Read => unreachable!(),
     }
@@ -2611,7 +2611,7 @@ impl SessionManager {
   ) -> Result<bool, String> {
     let mut next_action = {
       let msg = Self::find_message_mut_locked(store, scope, target_id, msg_id)
-        .ok_or_else(|| "未找到对应的消息记录".to_string())?;
+        .ok_or_else(|| "未找到对应的传讯记录".to_string())?;
       msg
         .note_actions
         .iter()
@@ -2637,7 +2637,7 @@ impl SessionManager {
   ) -> Result<(), String> {
     let mut next_action = {
       let msg = Self::find_message_mut_locked(store, scope, target_id, msg_id)
-        .ok_or_else(|| "未找到对应的消息记录".to_string())?;
+        .ok_or_else(|| "未找到对应的传讯记录".to_string())?;
       msg
         .note_actions
         .iter()
@@ -2744,7 +2744,7 @@ impl SessionManager {
     let snap = {
       let mut locked = self.inner.lock().await;
       if locked.store.custom_providers.len() >= 30 {
-        return Err("最多支持添加 30 个自定义站点".to_string());
+        return Err("最多支持增添 30 个自定义站点".to_string());
       }
       let id = format!(
         "custom-{}",
@@ -2764,7 +2764,7 @@ impl SessionManager {
       if let Some(pid) = ProviderId::parse(&id) {
         locked.selected_provider_id = pid;
       }
-      locked.notice = Some(format!("已添加自定义隔离站点「{name}」"));
+      locked.notice = Some(format!("已增添自定义隔离站点「{name}」"));
       Self::snapshot_from_locked(&locked)
     };
     self.emit_snapshot(app, &snap);
@@ -2838,7 +2838,7 @@ impl SessionManager {
       self.mark_store_dirty();
       #[cfg(desktop)]
       Self::apply_desktop_layout_locked(app, &locked);
-      locked.notice = Some(format!("已删除自定义站点「{}」", removed.name));
+      locked.notice = Some(format!("已抹去自定义站点「{}」", removed.name));
       Self::snapshot_from_locked(&locked)
     };
     #[cfg(desktop)]
@@ -2872,7 +2872,7 @@ impl SessionManager {
       let dest = Self::write_download_file(&base_dir, &filename, |output| {
         std::io::Write::write_all(output, content.as_bytes())
       })
-      .map_err(|err| format!("保存文件失败: {err}"))?;
+      .map_err(|err| format!("封存文件未成: {err}"))?;
       let id = self.download_counter.fetch_add(1, Ordering::SeqCst);
       self.record_recent_download(id, dest.clone());
       (Some(dest.to_string_lossy().to_string()), Some(id))
@@ -2901,9 +2901,9 @@ impl SessionManager {
       let mut locked = self.inner.lock().await;
       locked.protocol_capture_enabled = enabled;
       locked.notice = Some(if enabled {
-        "已开启协议抓包诊断：请在账号页面触发一次授权点击或文件上传，再到设置中导出抓包".to_string()
+        "已开启协议抓包诊断：请在令牌页面触发一次授权点击或文件上传，再到规制中抄录抓包".to_string()
       } else {
-        "已关闭协议抓包诊断".to_string()
+        "已合上协议抓包诊断".to_string()
       });
       locked
         .warm_pool
@@ -2944,7 +2944,7 @@ impl SessionManager {
     #[cfg(not(desktop))]
     {
       let _ = app;
-      Err("协议抓包诊断导出仅支持桌面端".to_string())
+      Err("协议抓包诊断抄录仅支持桌面端".to_string())
     }
     #[cfg(desktop)]
     {
@@ -3043,11 +3043,11 @@ impl SessionManager {
         "views": captured_views,
       });
       let pretty = serde_json::to_string_pretty(&report)
-        .map_err(|e| format!("序列化抓包日志失败: {e}"))?;
+        .map_err(|e| format!("序列化抓包起居注未成: {e}"))?;
 
       let app_data_file = app_data_dir.join("protocol-capture.json");
       std::fs::write(&app_data_file, pretty.as_bytes())
-        .map_err(|e| format!("写入抓包日志失败: {e}"))?;
+        .map_err(|e| format!("写入抓包起居注未成: {e}"))?;
 
       let filename = format!("mai-protocol-capture-{}.json", now_ms() / 1000);
       let base_dir = self
@@ -3066,7 +3066,7 @@ impl SessionManager {
       let app_data_path = app_data_file.to_string_lossy().to_string();
       let mut locked = self.inner.lock().await;
       locked.notice = Some(format!(
-        "已导出抓包诊断（{entry_count} 条请求/帧，{script_hint_count} 条脚本线索）：{app_data_path}"
+        "已抄录抓包诊断（{entry_count} 条请求/帧，{script_hint_count} 条脚本线索）：{app_data_path}"
       ));
       let snap = Self::snapshot_from_locked(&locked);
       drop(locked);
@@ -3090,7 +3090,7 @@ impl SessionManager {
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -3108,7 +3108,7 @@ impl SessionManager {
           .find(|a| a.provider_id == provider_id && a.uuid == uuid)
           .cloned()
         else {
-          return Err("未找到对应的账号记录".to_string());
+          return Err("未找到对应的令牌记录".to_string());
         };
         let spec = resolve_provider(&provider_id)
           .ok_or_else(|| "未找到对应的服务配置".to_string())?;
@@ -3170,7 +3170,7 @@ impl SessionManager {
         .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
         .cloned()
       else {
-        return Err("未找到对应的账号记录".to_string());
+        return Err("未找到对应的令牌记录".to_string());
       };
       if acc.provider_id.is_cue() && acc.auth_state == AuthState::Authenticated {
         drop(locked);
@@ -3303,7 +3303,7 @@ impl SessionManager {
     force: bool,
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -3317,7 +3317,7 @@ impl SessionManager {
         "blocked_valid",
         "server_probe_200",
       );
-      return Err("SESSION_STILL_VALID:检测到该账号当前会话仍然有效（服务端校验通过），已拦截清理操作以免丢失登录态；如确认要切换账号，请点击「仍然强制清理重登」。".to_string());
+      return Err("SESSION_STILL_VALID:检测到该令牌当前会话仍然有效（服务端校验通过），已拦截清理操作以免丢失入阁态；如核准要换令牌，请点击「仍然强制清理重登」。".to_string());
     }
     self.invalidate_sync_cookie_cache(&key);
     if provider_id.is_cue() {
@@ -3344,7 +3344,7 @@ impl SessionManager {
         .accounts
         .iter()
         .position(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-        .ok_or_else(|| "未找到对应的账号记录".to_string())?;
+        .ok_or_else(|| "未找到对应的令牌记录".to_string())?;
 
       let active_matches = locked
         .active_slot
@@ -3528,9 +3528,9 @@ impl SessionManager {
       if trimmed.is_empty() {
         None
       } else if !trimmed.starts_with("data:audio/") {
-        return Err("自定义通知音格式不支持，请选择常见音频文件".to_string());
+        return Err("自定义告知音格式不支持，请选择常见音频文件".to_string());
       } else if trimmed.len() > 2_900_000 {
-        return Err("自定义通知音文件过大，请选择 2MB 以内的音频".to_string());
+        return Err("自定义告知音文件过大，请选择 2MB 以内的音频".to_string());
       } else {
         Some(trimmed)
       }
@@ -3605,7 +3605,7 @@ impl SessionManager {
       } else if let Some(data_url) = validated_custom_data {
         let cname = validated_custom_name
           .or_else(|| previous.reply_sound_custom_name.clone())
-          .or_else(|| Some("自定义通知音".to_string()));
+          .or_else(|| Some("自定义告知音".to_string()));
         (cname, Some(data_url))
       } else {
         (
@@ -3824,7 +3824,7 @@ impl SessionManager {
     #[cfg(not(desktop))]
     {
       let _ = download_id;
-      Err("当前平台不支持打开本地文件夹".to_string())
+      Err("当前平台不支持展开本地文件夹".to_string())
     }
   }
 
@@ -3876,7 +3876,7 @@ impl SessionManager {
             let has_auth = crate::protocol_dot::has_oauth_credentials(&dot_profile_dir)
               || crate::protocol_dot::has_dot_auth_cookie(&cookie_header);
             if !has_auth {
-              last_err = format!("{provider_label} 账号「{alias}」缺少登录凭据");
+              last_err = format!("{provider_label} 令牌「{alias}」缺少入阁凭据");
               continue;
             }
             match crate::protocol_dot::send_and_stream_reply_with_meta(
@@ -3914,11 +3914,11 @@ impl SessionManager {
             let cookie_header = match self.read_protocol_cookie_header_for_key(app, key).await {
               Ok(c) if !c.trim().is_empty() || crate::agent_backend::uses_cookie_free_auth(&key.provider_id) => c,
               Ok(_) => {
-                last_err = format!("{provider_label} 账号「{alias}」缺少登录 Cookie");
+                last_err = format!("{provider_label} 令牌「{alias}」缺少入阁 Cookie");
                 continue;
               }
               Err(err) => {
-                last_err = format!("{provider_label} 账号「{alias}」读取 Cookie 失败: {err}");
+                last_err = format!("{provider_label} 令牌「{alias}」读取 Cookie 未成: {err}");
                 continue;
               }
             };
@@ -4013,16 +4013,16 @@ impl SessionManager {
             }
             crate::protocol_client::ProtocolOutcome::Ok(_) => {
               Self::clear_translate_thread_cache_for_account(&key.provider_id, &key.uuid);
-              last_err = format!("{provider_label} 账号「{alias}」返回空内容");
+              last_err = format!("{provider_label} 令牌「{alias}」回身空内容");
             }
             crate::protocol_client::ProtocolOutcome::NeedsAuth(msg)
             | crate::protocol_client::ProtocolOutcome::FallbackWebView(msg) => {
               Self::clear_translate_thread_cache_for_account(&key.provider_id, &key.uuid);
-              last_err = format!("{provider_label} 账号「{alias}」: {msg}");
+              last_err = format!("{provider_label} 令牌「{alias}」: {msg}");
             }
             crate::protocol_client::ProtocolOutcome::NeedsApproval { .. } => {
               Self::clear_translate_thread_cache_for_account(&key.provider_id, &key.uuid);
-              last_err = format!("{provider_label} 账号「{alias}」触发了安全审批");
+              last_err = format!("{provider_label} 令牌「{alias}」触发了安全审批");
             }
           }
         }
@@ -4056,17 +4056,17 @@ impl SessionManager {
               });
             }
             Ok(_) => {
-              last_err = format!("外部 Agent「{}」返回空内容", ext.name);
+              last_err = format!("外部 Agent「{}」回身空内容", ext.name);
             }
             Err(err) => {
-              last_err = format!("外部 Agent「{}」失败: {err}", ext.name);
+              last_err = format!("外部 Agent「{}」未成: {err}", ext.name);
             }
           }
         }
       }
     }
     Err(if last_err.is_empty() {
-      "Agent 翻译失败".to_string()
+      "Agent 翻译未成".to_string()
     } else {
       last_err
     })
@@ -4261,9 +4261,9 @@ impl SessionManager {
     if engine == "muse_side_chat" {
       if candidates.is_empty() {
         return Err(if selected_ids.is_empty() {
-          "未找到已登录的 Agent 账号，请在 AI 助手中添加并登录账号，或在设置中手动勾选".to_string()
+          "未找到已入阁的 Agent 令牌，请在 AI 助手中增添并入阁令牌，或在规制中手动勾选".to_string()
         } else {
-          "所选用于翻译的 Agent 账号不存在，请在设置中重新勾选".to_string()
+          "所选用于翻译的 Agent 令牌不存在，请在规制中重新勾选".to_string()
         });
       }
       static RR_IDX_SIDE_CHAT: std::sync::atomic::AtomicUsize =
@@ -4284,7 +4284,7 @@ impl SessionManager {
     if engine == "brain" {
       if brain_candidates.is_empty() {
         return Err(
-          "尚未配置本机内置大脑 / Agent 账号，请先在「本机大脑」中勾选已登录 Agent 或配置 API 后再试"
+          "尚未配置本机内置大脑 / Agent 令牌，请先在「本机大脑」中勾选已入阁 Agent 或配置 API 后再试"
             .to_string(),
         );
       }
@@ -4351,14 +4351,14 @@ impl SessionManager {
       .body(form_body)
       .send()
       .await
-      .map_err(|e| format!("免费翻译请求失败: {e}"))?;
+      .map_err(|e| format!("免费翻译请求未成: {e}"))?;
     if !resp.status().is_success() {
-      return Err(format!("免费翻译服务返回 HTTP {}", resp.status().as_u16()));
+      return Err(format!("免费翻译服务回身 HTTP {}", resp.status().as_u16()));
     }
     let val: Value = resp
       .json()
       .await
-      .map_err(|e| format!("解析翻译结果失败: {e}"))?;
+      .map_err(|e| format!("解析翻译结果未成: {e}"))?;
     let mut out = String::new();
     if let Some(segs) = val.get(0).and_then(|v| v.as_array()) {
       for seg in segs {

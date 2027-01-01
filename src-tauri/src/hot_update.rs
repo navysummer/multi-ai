@@ -412,7 +412,7 @@ fn build_http_client(timeout_secs: u64) -> Result<reqwest::Client, String> {
     .connect_timeout(Duration::from_secs(10))
     .timeout(Duration::from_secs(timeout_secs))
     .build()
-    .map_err(|e| format!("初始化网络客户端失败: {e}"))
+    .map_err(|e| format!("初始化网络客户端未成: {e}"))
 }
 
 async fn fetch_verified_manifest(
@@ -426,14 +426,14 @@ async fn fetch_verified_manifest(
     .header("X-App-Version", env!("CARGO_PKG_VERSION"))
     .send()
     .await
-    .map_err(|e| format!("获取前端热更新清单失败: {e}"))?;
+    .map_err(|e| format!("获取前端热更新清单未成: {e}"))?;
   if !resp.status().is_success() {
     return Ok(None);
   }
   let body: FrontendLatestResp = resp
     .json()
     .await
-    .map_err(|e| format!("解析前端热更新清单失败: {e}"))?;
+    .map_err(|e| format!("解析前端热更新清单未成: {e}"))?;
   if body.version <= 0 || body.raw_payload.trim().is_empty() || body.signature.trim().is_empty() {
     return Ok(None);
   }
@@ -441,7 +441,7 @@ async fn fetch_verified_manifest(
     return Ok(None);
   }
   let manifest: FrontendBundleManifest = serde_json::from_str(&body.raw_payload)
-    .map_err(|e| format!("解析签名清单失败: {e}"))?;
+    .map_err(|e| format!("解析签名清单未成: {e}"))?;
   if manifest.bundle_version.trim().is_empty() || manifest.files.is_empty() {
     return Ok(None);
   }
@@ -576,7 +576,7 @@ pub async fn apply_frontend_hot_update(
     .ok_or_else(|| "暂无兼容当前内核的签名热更新包".to_string())?;
 
   let blobs_dir = hot_blobs_dir(&app_data_dir);
-  std::fs::create_dir_all(&blobs_dir).map_err(|e| format!("创建热更新缓存目录失败: {e}"))?;
+  std::fs::create_dir_all(&blobs_dir).map_err(|e| format!("创建热更新缓存目录未成: {e}"))?;
 
   let mut missing: Vec<(String, u64)> = Vec::new();
   let mut seen = HashSet::new();
@@ -606,25 +606,25 @@ pub async fn apply_frontend_hot_update(
       .header("X-App-Version", env!("CARGO_PKG_VERSION"))
       .send()
       .await
-      .map_err(|e| format!("下载增量文件失败: {e}"))?;
+      .map_err(|e| format!("下载增量文件未成: {e}"))?;
     if !resp.status().is_success() {
-      return Err(format!("下载增量文件失败 (HTTP {})", resp.status()));
+      return Err(format!("下载增量文件未成 (HTTP {})", resp.status()));
     }
     let bytes = resp
       .bytes()
       .await
-      .map_err(|e| format!("读取增量文件内容失败: {e}"))?;
+      .map_err(|e| format!("读取增量文件内容未成: {e}"))?;
     if bytes.len() > MAX_BLOB_BYTES {
       return Err("增量文件超过大小上限".to_string());
     }
     let actual_sha = sha256_hex(&bytes);
     if actual_sha != *sha {
-      return Err("增量文件哈希校验失败".to_string());
+      return Err("增量文件哈希校验未成".to_string());
     }
     let tmp = blobs_dir.join(format!("{sha}.tmp"));
     let dst = blobs_dir.join(sha);
-    std::fs::write(&tmp, &bytes).map_err(|e| format!("写入缓存文件失败: {e}"))?;
-    std::fs::rename(&tmp, &dst).map_err(|e| format!("保存缓存文件失败: {e}"))?;
+    std::fs::write(&tmp, &bytes).map_err(|e| format!("写入缓存文件未成: {e}"))?;
+    std::fs::rename(&tmp, &dst).map_err(|e| format!("封存缓存文件未成: {e}"))?;
     done_bytes = done_bytes.saturating_add(bytes.len() as u64);
     let pct = if total_bytes > 0 {
       ((done_bytes.saturating_mul(100)) / total_bytes).min(99) as u8
@@ -648,33 +648,33 @@ pub async fn apply_frontend_hot_update(
   if staging.exists() {
     let _ = std::fs::remove_dir_all(&staging);
   }
-  std::fs::create_dir_all(&staging).map_err(|e| format!("创建暂存目录失败: {e}"))?;
+  std::fs::create_dir_all(&staging).map_err(|e| format!("创建暂存目录未成: {e}"))?;
 
   for f in &manifest.files {
     let sha = f.sha256.to_ascii_lowercase();
     let src = blobs_dir.join(&sha);
     let dst = staging.join(&f.path);
     if let Some(parent) = dst.parent() {
-      std::fs::create_dir_all(parent).map_err(|e| format!("创建资源目录失败: {e}"))?;
+      std::fs::create_dir_all(parent).map_err(|e| format!("创建资源目录未成: {e}"))?;
     }
-    std::fs::copy(&src, &dst).map_err(|e| format!("装配资源文件失败: {e}"))?;
+    std::fs::copy(&src, &dst).map_err(|e| format!("装配资源文件未成: {e}"))?;
   }
   let manifest_json = serde_json::to_string(&manifest)
-    .map_err(|e| format!("序列化热更新清单失败: {e}"))?;
+    .map_err(|e| format!("序列化热更新清单未成: {e}"))?;
   std::fs::write(staging.join("manifest.json"), manifest_json)
-    .map_err(|e| format!("写入热更新清单失败: {e}"))?;
+    .map_err(|e| format!("写入热更新清单未成: {e}"))?;
 
   if old.exists() {
     let _ = std::fs::remove_dir_all(&old);
   }
   if active.exists() {
-    std::fs::rename(&active, &old).map_err(|e| format!("切换旧版本目录失败: {e}"))?;
+    std::fs::rename(&active, &old).map_err(|e| format!("切换旧版本目录未成: {e}"))?;
   }
   if let Err(e) = std::fs::rename(&staging, &active) {
     if old.exists() {
       let _ = std::fs::rename(&old, &active);
     }
-    return Err(format!("激活热更新目录失败: {e}"));
+    return Err(format!("激活热更新目录未成: {e}"));
   }
   if old.exists() {
     let _ = std::fs::remove_dir_all(&old);
@@ -712,7 +712,7 @@ pub async fn apply_frontend_hot_update(
   Ok(crate::updater::InstallUpdateOutcome {
     status: "hot_applied".to_string(),
     message: format!(
-      "增量热更新 v{} 已就绪，正在刷新界面...",
+      "增量热更新 v{} 已就绪，正在重展界面...",
       manifest.bundle_version
     ),
   })

@@ -1,4 +1,4 @@
-// 创作工作台（Studio）开源实现（去 Pro 版）。
+// 造化坊（Studio）开源实现（去 Pro 版）。
 //
 // 提供与 Pro 版兼容的四个 MCP 工具：
 //   - multi_ai_studio_list_projects
@@ -6,8 +6,8 @@
 //   - multi_ai_studio_run_workflow
 //   - multi_ai_studio_get_status
 // 数据以 JSON 文件存于 app_data_dir/studio_projects.json。
-// 运行节点：text/asset 直通；ai_write 通过账号单聊生成文本；
-// ai_image/ai_video 通过账号直聊媒体通道产出真实图片/视频 URL 或本地缓存路径；
+// 运行节点：text/asset 直通；ai_write 通过令牌单聊生成文本；
+// ai_image/ai_video 通过令牌直聊媒体通道产出真实图片/视频 URL 或本地缓存路径；
 // export 汇总上游文本产物。
 
 use serde::{Deserialize, Serialize};
@@ -137,7 +137,7 @@ fn auto_layout(nodes: &mut [StudioNode]) {
     }
     let _ = (x, y);
   }
-  // 简化：开源版不维护像素坐标（画布布局在前端按拓扑顺序绘制）
+  // 简化：开源版不维护像素坐标（画卷布局在前端按拓扑顺序绘制）
 }
 
 fn topological_order(nodes: &[StudioNode], edges: &[StudioEdge]) -> Result<Vec<String>, String> {
@@ -197,7 +197,7 @@ async fn run_node(
     }
     "ai_write" => {
       let pid = node.provider_id.clone().unwrap_or_else(|| "muse".to_string());
-      let uid = node.account_uuid.clone().ok_or_else(|| "ai_write 节点未指定账号".to_string())?;
+      let uid = node.account_uuid.clone().ok_or_else(|| "ai_write 节点未指定令牌".to_string())?;
       let prompt = if node.prompt.trim().is_empty() {
         "请根据上游内容撰写一段文案。".to_string()
       } else {
@@ -218,13 +218,13 @@ async fn run_node(
       Ok(())
     }
     "ai_image" | "ai_video" => {
-      // 复用既有账号直聊媒体通道：向支持生图/生视频的账号发送提示词，
+      // 复用既有令牌直聊媒体通道：向支持生图/生视频的令牌传令笺注词，
       // 从回复中提取真实图片/视频 URL 或本地缓存路径。
       let pid = node.provider_id.clone().unwrap_or_else(|| "muse".to_string());
       let uid = node
         .account_uuid
         .clone()
-        .ok_or_else(|| "该节点未指定账号（需选择支持媒体生成的账号）".to_string())?;
+        .ok_or_else(|| "该节点未指定令牌（需选择支持媒体生成的令牌）".to_string())?;
       let prompt = if node.prompt.trim().is_empty() {
         if node.kind == "ai_image" {
           "请生成一张图片：简约古风水墨风格。".to_string()
@@ -235,7 +235,7 @@ async fn run_node(
         node.prompt.clone()
       };
       let snap = mgr.send_direct_message(app, &pid, &uid, &prompt, None).await?;
-      // 从最近一条非用户消息中提取媒体
+      // 从最近一条非用户传讯中提取媒体
       let media_opt = snap
         .cue_direct_chats
         .iter()
@@ -280,13 +280,13 @@ async fn run_node(
         }
         node.status = "degraded".to_string();
         node.output =
-          Some("账号未返回媒体，请确认该账号支持生图/生视频，或改用文本节点。".to_string());
+          Some("令牌未回身媒体，请核准该令牌支持生图/生视频，或改用文本节点。".to_string());
         Ok(())
       }
     }
     "export" => {
       node.status = "done".to_string();
-      node.output = Some("导出完成（开源版将各节点输出汇总为文本）".to_string());
+      node.output = Some("抄录完成（开源版将各节点输出汇总为文本）".to_string());
       Ok(())
     }
     _ => {

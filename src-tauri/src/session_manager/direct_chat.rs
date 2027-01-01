@@ -65,7 +65,7 @@ impl SessionManager {
     .await
     {
       Ok(h) => h,
-      Err(err) => return ProtocolOutcome::FallbackWebView(format!("启动指纹浏览器失败：{err}")),
+      Err(err) => return ProtocolOutcome::FallbackWebView(format!("启动指纹浏览器未成：{err}")),
     };
     let mut cur_url = handle.url.clone();
     if let Some(target_bound) = agent_bound_url {
@@ -116,18 +116,18 @@ impl SessionManager {
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
       }
       let Some(send_res) = send_res_opt else {
-        return ProtocolOutcome::FallbackWebView("指纹浏览器页面未能响应 Agent 发送指令".to_string());
+        return ProtocolOutcome::FallbackWebView("指纹浏览器页面未能响应 Agent 传令指令".to_string());
       };
       if send_res.get("ok").and_then(|v| v.as_bool()) != Some(true) {
         let status_str = send_res.get("status").and_then(|v| v.as_str()).unwrap_or("error");
         if matches!(status_str, "logged_out" | "needs_auth") {
-          return ProtocolOutcome::NeedsAuth("请在指纹浏览器中完成该账号登录后重试".to_string());
+          return ProtocolOutcome::NeedsAuth("请在指纹浏览器中完成该令牌入阁后再试".to_string());
         }
         let err = send_res
           .get("error")
           .and_then(|v| v.as_str())
           .filter(|s| !s.trim().is_empty())
-          .unwrap_or("向指纹浏览器发送任务失败");
+          .unwrap_or("向指纹浏览器传令任务未成");
         return ProtocolOutcome::FallbackWebView(err.to_string());
       }
 
@@ -153,7 +153,7 @@ impl SessionManager {
             if misses < 6 {
               continue;
             }
-            return ProtocolOutcome::FallbackWebView("指纹浏览器标签页已关闭或连接中断".to_string());
+            return ProtocolOutcome::FallbackWebView("指纹浏览器标签页已合上或连接中断".to_string());
           }
         };
         let state = res.get("state").and_then(|v| v.as_str()).unwrap_or("streaming");
@@ -200,14 +200,14 @@ impl SessionManager {
             });
           }
           "logged_out" | "needs_auth" => {
-            return ProtocolOutcome::NeedsAuth("请在指纹浏览器中完成该账号登录后重试".to_string());
+            return ProtocolOutcome::NeedsAuth("请在指纹浏览器中完成该令牌入阁后再试".to_string());
           }
           "error" | "stalled_retry" => {
             let err = res
               .get("error")
               .and_then(|v| v.as_str())
               .filter(|s| !s.trim().is_empty())
-              .unwrap_or("Agent 执行失败");
+              .unwrap_or("Agent 执行未成");
             return ProtocolOutcome::FallbackWebView(err.to_string());
           }
           _ => {
@@ -346,7 +346,7 @@ impl SessionManager {
         let target_dev = Self::resolve_remote_target_for_external(locked, &ext);
         return Ok((alias, Some(ext), target_dev, Vec::new()));
       }
-      return Err("请先配置内置大脑模型或选择已登录的 Agent 账号".to_string());
+      return Err("请先配置内置大脑模型或选择已入阁的 Agent 令牌".to_string());
     }
     let ext = ext_opt.ok_or_else(|| "未找到对应的 API / CLI 成员配置".to_string())?;
     let target_dev = Self::resolve_remote_target_for_external(locked, &ext);
@@ -390,7 +390,7 @@ impl SessionManager {
       && !crate::agent_backend::uses_cookie_free_auth(&target_key.provider_id)
     {
       return crate::protocol_client::ProtocolOutcome::NeedsAuth(
-        "未检测到该账号的有效登录状态，请先完成登录".to_string(),
+        "未检测到该令牌的有效入阁状态，请先完成入阁".to_string(),
       );
     }
 
@@ -518,7 +518,7 @@ impl SessionManager {
         .await
     } else {
       crate::protocol_client::ProtocolOutcome::FallbackWebView(
-        "本地网关仅支持协议账号（Muse / Hark / Cue / 小豆 / Dot / Gemini / ChatGPT / Claude / Grok / Perplexity / Mistral / DeepSeek / Kimi / 智谱清言 / 协议插件）".to_string(),
+        "本地网关仅支持协议令牌（Muse / Hark / Cue / 小豆 / Dot / Gemini / ChatGPT / Claude / Grok / Perplexity / Mistral / DeepSeek / Kimi / 智谱清言 / 协议法器）".to_string(),
       )
     };
 
@@ -570,7 +570,7 @@ impl SessionManager {
     #[cfg(target_os = "macos")]
     {
       let url = Url::parse(&spec.info.entry_url).map_err(|_| "服务入口地址无效".to_string())?;
-      let parsed_uuid = Uuid::parse_str(&key.uuid).map_err(|_| "无效的账号 UUID".to_string())?;
+      let parsed_uuid = Uuid::parse_str(&key.uuid).map_err(|_| "无效的令牌 UUID".to_string())?;
       let _guard = self.protocol_cookie_read_lock.lock().await;
       let mut res = Err("uninitialized".to_string());
       for (idx, delay_ms) in [0u64, 250, 500].iter().enumerate() {
@@ -919,9 +919,9 @@ impl SessionManager {
     if let Some(qt) = quota_text_opt {
       let cleaned_qt = qt.trim();
       if !cleaned_qt.is_empty() && cleaned_qt.len() <= 60 {
-        let is_placeholder = cleaned_qt == "额度充足" || cleaned_qt == "正在同步额度…";
+        let is_placeholder = cleaned_qt == "灵力充盈" || cleaned_qt == "正在同契灵力…";
         let should_overwrite = match (&target.quota_text, is_placeholder) {
-          (Some(existing), true) if existing != "额度充足" && existing != "正在同步额度…" => false,
+          (Some(existing), true) if existing != "灵力充盈" && existing != "正在同契灵力…" => false,
           (Some(existing), _)
             if existing == cleaned_qt && target.quota_percent == quota_pct_opt =>
           {
@@ -1200,7 +1200,7 @@ impl SessionManager {
         .accounts
         .iter()
         .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-        .ok_or_else(|| "未找到对应的账号记录".to_string())?
+        .ok_or_else(|| "未找到对应的令牌记录".to_string())?
         .clone();
       let bound_thread_url = locked
         .store
@@ -1241,7 +1241,7 @@ impl SessionManager {
       if !allow_dot_oauth {
         let mut locked = self.inner.lock().await;
         if emit_notice {
-          locked.notice = Some("暂未读取到最新登录 Cookie，请稍后重试".to_string());
+          locked.notice = Some("暂未读取到最新入阁 Cookie，请稍后再试".to_string());
         }
         let snap = Self::snapshot_from_locked(&locked);
         drop(locked);
@@ -1272,7 +1272,7 @@ impl SessionManager {
           let mut locked = self.inner.lock().await;
           locked.account_page_errors.remove(&key);
           if emit_notice {
-            locked.notice = Some("已同步 Hark 轻量协议状态与额度".to_string());
+            locked.notice = Some("已同契 Hark 轻量协议状态与灵力".to_string());
           }
           let snap = Self::snapshot_from_locked(&locked);
           drop(locked);
@@ -1344,7 +1344,7 @@ impl SessionManager {
           let mut locked = self.inner.lock().await;
           locked.account_page_errors.remove(&key);
           if emit_notice {
-            locked.notice = Some("已同步 Muse 轻量协议状态与额度".to_string());
+            locked.notice = Some("已同契 Muse 轻量协议状态与灵力".to_string());
           }
           let snap = Self::snapshot_from_locked(&locked);
           drop(locked);
@@ -1406,7 +1406,7 @@ impl SessionManager {
           let mut locked = self.inner.lock().await;
           locked.account_page_errors.remove(&key);
           if emit_notice {
-            locked.notice = Some("已同步小豆协议状态与额度".to_string());
+            locked.notice = Some("已同契小豆协议状态与灵力".to_string());
           }
           let snap = Self::snapshot_from_locked(&locked);
           drop(locked);
@@ -1564,7 +1564,7 @@ impl SessionManager {
           let mut locked = self.inner.lock().await;
           locked.account_page_errors.remove(&key);
           if emit_notice {
-            locked.notice = Some("已同步插件协议账号状态".to_string());
+            locked.notice = Some("已同契法器协议令牌状态".to_string());
           }
           let snap = Self::snapshot_from_locked(&locked);
           drop(locked);
@@ -1636,7 +1636,7 @@ impl SessionManager {
           let mut locked = self.inner.lock().await;
           locked.account_page_errors.remove(&key);
           if emit_notice {
-            locked.notice = Some("已验证 Gemini 登录 Cookie 并同步账号状态".to_string());
+            locked.notice = Some("已验证 Gemini 入阁 Cookie 并同契令牌状态".to_string());
           }
           let snap = Self::snapshot_from_locked(&locked);
           drop(locked);
@@ -1712,7 +1712,7 @@ impl SessionManager {
           let mut locked = self.inner.lock().await;
           locked.account_page_errors.remove(&key);
           if emit_notice {
-            locked.notice = Some("已同步 ChatGPT Dot 协议状态与额度信息".to_string());
+            locked.notice = Some("已同契 ChatGPT Dot 协议状态与灵力信息".to_string());
           }
           let snap = Self::snapshot_from_locked(&locked);
           drop(locked);
@@ -1765,10 +1765,10 @@ impl SessionManager {
     enabled: bool,
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     if provider_id.is_plugin() {
       if !crate::agent_backend::can_switch_plugin_webview(&provider_id) {
-        return Err("该插件不支持切换 WebView 登录".to_string());
+        return Err("该法器不支持切换 WebView 入阁".to_string());
       }
       let key = AccountKey { provider_id, uuid };
       let (active, previous) = {
@@ -1778,7 +1778,7 @@ impl SessionManager {
           .accounts
           .iter_mut()
           .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-          .ok_or_else(|| "未找到对应的账号记录".to_string())?;
+          .ok_or_else(|| "未找到对应的令牌记录".to_string())?;
         let previous = account.lightweight_chat;
         account.lightweight_chat = enabled;
         locked.pending_open_urls.remove(&key);
@@ -1821,13 +1821,13 @@ impl SessionManager {
       && !provider_id.is_dot()
       && !provider_id.is_gemini()
     {
-      return Err("仅 Hark、Muse、Gemini 与小豆账号支持切换模式".to_string());
+      return Err("仅 Hark、Muse、Gemini 与小豆令牌支持切换模式".to_string());
     }
     if provider_id.is_dot() && !enabled {
-      return Err("Dot 仅支持原生协议模式".to_string());
+      return Err("Dot 仅支持本源法门模式".to_string());
     }
     if provider_id.is_gemini() && !enabled {
-      return Err("Gemini 仅支持原生协议模式（避免 Google WebView 风控）".to_string());
+      return Err("Gemini 仅支持本源法门模式（避免 Google WebView 风控）".to_string());
     }
     if provider_id.is_xiaodou() && !enabled && !cfg!(desktop) {
       return Err("小豆网页模式仅支持桌面端".to_string());
@@ -1843,7 +1843,7 @@ impl SessionManager {
         .accounts
         .iter()
         .position(|a| a.provider_id == provider_id && a.uuid == uuid)
-        .ok_or_else(|| "未找到对应的账号记录".to_string())?;
+        .ok_or_else(|| "未找到对应的令牌记录".to_string())?;
       let changed = locked.store.accounts[idx].lightweight_chat != enabled;
       let mut store_dirty = false;
       if changed {
@@ -2020,14 +2020,14 @@ impl SessionManager {
       }
       if changed_count > 0 {
         locked.notice = Some(if enabled {
-          format!("已将 {changed_count} 个账号切换为原生轻量模式")
+          format!("已将 {changed_count} 个令牌切换为原生轻量模式")
         } else {
-          format!("已将 {changed_count} 个账号切回网页端模式")
+          format!("已将 {changed_count} 个令牌切回网页端模式")
         });
         locked.persist_metadata()?;
         self.mark_store_dirty();
       } else {
-        locked.notice = Some("当前没有需要切换的账号".to_string());
+        locked.notice = Some("当前没有需要切换的令牌".to_string());
       }
       let need_switch_key = if !enabled {
         locked
@@ -2302,7 +2302,7 @@ impl SessionManager {
     if !provider_id.is_muse() {
       return Ok(false);
     }
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -2314,7 +2314,7 @@ impl SessionManager {
         .accounts
         .iter()
         .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-        .ok_or_else(|| "未找到对应的 Muse 账号".to_string())?;
+        .ok_or_else(|| "未找到对应的 Muse 令牌".to_string())?;
       let proxy_url = Self::resolve_account_effective_proxy(&locked.store, acc)?;
       let chat_opt = locked.store.cue_direct_chats.iter().find(|c| {
         c.provider_id.as_ref().unwrap_or(&ProviderId::cue()) == &key.provider_id
@@ -2349,7 +2349,7 @@ impl SessionManager {
     };
     let cookie_header = self.read_protocol_cookie_header_for_key(app, &key).await?;
     if cookie_header.trim().is_empty() {
-      return Err("缺少 Muse 登录 Cookie".to_string());
+      return Err("缺少 Muse 入阁 Cookie".to_string());
     }
     let session_id = bound_thread_url
       .as_deref()
@@ -2460,9 +2460,9 @@ impl SessionManager {
       && !provider_id.is_external()
       && !crate::agent_backend::is_plugin_protocol_capable(&provider_id)
     {
-      return Err("该服务暂不支持原生协议单聊".to_string());
+      return Err("该服务暂不支持本源法门单聊".to_string());
     }
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     let content = raw_content.trim().chars().take(60000).collect::<String>();
     let atts = attachments.unwrap_or_default();
     if atts.len() > 6 {
@@ -2477,7 +2477,7 @@ impl SessionManager {
       }
     }
     if content.is_empty() && atts.is_empty() {
-      return Err("请输入要发送的消息内容".to_string());
+      return Err("请输入要传令的传讯内容".to_string());
     }
 
     let key = AccountKey {
@@ -2511,27 +2511,27 @@ impl SessionManager {
             || w.auth_token.trim().is_empty()
             || !locked.self_hosted_sync_status.connected
           {
-            return Err("请先登录并连接自建实时同步，再向远程电脑发送指令".to_string());
+            return Err("请先入阁并连接自建实时同契，再向远程电脑传令指令".to_string());
           }
           if !crate::extensions::is_remote_control_sync_allowed(&w.url) {
-            return Err("当前同步服务暂不支持远程指令控制电脑".to_string());
+            return Err("当前同契服务暂不支持远程指令控制电脑".to_string());
           }
           let now_check = now_ms();
           let Some(host) = locked.remote_hosts.get(target_id) else {
-            return Err("目标电脑当前离线，请确认电脑端多AI协同已启动并连接同步".to_string());
+            return Err("目标电脑当前离阁，请核准电脑端多AI协同已启动并连接同契".to_string());
           };
           if now_check.saturating_sub(host.last_seen_ms) > 120_000 {
-            return Err("目标电脑心跳已超时，请确认电脑端多AI协同保持运行".to_string());
+            return Err("目标电脑心跳已超时，请核准电脑端多AI协同保持运行".to_string());
           }
           if !host.remote_control_enabled {
-            return Err("目标电脑尚未在设置中开启「允许远程控制」".to_string());
+            return Err("目标电脑尚未在规制中开启「允许远程控制」".to_string());
           }
           if atts.iter().any(|a| {
             a.local_path
               .as_deref()
               .is_some_and(|p| !p.trim().is_empty())
           }) {
-            return Err("远程控电脑任务暂不支持纯本地路径附件，请重新选择 50MB 以内的文件发送".to_string());
+            return Err("远程控电脑任务暂不支持纯本地路径附件，请重新选择 50MB 以内的文件传令".to_string());
           }
           let total_b64: usize = atts.iter().map(|a| a.data_base64.len()).sum();
           if total_b64 > 1_200_000 {
@@ -2547,10 +2547,10 @@ impl SessionManager {
           .accounts
           .iter()
           .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-          .ok_or_else(|| format!("未找到对应的 {} 账号", spec.info.short_name))?
+          .ok_or_else(|| format!("未找到对应的 {} 令牌", spec.info.short_name))?
           .clone();
         if acc.auth_state != AuthState::Authenticated {
-          return Err(format!("请先完成该 {} 账号的登录授权", spec.info.short_name));
+          return Err(format!("请先完成该 {} 令牌的入阁授权", spec.info.short_name));
         }
         let proxy_url = Self::resolve_account_effective_proxy(&locked.store, &acc)?;
         let timezone = acc.timezone.clone().or_else(|| {
@@ -2624,7 +2624,7 @@ impl SessionManager {
         targets: Vec::new(),
         error: None,
         stage_label: Some(if remote_target_dev.is_some() {
-          "已发送至远程电脑执行…".to_string()
+          "已传令至远程电脑执行…".to_string()
         } else {
           "思考中…".to_string()
         }),
@@ -2938,9 +2938,9 @@ impl SessionManager {
             let uuid_ap = channel_key.uuid.clone();
             let mid_ap = assistant_msg_id.to_string();
             let loop_sys = if is_brain_channel && include_desktop_tools {
-              "你是运行在「多AI协同」中的内置大脑调度中枢，既可使用桌面工具操作电脑，也可直接调用多AI协同调度工具指挥其他 AI 账号与群聊，并用清晰结构化的中文回复结果。"
+              "你是运行在「多AI协同」中的内置大脑调度中枢，既可使用桌面工具操作电脑，也可直接调用多AI协同调度工具指挥其他 AI 令牌与会盟，并用清晰结构化的中文回复结果。"
             } else if is_brain_channel {
-              "你是运行在「多AI协同」中的内置大脑调度中枢，可直接调用多AI协同调度工具查询并指挥其他 AI 账号（含协议账号、API、本地 CLI）与群聊协作，并用清晰结构化的中文回复结果。"
+              "你是运行在「多AI协同」中的内置大脑调度中枢，可直接调用多AI协同调度工具查询并指挥其他 AI 令牌（含协议令牌、API、本地 CLI）与会盟协作，并用清晰结构化的中文回复结果。"
             } else if include_desktop_tools {
               "你是运行在多智能体管理台中的直连单聊助手，可使用桌面工具协助用户操作电脑，并用清晰结构化的中文回复结果。"
             } else {
@@ -2953,7 +2953,7 @@ impl SessionManager {
             };
             let extra_sys_note = if is_brain_channel {
               Some(
-                "跨 AI 调度规范：你可以调用 multi_ai_list_accounts、multi_ai_ask_account、multi_ai_start_task、multi_ai_get_task、multi_ai_list_groups、multi_ai_send_group 工具指挥其他 AI 账号或群聊。禁止递归调用内置大脑自身；普通问答直接回复，不要无故调用调度工具；若提交了异步任务，可回复 task_id 或按需用 multi_ai_get_task 查询进展。",
+                "跨 AI 调度规范：你可以调用 multi_ai_list_accounts、multi_ai_ask_account、multi_ai_start_task、multi_ai_get_task、multi_ai_list_groups、multi_ai_send_group 工具指挥其他 AI 令牌或会盟。禁止递归调用内置大脑自身；普通问答直接回复，不要无故调用调度工具；若提交了异步任务，可回复 task_id 或按需用 multi_ai_get_task 查询进展。",
               )
             } else {
               None
@@ -3145,7 +3145,7 @@ impl SessionManager {
         timezone,
         cookie_header: String::new(),
         outcome: crate::protocol_client::ProtocolOutcome::NeedsAuth(
-          "未检测到该账号的有效登录状态，请先完成登录".to_string(),
+          "未检测到该令牌的有效入阁状态，请先完成入阁".to_string(),
         ),
       };
     }
@@ -3924,15 +3924,15 @@ impl SessionManager {
           map.remove(&cancel_key);
         }
         let hint = if key.provider_id.is_cue() {
-          "缺少 Cue 登录凭据，请重新授权".to_string()
+          "缺少 Cue 入阁凭据，请重新授权".to_string()
         } else if key.provider_id.is_dot() {
-          "请点击「打开系统浏览器登录」完成 OpenAI 授权".to_string()
+          "请点击「展开系统浏览器入阁」完成 OpenAI 授权".to_string()
         } else if key.provider_id.is_xiaodou() {
-          "缺少小豆（豆包）登录 Cookie，请切回网页登录或导入 Cookie".to_string()
+          "缺少小豆（豆包）入阁 Cookie，请切回网页入阁或纳录 Cookie".to_string()
         } else if key.provider_id.is_gemini() {
-          "缺少 Gemini 登录 Cookie（需包含 __Secure-1PSID），请导入 Cookie".to_string()
+          "缺少 Gemini 入阁 Cookie（需包含 __Secure-1PSID），请纳录 Cookie".to_string()
         } else {
-          "未读取到登录 Cookie，请切回网页端刷新或重新登录".to_string()
+          "未读取到入阁 Cookie，请切回网页端重展或重新入阁".to_string()
         };
         mgr
           .update_direct_reply(
@@ -4071,7 +4071,7 @@ impl SessionManager {
                     };
                     switch_count = switch_count.saturating_add(1);
                     let _ = prog_tx.send(format!(
-                      "当前账号{reason}，按实时额度自动切换至 {next_alias} 发送..."
+                      "当前令牌{reason}，按实时灵力自动切换至 {next_alias} 传令..."
                     ));
                     effective_key = next_key;
                     effective_proxy_url = next_proxy;
@@ -4169,12 +4169,12 @@ impl SessionManager {
               switch_count = switch_count.saturating_add(1);
               let switch_msg = match limit_kind {
                 Some(crate::protocol_muse::MuseVideoLimitKind::Region) => {
-                  format!("当前账号/代理地区不支持视频生成，自动切换至 {next_alias} 重试...")
+                  format!("当前令牌/代理地区不支持视频生成，自动切换至 {next_alias} 再试...")
                 }
                 Some(crate::protocol_muse::MuseVideoLimitKind::Daily) => {
-                  format!("当前账号 24h 视频额度已达上限，自动切换至 {next_alias} 重试...")
+                  format!("当前令牌 24h 视频灵力已达上限，自动切换至 {next_alias} 再试...")
                 }
-                _ => format!("当前账号本周视频额度已达上限，自动切换至 {next_alias} 重试..."),
+                _ => format!("当前令牌本周视频灵力已达上限，自动切换至 {next_alias} 再试..."),
               };
               let _ = prog_tx.send(switch_msg);
               effective_key = next_key.clone();
@@ -4584,7 +4584,7 @@ impl SessionManager {
                 &assistant_msg_id,
                 GroupReplyStatus::Error,
                 partial_opt,
-                Some(Some("切换后的备用账号需要网页端授权确认，请先打开该账号完成确认后重试".to_string())),
+                Some(Some("切换后的备用令牌需要网页端授权核准，请先展开该令牌完成核准后再试".to_string())),
                 None,
                 None,
                 Some(None),
@@ -4719,7 +4719,7 @@ impl SessionManager {
     msg_id: &str,
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -4777,9 +4777,9 @@ impl SessionManager {
       && !provider_id.is_external()
       && !crate::agent_backend::is_plugin_protocol_capable(&provider_id)
     {
-      return Err("该服务暂不支持原生协议单聊".to_string());
+      return Err("该服务暂不支持本源法门单聊".to_string());
     }
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     let key = AccountKey {
       provider_id: provider_id.clone(),
       uuid: uuid.clone(),
@@ -4811,20 +4811,20 @@ impl SessionManager {
             || w.auth_token.trim().is_empty()
             || !locked.self_hosted_sync_status.connected
           {
-            return Err("请先登录并连接自建实时同步，再向远程电脑发送指令".to_string());
+            return Err("请先入阁并连接自建实时同契，再向远程电脑传令指令".to_string());
           }
           if !crate::extensions::is_remote_control_sync_allowed(&w.url) {
-            return Err("当前同步服务暂不支持远程指令控制电脑".to_string());
+            return Err("当前同契服务暂不支持远程指令控制电脑".to_string());
           }
           let now_check = now_ms();
           let Some(host) = locked.remote_hosts.get(target_id) else {
-            return Err("目标电脑当前离线，请确认电脑端多AI协同已启动并连接同步".to_string());
+            return Err("目标电脑当前离阁，请核准电脑端多AI协同已启动并连接同契".to_string());
           };
           if now_check.saturating_sub(host.last_seen_ms) > 120_000 {
-            return Err("目标电脑心跳已超时，请确认电脑端多AI协同保持运行".to_string());
+            return Err("目标电脑心跳已超时，请核准电脑端多AI协同保持运行".to_string());
           }
           if !host.remote_control_enabled {
-            return Err("目标电脑尚未在设置中开启「允许远程控制」".to_string());
+            return Err("目标电脑尚未在规制中开启「允许远程控制」".to_string());
           }
         }
         (None, None, ext_opt, brain_targets, target_dev)
@@ -4836,10 +4836,10 @@ impl SessionManager {
           .accounts
           .iter()
           .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-          .ok_or_else(|| format!("未找到对应的 {} 账号", spec.info.short_name))?
+          .ok_or_else(|| format!("未找到对应的 {} 令牌", spec.info.short_name))?
           .clone();
         if acc.auth_state != AuthState::Authenticated {
-          return Err(format!("请先完成该 {} 账号的登录授权", spec.info.short_name));
+          return Err(format!("请先完成该 {} 令牌的入阁授权", spec.info.short_name));
         }
         let proxy_url = Self::resolve_account_effective_proxy(&locked.store, &acc)?;
         let timezone = acc.timezone.clone().or_else(|| {
@@ -4884,18 +4884,18 @@ impl SessionManager {
         .messages
         .iter()
         .position(|m| m.id == msg_id && m.role == "assistant")
-        .ok_or_else(|| "未找到可重试的回复消息".to_string())?;
+        .ok_or_else(|| "未找到可再试的回复传讯".to_string())?;
       if !matches!(
         locked.store.cue_direct_chats[pos].messages[msg_idx].status,
         GroupReplyStatus::Error | GroupReplyStatus::NeedsAuth
       ) {
-        return Err("仅支持对失败或待授权的消息点击重试".to_string());
+        return Err("仅支持对未成或待授权的传讯点击再试".to_string());
       }
       let user_msg = locked.store.cue_direct_chats[pos].messages[..msg_idx]
         .iter()
         .rev()
         .find(|m| m.role == "user")
-        .ok_or_else(|| "找不到该回复对应的用户消息".to_string())?;
+        .ok_or_else(|| "找不到该回复对应的用户传讯".to_string())?;
       let retry_user_id = user_msg.id.clone();
       let retry_user_media = user_msg.media.clone();
       let retry_atts: Vec<crate::protocol_client::DirectUploadAttachment> =
@@ -4905,7 +4905,7 @@ impl SessionManager {
           .collect();
       let prompt = user_msg.content.trim().chars().take(60000).collect::<String>();
       if prompt.is_empty() && retry_atts.is_empty() {
-        return Err("纯附件消息缓存已失效，请重新选择附件发送".to_string());
+        return Err("纯附件传讯缓存已失效，请重新选择附件传令".to_string());
       }
       #[cfg(desktop)]
       let retry_cached_attach_note = if !retry_user_media.is_empty() {
@@ -5005,7 +5005,7 @@ impl SessionManager {
       }
       if remote_target_dev.is_some() {
         if retry_atts.iter().any(|a| a.data_base64.trim().is_empty()) {
-          return Err("远程控电脑任务暂不支持纯本地路径附件，请重新选择 50MB 以内的文件发送".to_string());
+          return Err("远程控电脑任务暂不支持纯本地路径附件，请重新选择 50MB 以内的文件传令".to_string());
         }
         let total_b64: usize = retry_atts.iter().map(|a| a.data_base64.len()).sum();
         if total_b64 > 1_200_000 {
@@ -5090,7 +5090,7 @@ impl SessionManager {
     decision: &str,
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     let clean_decision = decision.trim().to_string();
     if clean_decision.is_empty() {
       return Err("审批决策参数不能为空".to_string());
@@ -5245,10 +5245,10 @@ impl SessionManager {
         .accounts
         .iter()
         .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-        .ok_or_else(|| format!("未找到对应的 {} 账号", spec.info.short_name))?
+        .ok_or_else(|| format!("未找到对应的 {} 令牌", spec.info.short_name))?
         .clone();
       if acc.auth_state != AuthState::Authenticated {
-        return Err(format!("请先完成该 {} 账号的登录授权", spec.info.short_name));
+        return Err(format!("请先完成该 {} 令牌的入阁授权", spec.info.short_name));
       }
       let proxy_url = Self::resolve_account_effective_proxy(&locked.store, &acc)?;
       let timezone = acc.timezone.clone();
@@ -5266,7 +5266,7 @@ impl SessionManager {
         .messages
         .iter()
         .position(|m| m.id == msg_id && m.role == "assistant")
-        .ok_or_else(|| "未找到对应的授权消息".to_string())?;
+        .ok_or_else(|| "未找到对应的授权传讯".to_string())?;
       let orig_content = locked.store.cue_direct_chats[pos]
         .messages[..msg_idx]
         .iter()
@@ -5277,7 +5277,7 @@ impl SessionManager {
       let approval = locked.store.cue_direct_chats[pos].messages[msg_idx]
         .pending_approval
         .take()
-        .ok_or_else(|| "当前消息没有待处理的授权请求".to_string())?;
+        .ok_or_else(|| "当前传讯没有待处理的授权请求".to_string())?;
       let base_text = locked.store.cue_direct_chats[pos].messages[msg_idx]
         .content
         .clone();
@@ -5323,7 +5323,7 @@ impl SessionManager {
             &mid,
             GroupReplyStatus::NeedsAuth,
             None,
-            Some(Some("未读取到登录 Cookie，请切回网页端刷新或重新登录".to_string())),
+            Some(Some("未读取到入阁 Cookie，请切回网页端重展或重新入阁".to_string())),
             None,
             None,
             Some(None),
@@ -5438,7 +5438,7 @@ impl SessionManager {
               )
               .await
           } else {
-            crate::protocol_client::ProtocolOutcome::FallbackWebView("该服务暂不支持原地授权确认".to_string())
+            crate::protocol_client::ProtocolOutcome::FallbackWebView("该服务暂不支持原地授权核准".to_string())
           };
           auto_resolve_protocol_approvals(
             &key.provider_id,
@@ -5620,12 +5620,12 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "未找到对应的会盟".to_string())?;
       let msg_idx = locked.store.group_chats[g_idx]
         .messages
         .iter()
         .position(|m| m.id == msg_id && m.role == "assistant")
-        .ok_or_else(|| "未找到对应的群聊消息".to_string())?;
+        .ok_or_else(|| "未找到对应的会盟传讯".to_string())?;
       let msg_hop_depth = locked.store.group_chats[g_idx].messages[msg_idx].hop_depth;
       let group = &locked.store.group_chats[g_idx];
       let (last_user_msg_id, last_user_content) = group.messages[msg_idx].task.as_ref()
@@ -5636,11 +5636,11 @@ impl SessionManager {
       let pending_ref = locked.store.group_chats[g_idx].messages[msg_idx]
         .pending_approval
         .as_ref()
-        .ok_or_else(|| "当前消息没有待处理的交互或授权请求".to_string())?;
+        .ok_or_else(|| "当前传讯没有待处理的交互或授权请求".to_string())?;
       let member_key = locked.store.group_chats[g_idx].messages[msg_idx]
         .sender
         .clone()
-        .ok_or_else(|| "找不到该消息对应的成员".to_string())?;
+        .ok_or_else(|| "找不到该传讯对应的成员".to_string())?;
       let is_webview_bridge =
         pending_ref.provider == "webview_input" || pending_ref.provider == "webview_click";
       let is_desktop_control = pending_ref.provider == "desktop";
@@ -5648,10 +5648,10 @@ impl SessionManager {
         None
       } else {
         let acc = Self::find_group_member_account_locked(&locked, &member_key)
-          .ok_or_else(|| "未找到该成员对应的账号记录".to_string())?
+          .ok_or_else(|| "未找到该成员对应的令牌记录".to_string())?
           .clone();
         if acc.auth_state != AuthState::Authenticated {
-          return Err("请先完成该账号的登录授权".to_string());
+          return Err("请先完成该令牌的入阁授权".to_string());
         }
         Self::resolve_account_effective_proxy(&locked.store, &acc)?
       };
@@ -5696,7 +5696,7 @@ impl SessionManager {
       let prev_ap = locked.store.group_chats[g_idx].messages[msg_idx].pending_approval.take();
       let approval = prev_ap
         .clone()
-        .ok_or_else(|| "当前消息没有待处理的交互或授权请求".to_string())?;
+        .ok_or_else(|| "当前传讯没有待处理的交互或授权请求".to_string())?;
       let base_text = locked.store.group_chats[g_idx].messages[msg_idx]
         .content
         .clone();
@@ -5754,7 +5754,7 @@ impl SessionManager {
         .ok()
         .and_then(|mut map| map.remove(&msg_id));
       let Some(tx) = sender_opt else {
-        let err_msg = "交互会话已失效，请点击重试或切回网页端处理".to_string();
+        let err_msg = "交互会话已失效，请点击再试或切回网页端处理".to_string();
         self
           .update_group_message_state(
             app,
@@ -5798,7 +5798,7 @@ impl SessionManager {
             &mid,
             GroupReplyStatus::NeedsAuth,
             None,
-            Some(Some("未读取到登录 Cookie，请切回网页端刷新或重新登录".to_string())),
+            Some(Some("未读取到入阁 Cookie，请切回网页端重展或重新入阁".to_string())),
             true,
           )
           .await;
@@ -5906,7 +5906,7 @@ impl SessionManager {
         ))
         .await
       } else {
-        crate::protocol_client::ProtocolOutcome::FallbackWebView("该服务暂不支持原地授权确认".to_string())
+        crate::protocol_client::ProtocolOutcome::FallbackWebView("该服务暂不支持原地授权核准".to_string())
       };
 
       let outcome = Box::pin(auto_resolve_protocol_approvals(
@@ -6269,8 +6269,8 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider)
       .filter(|p| p.is_plugin())
-      .ok_or_else(|| "无效的插件服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+      .ok_or_else(|| "无效的法器服务标识".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     let want_agent = mode.trim().eq_ignore_ascii_case("agent");
     let snap = {
       let mut locked = self.inner.lock().await;
@@ -6365,7 +6365,7 @@ impl SessionManager {
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     if provider_id.is_cue() {
       self.stop_cue_realtime_listener(&uuid);
     }
@@ -6431,7 +6431,7 @@ impl SessionManager {
     topic_id: &str,
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     if provider_id.is_cue() {
       self.stop_cue_realtime_listener(&uuid);
     }
@@ -6497,7 +6497,7 @@ impl SessionManager {
     topic_id: &str,
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     let snap = {
       let mut locked = self.inner.lock().await;
       if let Some(chat) = locked.store.cue_direct_chats.iter_mut().find(|c| {
@@ -6541,7 +6541,7 @@ impl SessionManager {
     let title = raw_title.trim().chars().take(40).collect::<String>();
     let content = raw_content.trim().chars().take(4000).collect::<String>();
     if shortcut.is_empty() {
-      return Err("快捷命令不能为空".to_string());
+      return Err("快捷敕令不能为空".to_string());
     }
     if title.is_empty() {
       return Err("模板名称不能为空".to_string());

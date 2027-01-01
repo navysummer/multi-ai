@@ -894,11 +894,11 @@ impl SessionManager {
       }
       let bytes = base64::engine::general_purpose::STANDARD
         .decode(att.data_base64.trim())
-        .map_err(|e| format!("解析上传附件「{}」失败: {e}", att.name))?;
+        .map_err(|e| format!("解析上传附件「{}」未成: {e}", att.name))?;
       let ext = Self::safe_media_cache_ext(mime_opt, Some(&att.name), &att.name);
       let cache_name = format!("{}.{}", Uuid::new_v4().simple(), ext);
       let cache_path = cache_dir.join(&cache_name);
-      std::fs::write(&cache_path, &bytes).map_err(|e| format!("缓存上传附件「{}」失败: {e}", att.name))?;
+      std::fs::write(&cache_path, &bytes).map_err(|e| format!("缓存上传附件「{}」未成: {e}", att.name))?;
       let text_preview = att
         .extracted_text
         .as_deref()
@@ -1471,9 +1471,9 @@ impl SessionManager {
     )
     .await?;
     let cache_dir = app_data_dir.join("media_cache");
-    std::fs::create_dir_all(&cache_dir).map_err(|e| format!("创建媒体缓存目录失败: {e}"))?;
+    std::fs::create_dir_all(&cache_dir).map_err(|e| format!("创建媒体缓存目录未成: {e}"))?;
     let tmp_path = cache_dir.join(format!("{safe_name}.dl-{}", Uuid::new_v4().simple()));
-    std::fs::write(&tmp_path, &bytes).map_err(|e| format!("写入下载媒体失败: {e}"))?;
+    std::fs::write(&tmp_path, &bytes).map_err(|e| format!("写入下载媒体未成: {e}"))?;
     if std::fs::rename(&tmp_path, &path).is_err() {
       let _ = std::fs::copy(&tmp_path, &path);
       let _ = std::fs::remove_file(&tmp_path);
@@ -1492,9 +1492,9 @@ impl SessionManager {
     let path = self.ensure_media_cache_file_local(app, &safe_name).await?;
     let meta = std::fs::metadata(&path).map_err(|_| "缓存媒体文件不存在".to_string())?;
     if meta.len() > 26 * 1024 * 1024 {
-      return Err("缓存文件体积过大，请使用保存功能到本地查看".to_string());
+      return Err("缓存文件体积过大，请使用封存功能到本地查看".to_string());
     }
-    let bytes = std::fs::read(&path).map_err(|e| format!("读取缓存媒体失败: {e}"))?;
+    let bytes = std::fs::read(&path).map_err(|e| format!("读取缓存媒体未成: {e}"))?;
     let mime_type = Self::mime_from_cache_filename(&safe_name).to_string();
     let text_content = Self::extract_utf8_text_preview(
       &bytes,
@@ -1561,7 +1561,7 @@ impl SessionManager {
       })
       .await
       .map_err(|err| err.to_string())?
-      .map_err(|err| format!("保存文件失败: {err}"))?;
+      .map_err(|err| format!("封存文件未成: {err}"))?;
       let _ = platform::reveal_path_in_file_manager(&dest);
       Ok(dest.to_string_lossy().into_owned())
     }
@@ -1651,7 +1651,7 @@ impl SessionManager {
         120,
       )
       .await
-      .ok_or_else(|| "下载媒体失败，请检查网络或登录后重试".to_string())?;
+      .ok_or_else(|| "下载媒体未成，请检查网络或入阁后再试".to_string())?;
       if let Some(content_type) = resp
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
@@ -1683,7 +1683,7 @@ impl SessionManager {
       }
       crate::protocol_client::read_media_bytes(&mut resp, max_bytes)
         .await
-        .ok_or_else(|| "读取媒体数据失败或文件超过 200MB 上限".to_string())?
+        .ok_or_else(|| "读取媒体数据未成或文件超过 200MB 上限".to_string())?
     } else {
       return Err("不支持的媒体链接协议".to_string());
     };
@@ -1727,7 +1727,7 @@ impl SessionManager {
       })
       .await
       .map_err(|err| err.to_string())?
-      .map_err(|err| format!("保存文件失败: {err}"))?;
+      .map_err(|err| format!("封存文件未成: {err}"))?;
       let _ = platform::reveal_path_in_file_manager(&dest);
       Ok(dest.to_string_lossy().into_owned())
     }
@@ -1749,7 +1749,7 @@ impl SessionManager {
     let source = directory.join(Uuid::new_v4().to_string());
     let result = match std::fs::write(&source, content) {
       Ok(()) => Self::save_mobile_download(app, source.clone(), filename, mime_type).await,
-      Err(err) => Err(format!("保存文件失败: {err}")),
+      Err(err) => Err(format!("封存文件未成: {err}")),
     };
     let _ = std::fs::remove_file(source);
     result

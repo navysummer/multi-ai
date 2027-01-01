@@ -70,13 +70,13 @@ pub fn build_fresh_protocol_http_client(
   if let Some(upstream) = proxy_url {
     let effective = crate::proxy_bridge::resolve_local_http_proxy(upstream)?;
     let proxy = reqwest::Proxy::all(effective.as_str())
-      .map_err(|e| format!("构造协议代理失败: {e}"))?;
+      .map_err(|e| format!("构造协议代理未成: {e}"))?;
     builder = builder.no_proxy().proxy(proxy);
   }
 
   builder
     .build()
-    .map_err(|e| format!("初始化协议 HTTP 客户端失败: {e}"))
+    .map_err(|e| format!("初始化协议 HTTP 客户端未成: {e}"))
 }
 
 pub fn build_fresh_http1_protocol_client(
@@ -94,12 +94,12 @@ pub fn build_fresh_http1_protocol_client(
   if let Some(upstream) = proxy_url {
     let effective = crate::proxy_bridge::resolve_local_http_proxy(upstream)?;
     let proxy = reqwest::Proxy::all(effective.as_str())
-      .map_err(|e| format!("构造协议代理失败: {e}"))?;
+      .map_err(|e| format!("构造协议代理未成: {e}"))?;
     builder = builder.no_proxy().proxy(proxy);
   }
   builder
     .build()
-    .map_err(|e| format!("初始化 HTTP/1.1 协议客户端失败: {e}"))
+    .map_err(|e| format!("初始化 HTTP/1.1 协议客户端未成: {e}"))
 }
 
 pub fn is_pre_send_connect_or_tls_chain(chain: &str, is_connect: bool) -> bool {
@@ -173,7 +173,7 @@ pub fn is_transient_pre_send_error_message(msg: &str) -> bool {
     "connection reset",
     "unexpected eof",
     "代理隧道",
-    "代理池",
+    "驿站",
     "proxy connect",
     "tunnel",
     "502 bad gateway",
@@ -234,13 +234,13 @@ pub fn evict_all_protocol_http_clients() {
 pub fn classify_transport_hint(chain: &str, is_timeout: bool, is_connect: bool) -> Option<&'static str> {
   let lower = chain.to_ascii_lowercase();
   if lower.contains("503") || lower.contains("tunnel") {
-    Some("代理隧道不可用，请检查账号代理或系统代理节点")
+    Some("代理隧道不可用，请检查令牌代理或系统代理节点")
   } else if lower.contains("407") {
-    Some("代理认证失败 (HTTP 407)")
+    Some("代理认证未成 (HTTP 407)")
   } else if is_timeout || lower.contains("timed out") || lower.contains("timeout") {
     Some("连接超时")
   } else if is_connect {
-    Some("网络连接失败，请检查代理或网络")
+    Some("网络连接未成，请检查代理或网络")
   } else {
     None
   }
@@ -943,11 +943,11 @@ mod tests {
   fn classify_transport_hint_identifies_proxy_tunnel_and_timeout() {
     assert_eq!(
       classify_transport_hint("hyper::Error(Connect, TunnelUnsuccessful): 503", false, true),
-      Some("代理隧道不可用，请检查账号代理或系统代理节点")
+      Some("代理隧道不可用，请检查令牌代理或系统代理节点")
     );
     assert_eq!(
       classify_transport_hint("proxy authentication required: 407", false, true),
-      Some("代理认证失败 (HTTP 407)")
+      Some("代理认证未成 (HTTP 407)")
     );
     assert_eq!(
       classify_transport_hint("operation timed out", true, false),
@@ -955,7 +955,7 @@ mod tests {
     );
     assert_eq!(
       classify_transport_hint("connection refused", false, true),
-      Some("网络连接失败，请检查代理或网络")
+      Some("网络连接未成，请检查代理或网络")
     );
     assert_eq!(classify_transport_hint("unexpected eof", false, false), None);
   }

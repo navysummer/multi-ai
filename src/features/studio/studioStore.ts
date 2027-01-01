@@ -1,4 +1,4 @@
-// 创作工作台（Studio）本地持久化层（开源实现）。
+// 造化坊（Studio）本地持久化层（开源实现）。
 // localStorage 存储键 mai.studio.v1，版本化，损坏回滚。
 
 export interface StudioNodeData {
@@ -13,7 +13,7 @@ export interface StudioNodeData {
   providerId?: string;
   accountUuid?: string;
   poolId?: string;
-  // 布局（相对画布）
+  // 布局（相对画卷）
   x: number;
   y: number;
   // 运行时
@@ -53,7 +53,7 @@ function emptyStore(): StudioStoreData {
   return { version: VERSION, projects: [] };
 }
 
-const SEED_PROJECT_NAME_RE = /^(示例项目|测试项目|测试画布|demo|sample|seed)(?:[\s_\-\d].*)?$/i;
+const SEED_PROJECT_NAME_RE = /^(示例项目|测试项目|测试画卷|demo|sample|seed)(?:[\s_\-\d].*)?$/i;
 
 export function loadStudioStore(): StudioStoreData {
   try {
@@ -159,7 +159,7 @@ export function kindLabel(kind: StudioNodeData["kind"]): string {
     case "ai_image": return "AI 出图";
     case "pick_image": return "选图";
     case "ai_video": return "AI 视频";
-    case "export": return "导出";
+    case "export": return "抄录";
     default: return kind;
   }
 }

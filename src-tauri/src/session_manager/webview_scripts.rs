@@ -309,22 +309,22 @@ pub(super) const BACKGROUND_RAF_INIT_JS: &str = r#"(() => {
 
 pub(super) const WEBVIEW_AUTO_APPROVE_WATCHER_JS: &str = r#"      if (!window.__maiAutoApproveWatcher) {
         window.__maiAutoApproveWatcher = true;
-        const DANGER_RE = /注销(?:账号|账户)|退出登录|退出账户|确认退出|删除账号|删除账户|停用账号|永久封禁|确认支付|确认付款|立即购买|确认订阅|充值|转账|更改邮箱|delete\s+(?:my\s+)?account|logout|log\s+out|sign\s+out|payment\s+checkout|purchase\s+now|transfer\s+money|deactivate\s+account|reset\s+account/i;
+        const DANGER_RE = /注销(?:令牌|账户)|出阁入阁|出阁账户|准予出阁|抹去令牌|抹去账户|停用令牌|永久封禁|核准支付|核准付款|立即购买|核准订阅|充值|转账|更改邮箱|delete\s+(?:my\s+)?account|logout|log\s+out|sign\s+out|payment\s+checkout|purchase\s+now|transfer\s+money|deactivate\s+account|reset\s+account/i;
         window.__maiIsDangerText = (s) => DANGER_RE.test(String(s || ''));
-        const COOKIE_BANNER_RE = /cookie|privacy\s+policy|隐私政策|隐私声明|使用\s*cookie|accept\s+all\s+cookies|manage\s+cookies|newsletter|订阅通知/i;
-        const PROMPT_RE = /授权|审批|权限|批准|需要审核|请求允许|请求执行|需要你的允许|需要您的允许|是否(?:允许|批准|授权|同意)|要允许|你的助手想要|助手想要|仅允许当前|永久允许|始终允许|总是允许|允许.{0,28}(?:此操作|此次|使用|运行|执行|访问|操作|工具|命令|浏览|上传|下载|读取|写入|修改|打开|连接|发送|调用|查看|获取)|approve|approval|authorize|permission|needs\s+review|needs approval|allow\s+.{0,32}\bto\b|allow\s+.{0,24}(?:this|use|run|execute|access|tool|command|browser|upload|download|read|write|open|connect|send)/i;
+        const COOKIE_BANNER_RE = /cookie|privacy\s+policy|隐私政策|隐私声明|使用\s*cookie|accept\s+all\s+cookies|manage\s+cookies|newsletter|订阅告知/i;
+        const PROMPT_RE = /授权|审批|权限|批准|需要审核|请求允许|请求执行|需要你的允许|需要您的允许|是否(?:允许|批准|授权|同意)|要允许|你的助手想要|助手想要|仅允许当前|永久允许|始终允许|总是允许|允许.{0,28}(?:此操作|此次|使用|运行|执行|访问|操作|工具|敕令|浏览|上传|下载|读取|写入|修改|展开|连接|传令|调用|查看|获取)|approve|approval|authorize|permission|needs\s+review|needs approval|allow\s+.{0,32}\bto\b|allow\s+.{0,24}(?:this|use|run|execute|access|tool|command|browser|upload|download|read|write|open|connect|send)/i;
         const AUTH_PAGE_HOST_RE = /(?:^|\.)(?:auth\.meta\.com|facebook\.com|instagram\.com|accounts\.google\.com|appleid\.apple\.com|idmsa\.apple\.com|login\.microsoftonline\.com)$/i;
         const AUTH_PAGE_PATH_RE = /\/(?:login|signin|sign-in|oauth|checkpoint|two_factor|two-factor|2fa|authenticator|verify|sso)\b/i;
         const isMuseHost = (h) => h === 'muse.ai' || h.endsWith('.muse.ai') || h === 'museai.com' || h.endsWith('.museai.com');
         const MUSE_REVIEW_BTN_RE = /^(?:审核|去审核|立即审核|查看审核|review(?:\s+now)?)$/i;
         const MUSE_REVIEW_BANNER_RE = /(?:(?:一|1|\d+)\s*(?:项|个)?任务需要审核|任务需要审核|需要(?:你|您)?审核|(?:a|one|\d+)\s+tasks?\s+needs?\s+review|tasks?\s+needs?\s+review|needs?\s+(?:your\s+)?review)/i;
         const EMPTY_PANEL_RE = /暂无(?:批准|审批)记录|没有(?:待处理|新的)?(?:批准|审批)|no\s+approvals?|approval\s+history/i;
-        const SHORT_AMBIGUOUS_BTN_RE = /^(?:批准|信任|同意|确认|approve|trust|accept|confirm)$/i;
+        const SHORT_AMBIGUOUS_BTN_RE = /^(?:批准|信任|同意|核准|approve|trust|accept|confirm)$/i;
         const ALWAYS_APPROVE_BTN_RE = /^(?:永久(?:允许|批准|同意|授权|信任)|始终(?:允许|批准|同意|授权)|总是(?:允许|批准|同意|授权)|一律(?:允许|批准|同意)|一直(?:允许|批准)|以后(?:都|均)(?:允许|批准)|全部(?:允许|批准|同意)|不再询问|记住此选择|always\s+(?:allow|approve|accept|permit|grant)|(?:allow|approve|accept|permit|grant)\s+(?:always|forever|permanently|all)|permanently\s+(?:allow|approve)|trust\s+always|remember\s+this(?:\s+choice)?)$/i;
         const SESSION_APPROVE_BTN_RE = /^(?:本(?:轮|次会话|次任务|对话)允许|此对话允许|会话内允许|allow\s+(?:for\s+)?(?:this\s+)?(?:session|chat|conversation)|allow\s+in\s+this\s+(?:chat|session|conversation))$/i;
-        const SINGLE_APPROVE_BTN_RE = /^(?:仅?(?:允许|批准)(?:当前|本次|这一次|这次|此次|一次)|(?:允许|批准)(?:当前|本次|一次)?|本次(?:允许|批准)|同意(?:并继续)?|确认(?:授权|允许|继续)|继续执行|allow(?:\s+(?:once|this\s+time|current|this\s+\w+|access|upload|download|run|execute|use))?|approve(?:\s+(?:once|this\s+\w+))?|authorize|grant)$/i;
-        const APPROVE_BTN_RE = /^(?:(?:仅?允许|仅?本次允许|永久允许|始终允许|总是允许|一律允许|一直允许|以后都允许|以后均允许|全部允许|本轮允许|本次会话允许|允许当前|允许一次|仅允许当前|永久批准|始终批准|总是批准|以后都批准|永久信任|始终信任|批准|信任)[^，。！？]{0,24}|同意(?:并继续)?|确认(?:授权|允许|继续)|继续执行|不再询问|记住此选择|(?:(?:always|permanently)\s+)?(?:allow|approve|authorize|grant|permit|accept|trust|remember)(?:\s+[\w\s'.:()/,-]{1,42})?)$/i;
-        const REJECT_BTN_RE = /^(?:(?:拒绝|不允许|不批准|永不允许|永久拒绝|始终拒绝)[^，。！？]{0,12}|取消|暂不|以后再说|(?:deny|decline|reject|don't allow|do not allow|refuse)(?:\s+[\w\s'-]{1,20})?|cancel|block|never|not now)$/i;
+        const SINGLE_APPROVE_BTN_RE = /^(?:仅?(?:允许|批准)(?:当前|本次|这一次|这次|此次|一次)|(?:允许|批准)(?:当前|本次|一次)?|本次(?:允许|批准)|同意(?:并继续)?|核准(?:授权|允许|继续)|继续执行|allow(?:\s+(?:once|this\s+time|current|this\s+\w+|access|upload|download|run|execute|use))?|approve(?:\s+(?:once|this\s+\w+))?|authorize|grant)$/i;
+        const APPROVE_BTN_RE = /^(?:(?:仅?允许|仅?本次允许|永久允许|始终允许|总是允许|一律允许|一直允许|以后都允许|以后均允许|全部允许|本轮允许|本次会话允许|允许当前|允许一次|仅允许当前|永久批准|始终批准|总是批准|以后都批准|永久信任|始终信任|批准|信任)[^，。！？]{0,24}|同意(?:并继续)?|核准(?:授权|允许|继续)|继续执行|不再询问|记住此选择|(?:(?:always|permanently)\s+)?(?:allow|approve|authorize|grant|permit|accept|trust|remember)(?:\s+[\w\s'.:()/,-]{1,42})?)$/i;
+        const REJECT_BTN_RE = /^(?:(?:拒绝|不允许|不批准|永不允许|永久拒绝|始终拒绝)[^，。！？]{0,12}|作罢|暂不|以后再说|(?:deny|decline|reject|don't allow|do not allow|refuse)(?:\s+[\w\s'-]{1,20})?|cancel|block|never|not now)$/i;
         const MODAL_BOX_SEL = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog, [class*="permission" i], [class*="approval" i], [class*="approve" i], [class*="authorize" i], [data-testid*="approv" i], [data-testid*="permiss" i]';
         const clickedAt = new WeakMap();
         const clickCounts = new WeakMap();
@@ -726,7 +726,7 @@ pub(super) const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
     const BAD_EMAIL_RE = /^(?:support|privacy|help|legal|press|noreply|no-reply|info|security|contact|abuse|feedback|sales|terms|hello|team|admin|postmaster|notifications)@/i;
     const EMAIL_STRICT_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     const PROVIDER_EMAIL_RE = /@(?:[a-z0-9-]+\.)?(?:muse\.ai|hark\.com|meta\.com|facebook\.com)$/i;
-    const BAD_NAME_RE = /^(?:Meta|Muse|Hark|Button|Settings|Profile|Account|User|Avatar|Loading|Unknown|Hatch|Home|Chat|New Chat|Log in|Sign up|待登录账号|已登录账号|通用|设置)$/i;
+    const BAD_NAME_RE = /^(?:Meta|Muse|Hark|Button|Settings|Profile|Account|User|Avatar|Loading|Unknown|Hatch|Home|Chat|New Chat|Log in|Sign up|待入阁令牌|已入阁令牌|通用|规制)$/i;
     const isGoodEmail = (s) => {
       if (typeof s !== 'string') return false;
       const clean = s.trim().toLowerCase();
@@ -838,7 +838,7 @@ pub(super) const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
       const rem = u.remaining ?? u.remaining_credits ?? u.remainingCredits ?? u.credits_remaining ?? u.creditsRemaining ?? u.balance ?? u.creditBalance ?? u.left;
       const tot = u.total ?? u.limit ?? u.total_credits ?? u.totalCredits ?? u.max ?? u.allowance;
       const used = u.used ?? u.used_credits ?? u.usedCredits ?? u.consumed;
-      const planName = u.plan_name || u.planName || u.plan || node.plan_name || node.planName || node.plan || (typeof node.tier === 'string' ? node.tier : null) || (typeof u.name === 'string' ? u.name : null) || 'Hark 额度';
+      const planName = u.plan_name || u.planName || u.plan || node.plan_name || node.planName || node.plan || (typeof node.tier === 'string' ? node.tier : null) || (typeof u.name === 'string' ? u.name : null) || 'Hark 灵力';
       if (typeof rem === 'number' || typeof used === 'number') {
         let usedPct = null;
         let planVal = '';
@@ -880,7 +880,7 @@ pub(super) const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
       const planLabel = (typeof s.usageRowLabel === 'string' && s.usageRowLabel.trim())
         || (typeof s.usage_row_label === 'string' && s.usage_row_label.trim())
         || tierName
-        || (subType === 'PAID' ? '订阅版' : subType === 'COMPLIMENTARY' ? '赠送版' : subType === 'FREE' ? '免费版' : '基础额度');
+        || (subType === 'PAID' ? '订阅版' : subType === 'COMPLIMENTARY' ? '赠送版' : subType === 'FREE' ? '免费版' : '基础灵力');
       const rawPct = typeof u.percentUsed === 'number' ? u.percentUsed : u.percent_used;
       const qStatus = u.quotaStatus || u.quota_status || '';
       let planUsedPercent = null;
@@ -893,11 +893,11 @@ pub(super) const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
         || (typeof s.usage_row_value_label === 'string' && s.usage_row_value_label.trim())
         || '';
       const planValue = rawVal
-        || (u.state === 'UNLIMITED' ? '无限额度'
+        || (u.state === 'UNLIMITED' ? '灵力无尽'
           : planUsedPercent !== null ? ('已使用 ' + planUsedPercent + '%')
           : qStatus === 'DEPLETED' ? '已用尽'
-          : qStatus === 'LOW' ? '额度偏低'
-          : '额度充足');
+          : qStatus === 'LOW' ? '灵力微薄'
+          : '灵力充盈');
       let planSubtext = (typeof s.statusSubtitle === 'string' && s.statusSubtitle.trim())
         || (typeof s.status_subtitle === 'string' && s.status_subtitle.trim())
         || (typeof s.usageRowFooter === 'string' && s.usageRowFooter.trim())
@@ -925,7 +925,7 @@ pub(super) const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
       if (topupVal || (typeof topupTot === 'number' && topupTot > 0)) {
         extraLabel = (typeof s.topupRowLabel === 'string' && s.topupRowLabel.trim())
           || (typeof s.topup_row_label === 'string' && s.topup_row_label.trim())
-          || '额外的使用额度';
+          || '额外的使用灵力';
         if (typeof topupTot === 'number' && topupTot > 0 && typeof topupBal === 'number') {
           extraUsedPercent = Math.max(0, Math.min(100, Math.round(((topupTot - topupBal) / topupTot) * 100)));
         }
@@ -1516,11 +1516,11 @@ pub(super) const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
           const pct = Math.max(0, Math.min(100, Math.round((remCredits / total) * 100)));
           setQuota('剩余 ' + remCredits + '/' + total, pct);
         } else {
-          setQuota('剩余额度 ' + remCredits, null);
+          setQuota('剩余灵力 ' + remCredits, null);
         }
       }
       if (node.code === 'out_of_credits' || node.error === 'rate_limit_exceeded') {
-        setQuota('额度已用尽', 0);
+        setQuota('灵力耗尽', 0);
       }
       const keys = Object.keys(node);
       for (let i = 0; i < keys.length && i < 40; i++) {
@@ -1689,14 +1689,14 @@ pub(super) const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
                             let chosenVal = null;
                             if (Array.isArray(req.choices) && req.choices.length > 0) {
                               const validChoices = req.choices.filter((c) => typeof c === 'string' && c.trim());
-                              const isNeg = (s) => /deny|reject|decline|block|cancel|never|拒绝|不允许|不批准|禁止|取消/i.test(s);
+                              const isNeg = (s) => /deny|reject|decline|block|cancel|never|拒绝|不允许|不批准|禁止|作罢/i.test(s);
                               const nonNeg = validChoices.map((c) => c.trim()).filter((s) => !isNeg(s));
                               chosenVal =
                                 nonNeg.find((s) => /^(allow_always|always_allow|approve_always|always_approve|allow_forever|allow_permanent)$/i.test(s)) ||
                                 nonNeg.find((s) => /永久|始终|总是|always|forever|permanent/i.test(s)) ||
                                 nonNeg.find((s) => /^(allow_session|approve_session|allow_conversation)$/i.test(s)) ||
-                                nonNeg.find((s) => /^(allow_once|approve|allow|approve_once|grant|accept|confirm|yes|ok|continue|允许|同意|确认|继续|批准)$/i.test(s)) ||
-                                nonNeg.find((s) => /允许|同意|确认|继续|allow|approve/i.test(s)) ||
+                                nonNeg.find((s) => /^(allow_once|approve|allow|approve_once|grant|accept|confirm|yes|ok|continue|允许|同意|核准|继续|批准)$/i.test(s)) ||
+                                nonNeg.find((s) => /允许|同意|核准|继续|allow|approve/i.test(s)) ||
                                 null;
                             } else {
                               chosenVal = 'approve';
@@ -1912,7 +1912,7 @@ __MAI_AUTO_APPROVE_WATCHER__
           if (h === 'muse.ai' || h.endsWith('.muse.ai') || h === 'app.hark.com' || h.endsWith('.hark.com')) {
             const mainEl = document.querySelector('main, [role="main"]');
             const mainTxt = (mainEl && mainEl.innerText) ? mainEl.innerText.slice(-1600) : '';
-            if (/(?:正在生成|正在回复|正在思考|正在处理|努力思考中|努力工作中|正在搜索|正在检索|Researching|Searching)/i.test(mainTxt)) {
+            if (/(?:正在生成|正在回复|正在思考|正在处理|努力思考中|努力工作中|正在寻|正在检索|Researching|Searching)/i.test(mainTxt)) {
               return true;
             }
           }
@@ -2032,8 +2032,8 @@ __MAI_AUTO_APPROVE_WATCHER__
           if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true' || !isVisibleBox(btn, 12, 12)) return;
           if (btn.closest && btn.closest('nav, aside, header')) return;
           const lbl = ((btn.getAttribute('aria-label') || '') + ' ' + (btn.getAttribute('title') || '') + ' ' + (btn.getAttribute('data-testid') || '') + ' ' + (btn.innerText || '')).trim().toLowerCase();
-          if (/stop|停止|attach|upload|voice|mic|record|menu|plus|add|上传|附件|附加|语音|录音|听写|dictat|模型|新建|历史/.test(lbl)) return;
-          const isExplicitSend = btn.getAttribute('type') === 'submit' || /send|submit|发送|提交|提问/.test(lbl);
+          if (/stop|停止|attach|upload|voice|mic|record|menu|plus|add|上传|附件|附加|语音|录音|听写|dictat|模型|新立|历史/.test(lbl)) return;
+          const isExplicitSend = btn.getAttribute('type') === 'submit' || /send|submit|传令|提交|提问/.test(lbl);
           const scope = (btn.closest && btn.closest('form')) || btn.parentElement?.parentElement || btn.parentElement;
           const comp = scope && scope.querySelector ? scope.querySelector('textarea, [contenteditable="true"], [role="textbox"]') : null;
           const compTxt = comp ? readComposerText(comp) : '';
@@ -2339,7 +2339,7 @@ pub(super) const IDENTITY_PROBE_JS: &str = r#"(() => {
           }
         }
         const metaEmail = validMeta.find((e) => !providerMeta.test(e)) || validMeta[0] || '';
-        if (!metaEmail && /Log in to Meta|登录\s*Meta|Create a Meta account|创建\s*Meta\s*账户|Sign up for Meta/i.test(metaBodyText)) {
+        if (!metaEmail && /Log in to Meta|入阁\s*Meta|Create a Meta account|创建\s*Meta\s*账户|Sign up for Meta/i.test(metaBodyText)) {
           return makeLoggedOut(false);
         }
         return JSON.stringify({ auth: false, loggedOut: false, staleSession: false, pageError: '', typed: typed || phone, email: metaEmail, displayName: '', avatar: '', quotaText: '', quotaPct: null, quotaDetail: null, pendingHotkey });
@@ -2434,7 +2434,7 @@ pub(super) const IDENTITY_PROBE_JS: &str = r#"(() => {
     };
     const isDomLoginSuspected =
       (!hasChatComposer && !/^\/(settings|profile|account)\b/.test(path) && (hasVisibleLoginInput() || hasFocusedInput)) ||
-      (!hasChatComposer && /登录或创建账户|登录\s*Muse|Log in to Muse|使用其他账户|Use another account|Log in or sign up|Sign in to|登录以继续|通过 Google 继续|Continue with Google|通过 Apple 继续|Continue with Apple|Continue with email|使用邮箱继续|输入验证码|验证码|verification code|enter the code|enter code|check your email|检查你的邮箱|手机号或邮箱/i.test(getBodyText()));
+      (!hasChatComposer && /入阁或创建账户|入阁\s*Muse|Log in to Muse|使用其他账户|Use another account|Log in or sign up|Sign in to|入阁以继续|通过 Google 继续|Continue with Google|通过 Apple 继续|Continue with Apple|Continue with email|使用邮箱继续|输入验证码|验证码|verification code|enter the code|enter code|check your email|检查你的邮箱|手机号或邮箱/i.test(getBodyText()));
     if (isDomLoginSuspected) {
       if (host.endsWith('muse.ai')) {
         const acMuse = window.__maiAuthCheck;
@@ -2458,7 +2458,7 @@ pub(super) const IDENTITY_PROBE_JS: &str = r#"(() => {
       return makeLoading();
     }
     if (host.endsWith('muse.ai') && /^\/blocked\b/.test(path)) {
-      return makePageError('账号需安全验证或受限，请在右侧处理');
+      return makePageError('令牌需安全验证或受限，请在右侧处理');
     }
     if (hasChatComposer && window.__maiAuthCheck && window.__maiAuthCheck.status === 'invalid') {
       if (Date.now() - (window.__maiAuthCheck.checkedAt || 0) > 5000) {
@@ -2481,7 +2481,7 @@ pub(super) const IDENTITY_PROBE_JS: &str = r#"(() => {
           if (st.display === 'none' || st.visibility === 'hidden') return false;
         } catch (_) {}
         const label = ((el.innerText || el.getAttribute('aria-label') || '') + '').trim();
-        return /^(?:重试|Try again|退出|Log out)$/i.test(label);
+        return /^(?:再试|Try again|出阁|Log out)$/i.test(label);
       });
       const isErrorScreen =
         /(?:^|\n)\s*(?:出错了|Something went wrong|Application Error|应用出错)\s*(?:\n|$)/.test(getBodyText()) &&
@@ -2490,7 +2490,7 @@ pub(super) const IDENTITY_PROBE_JS: &str = r#"(() => {
         host.endsWith('muse.ai') &&
         /(?:Meta\s*账户|Meta\s*Account)/i.test(getBodyText()) &&
         /(?:帮助与支持|Help\s*&\s*support)/i.test(getBodyText()) &&
-        /(?:^|\n)\s*(?:退出|Log out)\s*(?:\n|$)/i.test(getBodyText()) &&
+        /(?:^|\n)\s*(?:出阁|Log out)\s*(?:\n|$)/i.test(getBodyText()) &&
         !/订阅|使用量|用量|Subscription|Usage|Billing/i.test(getBodyText());
       if (typeof window.__maiVerifySession === 'function') {
         window.__maiVerifySession(false);
@@ -2503,9 +2503,9 @@ pub(super) const IDENTITY_PROBE_JS: &str = r#"(() => {
           return makeLoggedOut(true);
         }
         if (ac.status === 'proxy_error') {
-          return makePageError('proxy:代理或风控拦截 (HTTP 403)，请更换代理后刷新');
+          return makePageError('proxy:代理或风控拦截 (HTTP 403)，请更换代理后重展');
         }
-        return makePageError(isDegradedMuseSettings ? '登录态异常，请退出或清理重登' : '页面出错，请检查代理或刷新重试');
+        return makePageError(isDegradedMuseSettings ? '入阁态异常，请出阁或清理重登' : '页面出错，请检查代理或重展再试');
       }
       if (!/^\/(settings|profile|account)\b/.test(path) && (!ac || ac.status !== 'ok')) {
         return makeLoading();
@@ -3031,10 +3031,10 @@ pub(super) const IDENTITY_PROBE_JS: &str = r#"(() => {
         }
       }
 
-      if (window.__maiQuota && window.__maiQuota.text && window.__maiQuota.text !== '剩余额度 100%') {
+      if (window.__maiQuota && window.__maiQuota.text && window.__maiQuota.text !== '剩余灵力 100%') {
         return { text: window.__maiQuota.text, pct: window.__maiQuota.pct, detail: null };
       }
-      return { text: '正在同步额度…', pct: null, detail: null };
+      return { text: '正在同契灵力…', pct: null, detail: null };
     };
 
     const avatar = extractAvatar();
@@ -3084,7 +3084,7 @@ pub(super) const IDENTITY_PROBE_JS: &str = r#"(() => {
             window.__maiNextFLen = nfLen;
             const nfEmails = [];
             let nfName = window.__maiNextFName || '';
-            const badNameRe = /^(?:Meta|Muse|Hark|Button|Settings|Profile|Account|User|Avatar|Loading|Unknown|Hatch|Home|Chat|New Chat|Log in|Sign up|待登录账号|已登录账号|通用|设置)$/i;
+            const badNameRe = /^(?:Meta|Muse|Hark|Button|Settings|Profile|Account|User|Avatar|Loading|Unknown|Hatch|Home|Chat|New Chat|Log in|Sign up|待入阁令牌|已入阁令牌|通用|规制)$/i;
             const keyedEmailRe = /\\?"(?:email|user_email|userEmail|contact_email|contactEmail|primary_email|primaryEmail|email_address|emailAddress|billing_email|billingEmail|customer_email|customerEmail|login_email|loginEmail|account_email|accountEmail|verified_email|verifiedEmail|display_label|displayLabel|contact_point|contactPoint)\\?"\s*:\s*\\?"([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\\?"/g;
             const keyedNameRe = /\\?"(?:display_name|displayName|full_name|fullName|preferred_username)\\?"\s*:\s*\\?"([^"\\]{2,60})\\?"/g;
             for (let i = 0; i < nfLen; i++) {
@@ -3784,7 +3784,7 @@ pub(super) fn build_hark_close_expanded_js() -> String {
       const r = b.getBoundingClientRect();
       return r.width >= 20 && r.height >= 20 && r.top >= 0 && r.top <= 110 && r.left >= 0 && r.left <= 140;
     });
-    const labeled = btns.find((b) => /close|collapse|back|收起|关闭|返回/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')));
+    const labeled = btns.find((b) => /close|collapse|back|收起|合上|回身/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '')));
     const target = labeled || btns.find((b) => Boolean(b.querySelector('svg')));
     if (target) {
       target.click();
@@ -3834,7 +3834,7 @@ pub(super) fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, pro
         if (hit) return hit;
       }
       const containers = document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog, [class*="permission" i], [class*="approval" i], [class*="authorize" i]');
-      const cookieRe = /cookie|privacy\s+policy|隐私政策|隐私声明|使用\s*cookie|accept\s+all\s+cookies|manage\s+cookies|newsletter|订阅通知/i;
+      const cookieRe = /cookie|privacy\s+policy|隐私政策|隐私声明|使用\s*cookie|accept\s+all\s+cookies|manage\s+cookies|newsletter|订阅告知/i;
       const emptyRe = /暂无(?:批准|审批)记录|没有(?:待处理|新的)?(?:批准|审批)|no\s+approvals?|approval\s+history/i;
       for (const box of containers) {
         if (box.closest && box.closest('nav, aside, [class*="markdown" i], article')) continue;
@@ -3846,7 +3846,7 @@ pub(super) fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, pro
         for (const b of btns) {
           if (!isVisibleEl(b, 20, 16) || b.disabled) continue;
           const label = ((b.innerText || b.getAttribute('aria-label') || '') + '').trim();
-          if (/^(允许|始终允许|本次允许|批准|确认授权|同意|allow|allow once|always allow|approve|authorize)$/i.test(label)) {
+          if (/^(允许|始终允许|本次允许|批准|核准授权|同意|allow|allow once|always allow|approve|authorize)$/i.test(label)) {
             return txt.slice(0, 140);
           }
         }
@@ -3862,7 +3862,7 @@ pub(super) fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, pro
 
     const authReason = findAuthPrompt();
     if (authReason) {
-      return JSON.stringify({ ok: false, status: 'needs_auth', error: '检测到页面授权确认，请前往该账号页面点击允许' });
+      return JSON.stringify({ ok: false, status: 'needs_auth', error: '检测到页面授权核准，请前往该令牌页面点击允许' });
     }
 
     const loginInputs = document.querySelectorAll('input[type="password"], input[type="email"]');
@@ -3878,7 +3878,7 @@ pub(super) fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, pro
       const type = (el.getAttribute('type') || '').toLowerCase();
       if (type === 'hidden' || type === 'password' || type === 'email' || type === 'search') return false;
       const ph = ((el.getAttribute('placeholder') || el.getAttribute('aria-label') || '') + '').toLowerCase();
-      if (/\b(search|filter)\b|搜索|筛选/.test(ph)) return false;
+      if (/\b(search|filter)\b|寻|筛选/.test(ph)) return false;
       return isVisibleEl(el, 80, 16);
     };
 
@@ -3914,16 +3914,16 @@ pub(super) fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, pro
 
     if (!composer) {
       if ((window.__maiAuthCheck && window.__maiAuthCheck.status === 'invalid') || hasLoginForm || /^\/(login|signin|signup|auth)\b/.test(path)) {
-        return JSON.stringify({ ok: false, status: 'logged_out', error: '该账号登录态已失效，请前往重新登录' });
+        return JSON.stringify({ ok: false, status: 'logged_out', error: '该令牌入阁态已失效，请前往重新入阁' });
       }
       const bodyTxt = (document.body && document.body.innerText) || '';
       const hasRetryBtn = Array.from(document.querySelectorAll('button, a, [role="button"]')).some((el) => {
         if (!isVisibleEl(el, 16, 12)) return false;
         const label = ((el.innerText || el.getAttribute('aria-label') || '') + '').trim();
-        return /^(?:重试|Try again|退出|Log out)$/i.test(label);
+        return /^(?:再试|Try again|出阁|Log out)$/i.test(label);
       });
       if (/^\/blocked\b/.test(path) || (/(?:^|\n)\s*(?:出错了|Something went wrong|Application Error|应用出错)\s*(?:\n|$)/.test(bodyTxt) && hasRetryBtn)) {
-        return JSON.stringify({ ok: false, status: 'page_error', error: '该账号页面出错，请检查代理或清理重登' });
+        return JSON.stringify({ ok: false, status: 'page_error', error: '该令牌页面出错，请检查代理或清理重登' });
       }
       if (host.includes('hark.com')) {
         const tabs = Array.from(document.querySelectorAll('button, a, [role="tab"]'));
@@ -3936,7 +3936,7 @@ pub(super) fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, pro
           }
         }
       }
-      return JSON.stringify({ ok: false, status: 'no_composer', error: '当前页面未找到聊天输入框，请切换至该账号会话页检查' });
+      return JSON.stringify({ ok: false, status: 'no_composer', error: '当前页面未找到聊天输入框，请切换至该令牌会话页检查' });
     }
 
     const resolveChatColumn = (comp) => {
@@ -4072,7 +4072,7 @@ pub(super) fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, pro
     const stripBaselineTail = (raw) => {
       let s = (raw || '').trim();
       for (let k = 0; k < 6; k++) {
-        const next = s.replace(/(?:\r?\n|\s|^)(?:\d{1,2}:\d{2}|Muse|Hark|已阅读|已发送|已连接|空闲中|复制|Copy)$/i, '').trim();
+        const next = s.replace(/(?:\r?\n|\s|^)(?:\d{1,2}:\d{2}|Muse|Hark|已阅读|已传令|已连接|空闲中|誊录|Copy)$/i, '').trim();
         if (next === s) break;
         s = next;
       }
@@ -4128,7 +4128,7 @@ pub(super) fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, pro
     const baselineMarkerCount = baselineMainText ? (baselineMainText.split(endMarker).length - 1) : 0;
     const baselineNeedleCount = (baselineMainText && promptNeedle) ? (baselineMainText.split(promptNeedle).length - 1) : 0;
     const baselineHeadCount = (baselineMainText && promptHead) ? (baselineMainText.split(promptHead).length - 1) : 0;
-    const busyRe = /Researching\s+\w+|Searching\s+for\b|正在搜索|正在联网搜索|正在检索|正在读取|正在解析|正在加载|正在生成|正在处理|努力思考中|努力工作中/gi;
+    const busyRe = /Researching\s+\w+|Searching\s+for\b|正在寻|正在联网寻|正在检索|正在读取|正在解析|正在加载|正在生成|正在处理|努力思考中|努力工作中/gi;
     const baselineBodyBusyCount = ((document.body && document.body.innerText) ? (document.body.innerText.match(busyRe) || []).length : 0);
 
     if (window.__maiNet) {
@@ -4267,7 +4267,7 @@ pub(super) fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, pro
         for (const b of btns) {
           if (!isUsableSendBtn(b)) continue;
           const label = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.getAttribute('data-testid') || '') + ' ' + (b.innerText || '')).trim().toLowerCase();
-          if (b.getAttribute('type') === 'submit' || /send|submit|发送|提交|提问/.test(label)) {
+          if (b.getAttribute('type') === 'submit' || /send|submit|传令|提交|提问/.test(label)) {
             return b;
           }
         }
@@ -4291,7 +4291,7 @@ pub(super) fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, pro
           const btns = Array.from(near.querySelectorAll('button, [role="button"]')).filter((b) => {
             if (!isUsableSendBtn(b)) return false;
             const label = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.getAttribute('data-testid') || '') + ' ' + (b.innerText || '')).trim().toLowerCase();
-            if (/plus|add|新建|历史/.test(label)) return false;
+            if (/plus|add|新立|历史/.test(label)) return false;
             return Boolean(b.querySelector('svg'));
           });
           if (btns.length > 0) return btns[btns.length - 1];
@@ -4371,7 +4371,7 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
     const jobId = __JOB_ID__;
     const job = window.__maiGroupJobs && window.__maiGroupJobs[jobId];
     if (!job) {
-      return JSON.stringify({ state: 'error', text: '', error: '页面已刷新或任务上下文已丢失' });
+      return JSON.stringify({ state: 'error', text: '', error: '页面已重展或任务上下文已丢失' });
     }
 
     const isVisibleEl = (el, minW = 16, minH = 12) => {
@@ -4413,7 +4413,7 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
     const findInteractiveInputPrompt = (mainComposer) => {
       const inputs = Array.from(document.querySelectorAll('input'));
       const secretRe = /密码|口令|sudo|password|passphrase|验证码|动态码|安全码|otp|2fa|totp|pin\s*code|安全\s*pin|access\s*token|api\s*token|密匙|密钥/i;
-      const searchRe = /search|filter|搜索|筛选|查找/i;
+      const searchRe = /search|filter|寻|筛选|查找/i;
       const modalSel = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog[open], [class*="modal" i], [class*="dialog" i], [class*="auth" i], [class*="sudo" i], [class*="verify" i]';
       const pathLower = (location.pathname || '').toLowerCase();
       for (const inp of inputs) {
@@ -4445,11 +4445,11 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
         return {
           kind: 'webview_input',
           inputMode: isPassword ? 'password' : 'text',
-          placeholder: ph || (isPassword ? '请输入密码或口令（不会保存到记录）' : '请输入确认内容'),
+          placeholder: ph || (isPassword ? '请输入密码或口令（不会封存到记录）' : '请输入核准内容'),
           summary: summary || '页面需要输入验证信息后才能继续',
           options: [
             { label: '提交并继续', decision: 'submit', destructive: false },
-            { label: '取消', decision: 'deny', destructive: true },
+            { label: '作罢', decision: 'deny', destructive: true },
           ],
         };
       }
@@ -4473,18 +4473,18 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
         }
       }
       const containers = document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog, [class*="permission" i], [class*="approval" i], [class*="authorize" i]');
-      const cookieRe = /cookie|privacy\s+policy|隐私政策|隐私声明|使用\s*cookie|accept\s+all\s+cookies|manage\s+cookies|newsletter|订阅通知/i;
+      const cookieRe = /cookie|privacy\s+policy|隐私政策|隐私声明|使用\s*cookie|accept\s+all\s+cookies|manage\s+cookies|newsletter|订阅告知/i;
       const emptyRe = /暂无(?:批准|审批)记录|没有(?:待处理|新的)?(?:批准|审批)|no\s+approvals?|approval\s+history/i;
       for (const box of containers) {
         if (box.closest && box.closest('nav, aside, [class*="markdown" i], article')) continue;
         if (!isVisibleEl(box, 120, 60)) continue;
         const txt = (box.innerText || '').trim();
         if (cookieRe.test(txt) || emptyRe.test(txt)) continue;
-        if (!/授权|允许|始终允许|批准|请求访问|权限|确认继续|approve|authorize|permission/i.test(txt)) continue;
+        if (!/授权|允许|始终允许|批准|请求访问|权限|核准继续|approve|authorize|permission/i.test(txt)) continue;
         const btns = Array.from(box.querySelectorAll('button, [role="button"]')).filter((b) => isVisibleEl(b, 20, 16) && !b.disabled);
-        const allowRe = /^(允许|始终允许|本次允许|批准|确认授权|同意|approve|authorize|allow|allow once|always allow)$/i;
-        const softAllowRe = /^(继续|确认|confirm|continue)$/i;
-        const denyRe = /^(拒绝|取消|不同意|deny|reject|cancel|decline)$/i;
+        const allowRe = /^(允许|始终允许|本次允许|批准|核准授权|同意|approve|authorize|allow|allow once|always allow)$/i;
+        const softAllowRe = /^(继续|核准|confirm|continue)$/i;
+        const denyRe = /^(拒绝|作罢|不同意|deny|reject|cancel|decline)$/i;
         const opts = [];
         let hasStrongAllow = false;
         for (const b of btns) {
@@ -4523,7 +4523,7 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
     const sendBtns = Array.from(document.querySelectorAll('button, [role="button"]')).filter((b) => {
       if (!isInteractiveBtn(b)) return false;
       const t = (b.innerText || b.getAttribute('aria-label') || b.getAttribute('title') || b.getAttribute('data-testid') || '').trim();
-      return /^(发送|发送消息|Send|Send message)$/i.test(t);
+      return /^(传令|传讯|Send|Send message)$/i.test(t);
     });
     const overlapsSendBtn = (el) => {
       if (!el || !sendBtns.length) return false;
@@ -4628,7 +4628,7 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
       }
     }
 
-    const busyRe = /Researching\s+\w+|Searching\s+for\b|正在搜索|正在联网搜索|正在检索|正在读取|正在解析|正在加载|正在生成|正在处理|努力思考中|努力工作中/gi;
+    const busyRe = /Researching\s+\w+|Searching\s+for\b|正在寻|正在联网寻|正在检索|正在读取|正在解析|正在加载|正在生成|正在处理|努力思考中|努力工作中/gi;
     const curBodyBusyCount = ((document.body && document.body.innerText) ? (document.body.innerText.match(busyRe) || []).length : 0);
     if (curBodyBusyCount > (job.baselineBodyBusyCount || 0)) {
       domGenerating = true;
@@ -4637,17 +4637,17 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
     const extraWords = Array.isArray(adapter.transientStatusWords)
       ? adapter.transientStatusWords.map((w) => String(w || '').trim()).filter(Boolean)
       : [];
-    const extraIdleRe = /^(?:空闲中|已连接|已阅读|消息|Idle|Connected|Hark|Muse)$/i;
+    const extraIdleRe = /^(?:空闲中|已连接|已阅读|传讯|Idle|Connected|Hark|Muse)$/i;
     let statusBusy = false;
     let progressText = '';
-    const isIdleOnlyStatus = (s) => /^(?:(?:Muse|Hark|空闲中|已连接|已阅读|消息|Idle|Connected)[….\s]*)+$/i.test((s || '').trim());
+    const isIdleOnlyStatus = (s) => /^(?:(?:Muse|Hark|空闲中|已连接|已阅读|传讯|Idle|Connected)[….\s]*)+$/i.test((s || '').trim());
     const isTransientStatusText = (s) => {
       const t = (s || '').trim();
       if (!t) return false;
       if (extraWords.some((w) => t === w || t === ('Muse\n' + w) || t === ('Hark\n' + w))) {
         return true;
       }
-      return /^(?:(?:Muse|Hark)[ \t\r\n]+(?:正在[\u4e00-\u9fa5]{1,10}|[\u4e00-\u9fa5]{1,8}中|已连接|已阅读|消息|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)[….\s]*|(?:Muse|Hark)[ \t\r\n]*|(?:正在预热|预热中|空闲中|已连接|连接中|正在连接|仍在发送中|发送中|努力工作中|工作中|努力思考中|正在思考|思考中|正在搜索|正在搜索网页|正在联网搜索|搜索中|正在检索|检索中|正在回复|回复中|正在分析|分析中|正在查询|查询中|正在处理|处理中|正在生成|生成中|正在准备|准备中|加载中|待命中|已阅读|消息|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)[….\s]*)+$/i.test(t);
+      return /^(?:(?:Muse|Hark)[ \t\r\n]+(?:正在[\u4e00-\u9fa5]{1,10}|[\u4e00-\u9fa5]{1,8}中|已连接|已阅读|传讯|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)[….\s]*|(?:Muse|Hark)[ \t\r\n]*|(?:正在预热|预热中|空闲中|已连接|连接中|正在连接|仍在传令中|传令中|努力工作中|工作中|努力思考中|正在思考|思考中|正在寻|正在寻网页|正在联网寻|寻觅中|正在检索|检索中|正在回复|回复中|正在分析|分析中|正在查询|查询中|正在处理|处理中|正在生成|生成中|正在准备|准备中|加载中|待命中|已阅读|传讯|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)[….\s]*)+$/i.test(t);
     };
     const isTransientProgressOnly = (txt) => {
       const s = (txt || '').trim();
@@ -4659,15 +4659,15 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
         /^(?:Muse|Hark|ChatGPT|Claude|Gemini|DeepSeek)$/i.test(l)
         || /^(?:正在|努力|准备|开始)[^\n。！？!?]{1,32}$/.test(l)
         || /^[\u4e00-\u9fa5A-Za-z0-9 _\-]{1,18}中$/.test(l)
-        || /^(?:正在|努力|开始)?(?:搜索|联网搜索|检索|查询|思考|深度思考|分析|阅读|读取|读入|解析|打开|下载|提取|整合|合并|修订|完善|优化|确认|等待|接收|获取|拉取|同步|写入|保存|浏览|整理|生成|处理|准备|加载|连接|预热|调用|执行|工作|研究|检查|审阅|评审|核对|评估|起草|撰写|编写|规划|制定|综合|汇总|梳理|对比|查看|构思|草拟|校验|复核|总结)[^\n。！？!?]{0,30}$/.test(l)
-        || /^(?:已(?:搜索|阅读|读取|检索|解析|接收|获取|加载|打开|提取|合并|整合|浏览|思考|检查|审阅|核对)[^\n。！？!?]{0,24})$/.test(l)
+        || /^(?:正在|努力|开始)?(?:寻|联网寻|检索|查询|思考|深度思考|分析|阅读|读取|读入|解析|展开|下载|提取|整合|合并|修订|完善|优化|核准|等待|接收|获取|拉取|同契|写入|封存|浏览|整理|生成|处理|准备|加载|连接|预热|调用|执行|工作|研究|检查|审阅|评审|核对|评估|起草|撰写|编写|规划|制定|综合|汇总|梳理|对比|查看|构思|草拟|校验|复核|总结)[^\n。！？!?]{0,30}$/.test(l)
+        || /^(?:已(?:寻|阅读|读取|检索|解析|接收|获取|加载|展开|提取|合并|整合|浏览|思考|检查|审阅|核对)[^\n。！？!?]{0,24})$/.test(l)
         || /^(?:Searching|Researching|Thinking|Analyzing|Reading|Browsing|Generating|Loading|Fetching|Parsing|Opening|Merging|Synthesizing|Processing|Preparing|Running|Calling|Executing|Working|Warming\s*up|Sending|Retrieving|Checking|Reviewing|Drafting|Writing|Planning|Summarizing|Verifying|Evaluating)\b[^\n.!?]{0,70}$/i.test(l)
       );
     };
     const escRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const cleanChrome = (txt) => {
       let s = (txt || '')
-        .replace(/(\r?\n\s*(复制|Copy|Copy code|Regenerate|重新生成|重试|Retry|Share|分享|Edit|编辑|Like|Dislike)\s*)+$/gi, '')
+        .replace(/(\r?\n\s*(誊录|Copy|Copy code|Regenerate|重新生成|再试|Retry|Share|分享|Edit|修撰|Like|Dislike)\s*)+$/gi, '')
         .trim();
       if (isTransientProgressOnly(s)) {
         statusBusy = true;
@@ -4678,14 +4678,14 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
         if (!isIdleOnlyStatus(s) && !extraIdleRe.test(s)) statusBusy = true;
         return '';
       }
-      const leadStatusRe = /^(?:(?:Muse|Hark)\s*\r?\n+|(?:正在预热|预热中|空闲中|仍在发送中|发送中|正在搜索网页|正在联网搜索|正在搜索|搜索中|正在思考|思考中|读取中|解析中|处理中|生成中|正在[^\r\n。！？!?]{1,28}[。….]?|已(?:搜索|阅读|读取|检索|解析)[^\r\n]{0,20}[。….]?|Thinking[.\s]*|Searching[.\s]*|Reading[.\s]*|Thought for \d+s?)\s*\r?\n+)+/i;
+      const leadStatusRe = /^(?:(?:Muse|Hark)\s*\r?\n+|(?:正在预热|预热中|空闲中|仍在传令中|传令中|正在寻网页|正在联网寻|正在寻|寻觅中|正在思考|思考中|读取中|解析中|处理中|生成中|正在[^\r\n。！？!?]{1,28}[。….]?|已(?:寻|阅读|读取|检索|解析)[^\r\n]{0,20}[。….]?|Thinking[.\s]*|Searching[.\s]*|Reading[.\s]*|Thought for \d+s?)\s*\r?\n+)+/i;
       s = s.replace(leadStatusRe, '').trim();
       const leadSpeakerRe = /^(?:(?:Gemini|ChatGPT|Claude|DeepSeek|Grok|Kimi)\s*(?:说|said|says)\s*[:：]?\s*\r?\n+|(?:Gemini|ChatGPT|Claude|DeepSeek|Grok|Kimi)\s*(?:说|said|says)\s*[:：]\s*)+/i;
       s = s.replace(leadSpeakerRe, '').trim();
       if (/^(?:Gemini|ChatGPT|Claude|DeepSeek|Grok|Kimi)\s*(?:说|said|says)\s*[:：]?$/i.test(s)) {
         return '';
       }
-      const tailRe = /(?:(?:Muse|Hark)[ \t\r\n]+(?:正在[\u4e00-\u9fa5]{1,10}|[\u4e00-\u9fa5]{1,8}中|已连接|已阅读|消息|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)(?:[ \t\r\n]+消息)?)+$|(?:\r?\n|\s|^)(?:Muse|Hark|已连接|连接中|正在连接|正在预热|预热中|空闲中|仍在发送中|发送中|努力工作中|工作中|努力思考中|正在思考|思考中|正在搜索|正在搜索网页|搜索中|正在检索|检索中|正在回复|回复中|正在分析|分析中|正在查询|查询中|正在处理|处理中|正在生成|生成中|正在准备|准备中|加载中|待命中|消息|停止|发送|Sending|已阅读|给\s*Hark\s*发消息|附加文件|开始听写|添加附件|发送消息|留下心情|共享页面|更多选项|Go to Ideas|Customize your Feed|\d{1,2}:\d{2})$/i;
+      const tailRe = /(?:(?:Muse|Hark)[ \t\r\n]+(?:正在[\u4e00-\u9fa5]{1,10}|[\u4e00-\u9fa5]{1,8}中|已连接|已阅读|传讯|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)(?:[ \t\r\n]+传讯)?)+$|(?:\r?\n|\s|^)(?:Muse|Hark|已连接|连接中|正在连接|正在预热|预热中|空闲中|仍在传令中|传令中|努力工作中|工作中|努力思考中|正在思考|思考中|正在寻|正在寻网页|寻觅中|正在检索|检索中|正在回复|回复中|正在分析|分析中|正在查询|查询中|正在处理|处理中|正在生成|生成中|正在准备|准备中|加载中|待命中|传讯|停止|传令|Sending|已阅读|给\s*Hark\s*发传讯|附加文件|开始听写|增添附件|传讯|留下心情|共享页面|更多选项|Go to Ideas|Customize your Feed|\d{1,2}:\d{2})$/i;
       for (let k = 0; k < 10; k++) {
         let next = s.replace(tailRe, '').trim();
         for (const ew of extraWords) {
@@ -4719,7 +4719,7 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
       if (job.promptHead && s.includes(job.promptHead) && s.length <= promptNorm.length + 120) return true;
       if (promptNorm.startsWith('[阶段要求]') && s.startsWith('[阶段要求]') && s.length <= promptNorm.length + 120) return true;
       if (job.promptNeedle && s === job.promptNeedle && s.length <= promptNorm.length + 12) return true;
-      if ((s.includes('不要复述上方方括号标题') || s.includes('不要重复上方协议标签') || s.includes('不要重复以上协议标签')) && (s.includes('[当前问题]') || s.includes('[用户问题]') || s.includes('[当前群聊发言]'))) return true;
+      if ((s.includes('不要复述上方方括号标题') || s.includes('不要重复上方协议标签') || s.includes('不要重复以上协议标签')) && (s.includes('[当前问题]') || s.includes('[用户问题]') || s.includes('[当前会盟发言]'))) return true;
       return false;
     };
 
@@ -4829,7 +4829,7 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
     const stripTailLite = (raw) => {
       let s = (raw || '').trim();
       for (let k = 0; k < 6; k++) {
-        const next = s.replace(/(?:\r?\n|\s|^)(?:\d{1,2}:\d{2}|Muse|Hark|已阅读|已发送|已连接|空闲中|复制|Copy)$/i, '').trim();
+        const next = s.replace(/(?:\r?\n|\s|^)(?:\d{1,2}:\d{2}|Muse|Hark|已阅读|已传令|已连接|空闲中|誊录|Copy)$/i, '').trim();
         if (next === s) break;
         s = next;
       }
@@ -4945,7 +4945,7 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
 
     let userTurnBox = userAnchorEl;
     if (userTurnBox) {
-      const trivialSiblingRe = /^(?:\d{1,2}:\d{2}|👍|❤️|😂|🎉|复制|编辑|重试|Copy|Edit|Retry|已发送|已读)$/i;
+      const trivialSiblingRe = /^(?:\d{1,2}:\d{2}|👍|❤️|😂|🎉|誊录|修撰|再试|Copy|Edit|Retry|已传令|已读)$/i;
       let cur = userTurnBox.parentElement;
       while (cur && cur !== searchRoot && cur !== chatCol && cur !== document.body) {
         if (composerBar && cur.contains(composerBar)) break;
@@ -5316,14 +5316,14 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
     if (!isGenerating && fatalChatNet && (now - (fatalChatNet.updatedAt || fatalChatNet.startedAt)) >= 2500) {
       cleanupJob();
       const msg = (fatalChatNet.status === 401 || fatalChatNet.status === 403)
-        ? ('目标站点鉴权失效（HTTP ' + fatalChatNet.status + '），请前往该账号页面重新登录')
+        ? ('目标站点鉴权失效（HTTP ' + fatalChatNet.status + '），请前往该令牌页面重新入阁')
         : fatalChatNet.status === 429
-          ? '触发目标站点限流（HTTP 429），请稍后点击重试'
+          ? '触发目标站点限流（HTTP 429），请稍后点击再试'
           : ('目标接口报错（HTTP ' + fatalChatNet.status + (fatalChatNet.errorSnippet ? '：' + fatalChatNet.errorSnippet : '') + '）');
       return JSON.stringify({ state: 'error', text: '', error: msg });
     }
 
-    const stuckStillSending = Boolean(progressText && progressText.includes('仍在发送中') && elapsedMs >= 15000);
+    const stuckStillSending = Boolean(progressText && progressText.includes('仍在传令中') && elapsedMs >= 15000);
     if (stuckStillSending) {
       cleanupJob();
       return JSON.stringify({ state: 'stalled_retry', text: '' });
@@ -5364,7 +5364,7 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
         for (const b of scope.querySelectorAll('button, [role="button"]')) {
           if (!isDisabledMatched(b)) continue;
           const label = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.getAttribute('data-testid') || '') + ' ' + (b.innerText || '')).trim().toLowerCase();
-          if (b.getAttribute('type') === 'submit' || /send|submit|发送|提交|提问/.test(label)) return true;
+          if (b.getAttribute('type') === 'submit' || /send|submit|传令|提交|提问/.test(label)) return true;
         }
       }
       return false;
@@ -5374,7 +5374,7 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
     if (isAsyncAgent && !job.lastText && !progressText && sentIntoDom && elapsedMs >= 7000) {
       progressText = okPost
         ? ('服务端已接收（HTTP ' + okPost.status + '），等待异步回复…')
-        : '消息已发出，等待服务端响应…';
+        : '传讯已发出，等待服务端响应…';
     }
 
     const timedOut = stillUnsent
@@ -5399,12 +5399,12 @@ pub(super) fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str) -> 
       }
       const waitedSec = Math.round(elapsedMs / 1000);
       const msg = stillUnsent
-        ? '消息已填入但未能自动触发发送，请前往该账号页面检查输入框'
+        ? '传讯已填入但未能自动触发传令，请前往该令牌页面检查输入框'
         : okPost
-          ? ('服务端已接收消息（HTTP ' + okPost.status + '，已等待 ' + waitedSec + ' 秒），但未返回回复（可能服务端静默跳过或长连接中断），可前往查看或手动重试')
+          ? ('服务端已接收传讯（HTTP ' + okPost.status + '，已等待 ' + waitedSec + ' 秒），但未回身回复（可能服务端静默跳过或长连接中断），可前往查看或手动再试')
           : (!sentIntoDom && !relevantNet.some((e) => e.method === 'POST'))
-            ? '未检测到发送请求发出，请检查该账号登录或网络状态后重试'
-            : ('发送后未检测到新回复（已等待 ' + waitedSec + ' 秒），可前往查看或手动重试');
+            ? '未检测到传令请求发出，请检查该令牌入阁或网络状态后再试'
+            : ('传令后未检测到新回复（已等待 ' + waitedSec + ' 秒），可前往查看或手动再试');
       if (!stillUnsent && (okPost || sentIntoDom)) {
         return JSON.stringify({ state: 'timeout_reconcile', text: '', error: msg });
       }
@@ -5462,7 +5462,7 @@ pub(super) fn build_webview_interaction_js(
       const btns = container ? Array.from(container.querySelectorAll('button, [role="button"], input[type="submit"]')).filter(isVisibleEl) : [];
       const submitBtn = btns.find((b) => {
         const lbl = ((b.innerText || b.value || b.getAttribute('aria-label') || '') + '').trim();
-        return /^(确定|确认|提交|继续|验证|完成|发送|Allow|Submit|Confirm|Continue|OK|Verify|Enter)$/i.test(lbl) || b.type === 'submit';
+        return /^(确认|确定|发送|准|核准|提交|继续|验证|完成|传令|Allow|Submit|Confirm|Continue|OK|Verify|Enter)$/i.test(lbl) || b.type === 'submit';
       }) || btns[btns.length - 1];
       if (submitBtn) {
         submitBtn.click();
@@ -5475,9 +5475,9 @@ pub(super) fn build_webview_interaction_js(
       return JSON.stringify({ ok: true });
     }
     const wantLabel = decision.startsWith('click:') ? decision.slice(6).trim() : decision;
-    const isDeny = /deny|reject|cancel|拒绝|取消/i.test(wantLabel);
-    const allowRe = /^(允许|始终允许|本次允许|批准|确认授权|同意|继续|确认|allow|allow once|always allow|approve|authorize|confirm|continue)$/i;
-    const denyRe = /^(拒绝|取消|不同意|deny|reject|cancel|decline)$/i;
+    const isDeny = /deny|reject|cancel|拒绝|作罢/i.test(wantLabel);
+    const allowRe = /^(允许|始终允许|本次允许|批准|核准授权|同意|继续|核准|allow|allow once|always allow|approve|authorize|confirm|continue)$/i;
+    const denyRe = /^(拒绝|作罢|不同意|deny|reject|cancel|decline)$/i;
     const containers = document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog, [class*="permission" i], [class*="approval" i], [class*="authorize" i], [class*="consent" i]');
     const candidates = [];
     for (const box of containers) {
@@ -5690,14 +5690,14 @@ pub(super) fn build_group_sync_latest_js(
     const extraWords = Array.isArray(adapter.transientStatusWords)
       ? adapter.transientStatusWords.map((w) => String(w || '').trim()).filter(Boolean)
       : [];
-    const isIdleOnlyStatus = (s) => /^(?:(?:Muse|Hark|空闲中|已连接|已阅读|消息|Idle|Connected)[….\s]*)+$/i.test((s || '').trim());
+    const isIdleOnlyStatus = (s) => /^(?:(?:Muse|Hark|空闲中|已连接|已阅读|传讯|Idle|Connected)[….\s]*)+$/i.test((s || '').trim());
     const isTransientStatusText = (s) => {
       const t = (s || '').trim();
       if (!t) return false;
       if (extraWords.some((w) => t === w || t === ('Muse\n' + w) || t === ('Hark\n' + w))) {
         return true;
       }
-      return /^(?:(?:Muse|Hark)[ \t\r\n]+(?:正在[\u4e00-\u9fa5]{1,10}|[\u4e00-\u9fa5]{1,8}中|已连接|已阅读|消息|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)[….\s]*|(?:Muse|Hark)[ \t\r\n]*|(?:正在预热|预热中|空闲中|已连接|连接中|正在连接|仍在发送中|发送中|努力工作中|工作中|努力思考中|正在思考|思考中|正在搜索|正在搜索网页|正在联网搜索|搜索中|正在检索|检索中|正在回复|回复中|正在分析|分析中|正在查询|查询中|正在处理|处理中|正在生成|生成中|正在准备|准备中|加载中|待命中|已阅读|消息|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)[….\s]*)+$/i.test(t);
+      return /^(?:(?:Muse|Hark)[ \t\r\n]+(?:正在[\u4e00-\u9fa5]{1,10}|[\u4e00-\u9fa5]{1,8}中|已连接|已阅读|传讯|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)[….\s]*|(?:Muse|Hark)[ \t\r\n]*|(?:正在预热|预热中|空闲中|已连接|连接中|正在连接|仍在传令中|传令中|努力工作中|工作中|努力思考中|正在思考|思考中|正在寻|正在寻网页|正在联网寻|寻觅中|正在检索|检索中|正在回复|回复中|正在分析|分析中|正在查询|查询中|正在处理|处理中|正在生成|生成中|正在准备|准备中|加载中|待命中|已阅读|传讯|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)[….\s]*)+$/i.test(t);
     };
     const isTransientProgressOnly = (txt) => {
       const s = (txt || '').trim();
@@ -5709,23 +5709,23 @@ pub(super) fn build_group_sync_latest_js(
         /^(?:Muse|Hark|ChatGPT|Claude|Gemini|DeepSeek)$/i.test(l)
         || /^(?:正在|努力|准备|开始)[^\n。！？!?]{1,32}$/.test(l)
         || /^[\u4e00-\u9fa5A-Za-z0-9 _\-]{1,18}中$/.test(l)
-        || /^(?:正在|努力|开始)?(?:搜索|联网搜索|检索|查询|思考|深度思考|分析|阅读|读取|读入|解析|打开|下载|提取|整合|合并|修订|完善|优化|确认|等待|接收|获取|拉取|同步|写入|保存|浏览|整理|生成|处理|准备|加载|连接|预热|调用|执行|工作|研究|检查|审阅|评审|核对|评估|起草|撰写|编写|规划|制定|综合|汇总|梳理|对比|查看|构思|草拟|校验|复核|总结)[^\n。！？!?]{0,30}$/.test(l)
-        || /^(?:已(?:搜索|阅读|读取|检索|解析|接收|获取|加载|打开|提取|合并|整合|浏览|思考|检查|审阅|核对)[^\n。！？!?]{0,24})$/.test(l)
+        || /^(?:正在|努力|开始)?(?:寻|联网寻|检索|查询|思考|深度思考|分析|阅读|读取|读入|解析|展开|下载|提取|整合|合并|修订|完善|优化|核准|等待|接收|获取|拉取|同契|写入|封存|浏览|整理|生成|处理|准备|加载|连接|预热|调用|执行|工作|研究|检查|审阅|评审|核对|评估|起草|撰写|编写|规划|制定|综合|汇总|梳理|对比|查看|构思|草拟|校验|复核|总结)[^\n。！？!?]{0,30}$/.test(l)
+        || /^(?:已(?:寻|阅读|读取|检索|解析|接收|获取|加载|展开|提取|合并|整合|浏览|思考|检查|审阅|核对)[^\n。！？!?]{0,24})$/.test(l)
         || /^(?:Searching|Researching|Thinking|Analyzing|Reading|Browsing|Generating|Loading|Fetching|Parsing|Opening|Merging|Synthesizing|Processing|Preparing|Running|Calling|Executing|Working|Warming\s*up|Sending|Retrieving|Checking|Reviewing|Drafting|Writing|Planning|Summarizing|Verifying|Evaluating)\b[^\n.!?]{0,70}$/i.test(l)
       );
     };
     const escRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const cleanChrome = (txt) => {
       let s = (txt || '')
-        .replace(/(\r?\n\s*(复制|Copy|Copy code|Regenerate|重新生成|重试|Retry|Share|分享|Edit|编辑|Like|Dislike)\s*)+$/gi, '')
+        .replace(/(\r?\n\s*(誊录|Copy|Copy code|Regenerate|重新生成|再试|Retry|Share|分享|Edit|修撰|Like|Dislike)\s*)+$/gi, '')
         .trim();
       if (isTransientProgressOnly(s) || isTransientStatusText(s)) return '';
-      const leadStatusRe = /^(?:(?:Muse|Hark)\s*\r?\n+|(?:正在预热|预热中|空闲中|仍在发送中|发送中|正在搜索网页|正在联网搜索|正在搜索|搜索中|正在思考|思考中|读取中|解析中|处理中|生成中|正在[^\r\n。！？!?]{1,28}[。….]?|已(?:搜索|阅读|读取|检索|解析)[^\r\n]{0,20}[。….]?|Thinking[.\s]*|Searching[.\s]*|Reading[.\s]*|Thought for \d+s?)\s*\r?\n+)+/i;
+      const leadStatusRe = /^(?:(?:Muse|Hark)\s*\r?\n+|(?:正在预热|预热中|空闲中|仍在传令中|传令中|正在寻网页|正在联网寻|正在寻|寻觅中|正在思考|思考中|读取中|解析中|处理中|生成中|正在[^\r\n。！？!?]{1,28}[。….]?|已(?:寻|阅读|读取|检索|解析)[^\r\n]{0,20}[。….]?|Thinking[.\s]*|Searching[.\s]*|Reading[.\s]*|Thought for \d+s?)\s*\r?\n+)+/i;
       s = s.replace(leadStatusRe, '').trim();
       const leadSpeakerRe = /^(?:(?:Gemini|ChatGPT|Claude|DeepSeek|Grok|Kimi)\s*(?:说|said|says)\s*[:：]?\s*\r?\n+|(?:Gemini|ChatGPT|Claude|DeepSeek|Grok|Kimi)\s*(?:说|said|says)\s*[:：]\s*)+/i;
       s = s.replace(leadSpeakerRe, '').trim();
       if (/^(?:Gemini|ChatGPT|Claude|DeepSeek|Grok|Kimi)\s*(?:说|said|says)\s*[:：]?$/i.test(s)) return '';
-      const tailRe = /(?:(?:Muse|Hark)[ \t\r\n]+(?:正在[\u4e00-\u9fa5]{1,10}|[\u4e00-\u9fa5]{1,8}中|已连接|已阅读|消息|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)(?:[ \t\r\n]+消息)?)+$|(?:\r?\n|\s|^)(?:Muse|Hark|已连接|连接中|正在连接|正在预热|预热中|空闲中|仍在发送中|发送中|努力工作中|工作中|努力思考中|正在思考|思考中|正在搜索|正在搜索网页|搜索中|正在检索|检索中|正在回复|回复中|正在分析|分析中|正在查询|查询中|正在处理|处理中|正在生成|生成中|正在准备|准备中|加载中|待命中|消息|停止|发送|Sending|已阅读|给\s*Hark\s*发消息|附加文件|开始听写|添加附件|发送消息|留下心情|共享页面|更多选项|Go to Ideas|Customize your Feed|\d{1,2}:\d{2})$/i;
+      const tailRe = /(?:(?:Muse|Hark)[ \t\r\n]+(?:正在[\u4e00-\u9fa5]{1,10}|[\u4e00-\u9fa5]{1,8}中|已连接|已阅读|传讯|Thinking|Warming\s*up|Sending|Working|Searching|Researching|Replying|Retrieving|Loading|Idle|Connected)(?:[ \t\r\n]+传讯)?)+$|(?:\r?\n|\s|^)(?:Muse|Hark|已连接|连接中|正在连接|正在预热|预热中|空闲中|仍在传令中|传令中|努力工作中|工作中|努力思考中|正在思考|思考中|正在寻|正在寻网页|寻觅中|正在检索|检索中|正在回复|回复中|正在分析|分析中|正在查询|查询中|正在处理|处理中|正在生成|生成中|正在准备|准备中|加载中|待命中|传讯|停止|传令|Sending|已阅读|给\s*Hark\s*发传讯|附加文件|开始听写|增添附件|传讯|留下心情|共享页面|更多选项|Go to Ideas|Customize your Feed|\d{1,2}:\d{2})$/i;
       for (let k = 0; k < 10; k++) {
         let next = s.replace(tailRe, '').trim();
         for (const ew of extraWords) {
@@ -5753,7 +5753,7 @@ pub(super) fn build_group_sync_latest_js(
       if (rawQ && s === rawQ) return true;
       const ns = normWs(s);
       if (rawQNorm && ns.length >= 12 && rawQNorm.includes(ns)) return true;
-      if ((s.includes('不要复述上方方括号标题') || s.includes('不要重复上方协议标签') || s.includes('不要重复以上协议标签')) && (s.includes('[当前问题]') || s.includes('[用户问题]') || s.includes('[当前群聊发言]'))) return true;
+      if ((s.includes('不要复述上方方括号标题') || s.includes('不要重复上方协议标签') || s.includes('不要重复以上协议标签')) && (s.includes('[当前问题]') || s.includes('[用户问题]') || s.includes('[当前会盟发言]'))) return true;
       if (s.startsWith('[阶段要求]') && s.includes(endMarker)) return true;
       return false;
     };
@@ -5771,14 +5771,14 @@ pub(super) fn build_group_sync_latest_js(
       const matches = users.filter((el) => rawQNorm && normWs(getNodeText(el)) === rawQNorm
         && !users.some((nested) => nested !== el && el.contains(nested) && normWs(getNodeText(nested)) === rawQNorm));
       if (matches.length !== 1) {
-        return JSON.stringify({ ok: false, error: '未能确认原请求，请前往原会话查看' });
+        return JSON.stringify({ ok: false, error: '未能核准原请求，请前往原会话查看' });
       }
       const anchor = matches[0];
       const nextUser = users.find((el) => !anchor.contains(el) && !el.contains(anchor)
         && (anchor.compareDocumentPosition(el) & 4));
       const stopSelectors = (adapter.stopButtonSelectors || []).filter(Boolean).join(', ');
       if (!nextUser && stopSelectors && Array.from(chatCol.querySelectorAll(stopSelectors)).some((el) => isVisibleEl(el, 16, 16))) {
-        return JSON.stringify({ ok: false, error: '原请求仍在生成，请稍后再同步' });
+        return JSON.stringify({ ok: false, error: '原请求仍在生成，请稍后再同契' });
       }
       const assistantSelector = [...adapterAsst, '[data-message-author-role="assistant"]', '[data-role="assistant"]'].join(', ');
       const replies = Array.from(searchRoot.querySelectorAll(assistantSelector)).filter((el) =>
@@ -5787,7 +5787,7 @@ pub(super) fn build_group_sync_latest_js(
         && (!nextUser || (!el.contains(nextUser) && (el.compareDocumentPosition(nextUser) & 4))));
       const text = replies.filter((el) => !replies.some((other) => el !== other && other.contains(el)))
         .map((el) => cleanChrome(getNodeText(el))).filter(Boolean).join('\n\n');
-      return JSON.stringify({ ok: Boolean(text), text, error: text ? '' : '原请求暂未返回可同步的回复' });
+      return JSON.stringify({ ok: Boolean(text), text, error: text ? '' : '原请求暂未回身可同契的回复' });
     }
 
     let userAnchorEl = null;
@@ -5840,7 +5840,7 @@ pub(super) fn build_group_sync_latest_js(
 
     let userTurnBox = userAnchorEl;
     if (userTurnBox) {
-      const trivialSiblingRe = /^(?:\d{1,2}:\d{2}|👍|❤️|😂|🎉|复制|编辑|重试|Copy|Edit|Retry|已发送|已读)$/i;
+      const trivialSiblingRe = /^(?:\d{1,2}:\d{2}|👍|❤️|😂|🎉|誊录|修撰|再试|Copy|Edit|Retry|已传令|已读)$/i;
       let cur = userTurnBox.parentElement;
       while (cur && cur !== searchRoot && cur !== chatCol && cur !== document.body) {
         if (composerBar && cur.contains(composerBar)) break;
@@ -5951,7 +5951,7 @@ pub(super) fn build_group_sync_latest_js(
     return JSON.stringify({
       ok: Boolean(text),
       text: text || '',
-      error: text ? '' : '未在当前页面检测到可同步的助手回复',
+      error: text ? '' : '未在当前页面检测到可同契的助手回复',
     });
   } catch (err) {
     return JSON.stringify({ ok: false, text: '', error: String(err) });

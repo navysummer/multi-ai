@@ -425,7 +425,7 @@ fn build_http_client(user_agent: &str, timeout_secs: u64) -> Result<reqwest::Cli
     .timeout(std::time::Duration::from_secs(timeout_secs))
     .redirect(reqwest::redirect::Policy::limited(10))
     .build()
-    .map_err(|e| format!("创建网络客户端失败: {e}"))
+    .map_err(|e| format!("创建网络客户端未成: {e}"))
 }
 
 async fn fetch_text_with_status(
@@ -445,7 +445,7 @@ async fn fetch_text_with_status(
     let resp = req
       .send()
       .await
-      .map_err(|e| format!("检查更新网络请求失败: {e}"))?;
+      .map_err(|e| format!("检查更新网络请求未成: {e}"))?;
     if resp.url().scheme() != "https" {
       return Err("更新响应重定向到了非 HTTPS 地址".to_string());
     }
@@ -453,7 +453,7 @@ async fn fetch_text_with_status(
     let body = resp
       .text()
       .await
-      .map_err(|e| format!("读取更新响应内容失败: {e}"))?;
+      .map_err(|e| format!("读取更新响应内容未成: {e}"))?;
     Ok((status, body))
   }
 
@@ -704,11 +704,11 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
     }
 
     if !(200..=299).contains(&status) {
-      return Err(format!("检查更新失败（GitHub API HTTP {status}）"));
+      return Err(format!("检查更新未成（GitHub API HTTP {status}）"));
     }
 
     let releases: Vec<GithubRelease> =
-      serde_json::from_str(&body).map_err(|e| format!("解析更新信息失败: {e}"))?;
+      serde_json::from_str(&body).map_err(|e| format!("解析更新信息未成: {e}"))?;
     let Some(release) = releases.into_iter().find(|r| {
       !r.draft
         && (r.tag_name.to_ascii_lowercase().ends_with("-community")
@@ -845,11 +845,11 @@ pub async fn check_for_updates(app: &AppHandle) -> Result<UpdateCheckResult, Str
   }
 
   if !(200..=299).contains(&status) {
-    return Err(format!("检查更新失败（GitHub API HTTP {status}）"));
+    return Err(format!("检查更新未成（GitHub API HTTP {status}）"));
   }
 
   let release: GithubRelease =
-    serde_json::from_str(&body).map_err(|e| format!("解析更新信息失败: {e}"))?;
+    serde_json::from_str(&body).map_err(|e| format!("解析更新信息未成: {e}"))?;
   let latest_version = clean_version(&release.tag_name).to_string();
   let has_update = is_newer_version(&current_version, &latest_version);
   let asset = select_github_asset(&release.assets, platform_key, false);
@@ -924,9 +924,9 @@ async fn download_to_updates_cache(
   let cache_root = app
     .path()
     .app_cache_dir()
-    .map_err(|e| format!("获取缓存目录失败: {e}"))?;
+    .map_err(|e| format!("获取缓存目录未成: {e}"))?;
   let updates_dir = cache_root.join("updates");
-  std::fs::create_dir_all(&updates_dir).map_err(|e| format!("创建更新目录失败: {e}"))?;
+  std::fs::create_dir_all(&updates_dir).map_err(|e| format!("创建更新目录未成: {e}"))?;
 
   let dest_path = updates_dir.join(filename);
   let expected_hex = extract_sha256_digest(expected_sha256);
@@ -952,18 +952,18 @@ async fn download_to_updates_cache(
     .get(url)
     .send()
     .await
-    .map_err(|e| format!("下载更新包失败: {e}"))?;
+    .map_err(|e| format!("下载更新包未成: {e}"))?;
 
   if resp.url().scheme() != "https" {
     return Err("下载响应重定向到了非 HTTPS 地址".to_string());
   }
   if !resp.status().is_success() {
-    return Err(format!("下载更新包失败（HTTP {}）", resp.status().as_u16()));
+    return Err(format!("下载更新包未成（HTTP {}）", resp.status().as_u16()));
   }
 
   let total = resp.content_length().filter(|&n| n > 0);
   let mut file =
-    std::fs::File::create(&part_path).map_err(|e| format!("创建临时更新文件失败: {e}"))?;
+    std::fs::File::create(&part_path).map_err(|e| format!("创建临时更新文件未成: {e}"))?;
   let mut hasher = Sha256::new();
   let mut downloaded: u64 = 0;
   let mut last_emit = std::time::Instant::now();
@@ -974,12 +974,12 @@ async fn download_to_updates_cache(
     .await
     .map_err(|e| {
       let _ = std::fs::remove_file(&part_path);
-      format!("读取下载数据失败: {e}")
+      format!("读取下载数据未成: {e}")
     })?
   {
     file.write_all(&chunk).map_err(|e| {
       let _ = std::fs::remove_file(&part_path);
-      format!("写入临时更新文件失败: {e}")
+      format!("写入临时更新文件未成: {e}")
     })?;
     hasher.update(&chunk);
     downloaded = downloaded.saturating_add(chunk.len() as u64);
@@ -992,7 +992,7 @@ async fn download_to_updates_cache(
     }
   }
 
-  file.flush().map_err(|e| format!("刷新缓存失败: {e}"))?;
+  file.flush().map_err(|e| format!("重展缓存未成: {e}"))?;
   drop(file);
 
   emit_progress(
@@ -1008,7 +1008,7 @@ async fn download_to_updates_cache(
   if let Some(want) = expected_hex {
     if actual_hex != want {
       let _ = std::fs::remove_file(&part_path);
-      return Err("更新包 SHA-256 校验失败，请重试".to_string());
+      return Err("更新包 SHA-256 校验未成，请再试".to_string());
     }
   }
 
@@ -1017,7 +1017,7 @@ async fn download_to_updates_cache(
   }
   std::fs::rename(&part_path, &dest_path).map_err(|e| {
     let _ = std::fs::remove_file(&part_path);
-    format!("保存更新包失败: {e}")
+    format!("封存更新包未成: {e}")
   })?;
 
   if let Ok(entries) = std::fs::read_dir(&updates_dir) {
@@ -1101,8 +1101,8 @@ async fn install_macos_update(
     .to_ascii_lowercase();
 
   if lower_name.ends_with(".dmg") {
-    open::that_detached(dest_path).map_err(|e| format!("打开 DMG 安装包失败: {e}"))?;
-    let msg = "已打开 DMG 镜像，请将应用拖入 Applications 完成覆盖安装";
+    open::that_detached(dest_path).map_err(|e| format!("展开 DMG 安装包未成: {e}"))?;
+    let msg = "已展开 DMG 镜像，请将应用拖入 Applications 完成覆盖安装";
     emit_progress(app, "ready", downloaded, Some(downloaded), Some(100), msg);
     return Ok(InstallUpdateOutcome {
       status: "installer_launched".to_string(),
@@ -1138,7 +1138,7 @@ async fn install_macos_update(
       let _ = std::fs::remove_dir_all(&extract_dir_for_task);
     }
     std::fs::create_dir_all(&extract_dir_for_task)
-      .map_err(|e| format!("创建解压目录失败: {e}"))?;
+      .map_err(|e| format!("创建解压目录未成: {e}"))?;
 
     let status = std::process::Command::new("/usr/bin/tar")
       .arg("-xzf")
@@ -1146,15 +1146,15 @@ async fn install_macos_update(
       .arg("-C")
       .arg(&extract_dir_for_task)
       .status()
-      .map_err(|e| format!("调用 tar 解压失败: {e}"))?;
+      .map_err(|e| format!("调用 tar 解压未成: {e}"))?;
 
     if !status.success() {
-      return Err("解压更新压缩包失败".to_string());
+      return Err("解压更新压缩包未成".to_string());
     }
 
     let mut found_app = None;
     for entry in std::fs::read_dir(&extract_dir_for_task)
-      .map_err(|e| format!("扫描解压目录失败: {e}"))?
+      .map_err(|e| format!("扫描解压目录未成: {e}"))?
       .flatten()
     {
       let p = entry.path();
@@ -1181,7 +1181,7 @@ async fn install_macos_update(
   .map_err(|e| format!("解压任务中断: {e}"))??;
 
   let Some(current_app) = find_current_app_bundle() else {
-    open::that_detached(&extract_dir).map_err(|e| format!("打开新版本目录失败: {e}"))?;
+    open::that_detached(&extract_dir).map_err(|e| format!("展开新版本目录未成: {e}"))?;
     let msg = "当前处于开发运行模式，已解压新版本到目录，请手动替换";
     emit_progress(app, "ready", downloaded, Some(downloaded), Some(100), msg);
     return Ok(InstallUpdateOutcome {
@@ -1194,8 +1194,8 @@ async fn install_macos_update(
     .parent()
     .ok_or_else(|| "无法定位当前应用所在目录".to_string())?;
   if !has_write_permission(app_parent) {
-    open::that_detached(&extract_dir).map_err(|e| format!("打开新版本目录失败: {e}"))?;
-    let msg = "当前应用目录无写入权限，已打开新版本所在目录，请手动拖入替换";
+    open::that_detached(&extract_dir).map_err(|e| format!("展开新版本目录未成: {e}"))?;
+    let msg = "当前应用目录无写入权限，已展开新版本所在目录，请手动拖入替换";
     emit_progress(app, "ready", downloaded, Some(downloaded), Some(100), msg);
     return Ok(InstallUpdateOutcome {
       status: "installer_launched".to_string(),
@@ -1240,7 +1240,7 @@ fi"#;
     .stdout(std::process::Stdio::null())
     .stderr(std::process::Stdio::null())
     .spawn()
-    .map_err(|e| format!("启动覆盖更新进程失败: {e}"))?;
+    .map_err(|e| format!("启动覆盖更新进程未成: {e}"))?;
 
   let msg = "更新已就绪，正在重启应用...";
   emit_progress(app, "ready", downloaded, Some(downloaded), Some(100), msg);
@@ -1284,9 +1284,9 @@ async fn install_windows_update(
   std::process::Command::new(dest_path)
     .args(["/P", "/UPDATE", "/R"])
     .spawn()
-    .map_err(|e| format!("启动安装程序失败: {e}"))?;
+    .map_err(|e| format!("启动安装程序未成: {e}"))?;
 
-  let msg = "已启动安装程序，正在退出并完成替换...";
+  let msg = "已启动安装程序，正在出阁并完成替换...";
   emit_progress(app, "ready", downloaded, Some(downloaded), Some(100), msg);
 
   let app_clone = app.clone();
@@ -1317,11 +1317,11 @@ async fn install_linux_update(
 
   if lower_name.ends_with(".appimage") {
     let meta = std::fs::metadata(dest_path)
-      .map_err(|e| format!("读取 AppImage 元数据失败: {e}"))?;
+      .map_err(|e| format!("读取 AppImage 元数据未成: {e}"))?;
     let mut perms = meta.permissions();
     perms.set_mode(0o755);
     std::fs::set_permissions(dest_path, perms)
-      .map_err(|e| format!("设置 AppImage 可执行权限失败: {e}"))?;
+      .map_err(|e| format!("规制 AppImage 可执行权限未成: {e}"))?;
 
     if let Some(current_appimage) = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from) {
       if let Some(parent) = current_appimage.parent() {
@@ -1360,7 +1360,7 @@ fi"#;
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .spawn()
-            .map_err(|e| format!("启动 AppImage 覆盖更新进程失败: {e}"))?;
+            .map_err(|e| format!("启动 AppImage 覆盖更新进程未成: {e}"))?;
 
           let msg = "更新已就绪，正在重启应用...";
           emit_progress(app, "ready", downloaded, Some(downloaded), Some(100), msg);
@@ -1380,7 +1380,7 @@ fi"#;
     if let Some(dir) = dest_path.parent() {
       let _ = open::that_detached(dir);
     }
-    let msg = "已下载新版 AppImage（已添加可执行权限），请手动替换或双击运行";
+    let msg = "已下载新版 AppImage（已增添可执行权限），请手动替换或双击运行";
     emit_progress(app, "ready", downloaded, Some(downloaded), Some(100), msg);
     return Ok(InstallUpdateOutcome {
       status: "installer_launched".to_string(),
@@ -1389,7 +1389,7 @@ fi"#;
   }
 
   if lower_name.ends_with(".deb") {
-    open::that_detached(dest_path).map_err(|e| format!("打开 DEB 安装包失败: {e}"))?;
+    open::that_detached(dest_path).map_err(|e| format!("展开 DEB 安装包未成: {e}"))?;
     let msg = "已下载新版 DEB 安装包，请在系统软件安装器中完成覆盖安装";
     emit_progress(app, "ready", downloaded, Some(downloaded), Some(100), msg);
     return Ok(InstallUpdateOutcome {
@@ -1398,8 +1398,8 @@ fi"#;
     });
   }
 
-  open::that_detached(dest_path).map_err(|e| format!("打开更新文件失败: {e}"))?;
-  let msg = "已下载更新包并打开文件";
+  open::that_detached(dest_path).map_err(|e| format!("展开更新文件未成: {e}"))?;
+  let msg = "已下载更新包并展开文件";
   emit_progress(app, "ready", downloaded, Some(downloaded), Some(100), msg);
   Ok(InstallUpdateOutcome {
     status: "installer_launched".to_string(),
@@ -1448,7 +1448,7 @@ pub async fn download_and_install_update(
     crate::platform::mobile::open_external_url(app, validated_url.as_str()).await?;
     Ok(InstallUpdateOutcome {
       status: "installer_launched".to_string(),
-      message: "已在 Safari 打开新版 IPA 下载地址，下载后请通过自签工具覆盖安装".to_string(),
+      message: "已在 Safari 展开新版 IPA 下载地址，下载后请通过自签工具覆盖安装".to_string(),
     })
   }
 
@@ -1505,8 +1505,8 @@ pub async fn download_and_install_update(
 
     #[cfg(all(not(target_os = "macos"), not(windows), not(target_os = "linux")))]
     {
-      open::that_detached(&dest_path).map_err(|e| format!("打开更新文件失败: {e}"))?;
-      let msg = "已下载更新包并打开文件";
+      open::that_detached(&dest_path).map_err(|e| format!("展开更新文件未成: {e}"))?;
+      let msg = "已下载更新包并展开文件";
       emit_progress(app, "ready", downloaded, Some(downloaded), Some(100), msg);
       Ok(InstallUpdateOutcome {
         status: "installer_launched".to_string(),
@@ -1519,7 +1519,7 @@ pub async fn download_and_install_update(
 pub async fn open_external_url(app: &AppHandle, raw_url: &str) -> Result<(), String> {
   let parsed = Url::parse(raw_url.trim()).map_err(|_| "无效的链接地址".to_string())?;
   if !matches!(parsed.scheme(), "https" | "http") {
-    return Err("仅支持打开 HTTP/HTTPS 链接".to_string());
+    return Err("仅支持展开 HTTP/HTTPS 链接".to_string());
   }
 
   #[cfg(desktop)]
@@ -1582,7 +1582,7 @@ struct RemoteCommunityConfig {
 fn fallback_community_qr() -> CommunityQrInfo {
   CommunityQrInfo {
     title: "加入「多AI协同」AI交流群".to_string(),
-    subtitle: "问题反馈 · 许愿新 AI 平台适配 · 交流多账号玩法".to_string(),
+    subtitle: "问题反馈 · 许愿新 AI 平台适配 · 交流多令牌玩法".to_string(),
     qr_data_url: None,
     wechat_qr_data_url: None,
     qr2_data_url: None,
@@ -1590,7 +1590,7 @@ fn fallback_community_qr() -> CommunityQrInfo {
     wechat_id: "1539920886".to_string(),
     qq_group2: "158830966".to_string(),
     telegram_url: COMMUNITY_TELEGRAM_URL.to_string(),
-    group_tip: "添加作者 QQ 1539920886 / 微信 navysummer1001，或加入 QQ 交流群 158830966。".to_string(),
+    group_tip: "增添作者 QQ 1539920886 / 微信 navysummer1001，或加入 QQ 交流群 158830966。".to_string(),
     github_url: COMMUNITY_DISCUSSIONS_URL.to_string(),
     updated_at: None,
     source: "fallback".to_string(),
@@ -1669,14 +1669,14 @@ async fn load_remote_community_qr() -> Result<CommunityQrInfo, String> {
     .get(parsed)
     .send()
     .await
-    .map_err(|e| format!("拉取交流群配置失败: {e}"))?;
+    .map_err(|e| format!("拉取交流群配置未成: {e}"))?;
   if !resp.status().is_success() {
-    return Err(format!("拉取交流群配置返回 {}", resp.status()));
+    return Err(format!("拉取交流群配置回身 {}", resp.status()));
   }
   let cfg = resp
     .json::<RemoteCommunityConfig>()
     .await
-    .map_err(|e| format!("解析交流群配置失败: {e}"))?;
+    .map_err(|e| format!("解析交流群配置未成: {e}"))?;
 
   let mut info = fallback_community_qr();
   if let Some(v) = cfg.title.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
@@ -1920,7 +1920,7 @@ fn build_thanks_base(cfg: &RemoteThanksConfig, source: &str) -> SpecialThanksInf
       .as_deref()
       .map(str::trim)
       .filter(|s| !s.is_empty())
-      .unwrap_or("特别感谢")
+      .unwrap_or("谢帖")
       .to_string(),
     subtitle: cfg
       .subtitle
@@ -1934,7 +1934,7 @@ fn build_thanks_base(cfg: &RemoteThanksConfig, source: &str) -> SpecialThanksInf
       .as_deref()
       .map(str::trim)
       .filter(|s| !s.is_empty())
-      .unwrap_or("排名不分先后，名单持续更新中；头像与昵称从远端配置实时同步。")
+      .unwrap_or("排名不分先后，名单持续更新中；头像与昵称从远端配置实时同契。")
       .to_string(),
     updated_at: cfg
       .updated_at
@@ -1982,7 +1982,7 @@ fn parse_remote_thanks_config(val: serde_json::Value) -> Result<RemoteThanksConf
     _ => val,
   };
   serde_json::from_value::<RemoteThanksConfig>(inner)
-    .map_err(|e| format!("解析特别感谢名单失败: {e}"))
+    .map_err(|e| format!("解析谢帖名单未成: {e}"))
 }
 
 async fn load_remote_special_thanks() -> Result<SpecialThanksInfo, String> {
@@ -2006,10 +2006,10 @@ async fn load_remote_special_thanks() -> Result<SpecialThanksInfo, String> {
     6,
   )?;
 
-  let mut last_err = "未能获取特别感谢名单".to_string();
+  let mut last_err = "未能获取谢帖名单".to_string();
   for (config_url, source_tag) in candidates {
     let Ok(parsed) = Url::parse(&config_url) else {
-      last_err = "无效的特别感谢配置地址".to_string();
+      last_err = "无效的谢帖配置地址".to_string();
       continue;
     };
     if parsed.scheme() != "https" && !is_allowed_http_loopback(&parsed) {
@@ -2020,18 +2020,18 @@ async fn load_remote_special_thanks() -> Result<SpecialThanksInfo, String> {
     let resp = match client.get(parsed).send().await {
       Ok(r) => r,
       Err(e) => {
-        last_err = format!("拉取特别感谢名单失败: {e}");
+        last_err = format!("拉取谢帖名单未成: {e}");
         continue;
       }
     };
     if !resp.status().is_success() {
-      last_err = format!("拉取特别感谢名单返回 {}", resp.status());
+      last_err = format!("拉取谢帖名单回身 {}", resp.status());
       continue;
     }
     let val = match resp.json::<serde_json::Value>().await {
       Ok(v) => v,
       Err(e) => {
-        last_err = format!("解析特别感谢名单失败: {e}");
+        last_err = format!("解析谢帖名单未成: {e}");
         continue;
       }
     };
@@ -2101,7 +2101,7 @@ mod tests {
   #[test]
   fn parse_special_thanks_and_qq_avatar_fallback() {
     let raw = r#"{
-      "title": "特别感谢",
+      "title": "谢帖",
       "qq": [{ "name": "QQ赞赏者B", "qq": "12345678" }],
       "wechat": [{ "name": "微信赞赏者A", "avatarUrl": "https://example.com/a.png", "note": "加油" }],
       "alipay": [{ "name": "支付宝赞赏者D", "avatarUrl": "https://example.com/d.png" }],
@@ -2126,14 +2126,14 @@ mod tests {
     assert_eq!(resolve_thanks_avatar_url(&cfg.binance[0], false), None);
 
     let fb = fallback_special_thanks();
-    assert_eq!(fb.title, "特别感谢");
+    assert_eq!(fb.title, "谢帖");
     assert_eq!(fb.source, "fallback");
 
     let wrapped = serde_json::json!({
       "ok": true,
       "version": 2,
       "thanks": {
-        "title": "特别感谢",
+        "title": "谢帖",
         "qq": [{ "name": "QQ朋友", "qq": "10001" }],
         "wechat": [],
         "alipay": [{ "name": "支付宝朋友", "avatarUrl": "data:image/png;base64,AAA" }],

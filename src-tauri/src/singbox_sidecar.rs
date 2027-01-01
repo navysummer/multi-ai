@@ -1467,16 +1467,16 @@ async fn fetch_via_reqwest(
 ) -> Result<Vec<SubscriptionNode>, String> {
   let mut resp = send_subscription_get(url, accept_invalid_certs, no_proxy, user_agent)
     .await
-    .map_err(|e| format!("拉取订阅失败: {}", format_error_chain(&e)))?;
+    .map_err(|e| format!("拉取订阅未成: {}", format_error_chain(&e)))?;
   let status = resp.status();
   if !status.is_success() {
     let body_hint = resp.text().await.unwrap_or_default();
     let clean_hint = body_hint.trim();
     return Err(
       if !clean_hint.is_empty() && clean_hint.chars().count() <= 80 && !clean_hint.contains('<') {
-        format!("订阅服务器返回异常状态 HTTP {} ({clean_hint})", status.as_u16())
+        format!("订阅服务器回身异常状态 HTTP {} ({clean_hint})", status.as_u16())
       } else {
-        format!("订阅服务器返回异常状态 HTTP {}", status.as_u16())
+        format!("订阅服务器回身异常状态 HTTP {}", status.as_u16())
       },
     );
   }
@@ -1492,7 +1492,7 @@ async fn fetch_via_reqwest(
       }
       Ok(None) => break,
       Err(e) => {
-        read_err = Some(format!("读取订阅响应内容失败: {}", format_error_chain(&e)));
+        read_err = Some(format!("读取订阅响应内容未成: {}", format_error_chain(&e)));
         break;
       }
     }
@@ -1501,7 +1501,7 @@ async fn fetch_via_reqwest(
     if let Some(err) = read_err {
       return Err(err);
     }
-    return Err("订阅服务器返回空内容".to_string());
+    return Err("订阅服务器回身空内容".to_string());
   }
   let body = String::from_utf8_lossy(&buf);
   let clean_body = body.strip_prefix('\u{feff}').unwrap_or(&body);
@@ -1540,15 +1540,15 @@ async fn fetch_via_system_curl(url: &str, user_agent: &str) -> Result<Vec<Subscr
     cmd.output()
   })
   .await
-  .map_err(|e| format!("curl 调用失败: {e}"))?
-  .map_err(|e| format!("执行 curl 失败: {e}"))?;
+  .map_err(|e| format!("curl 调用未成: {e}"))?
+  .map_err(|e| format!("执行 curl 未成: {e}"))?;
 
   if !out.status.success() && out.stdout.is_empty() {
     let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
     return Err(if err.is_empty() {
-      format!("curl 请求失败 ({})", out.status)
+      format!("curl 请求未成 ({})", out.status)
     } else {
-      format!("curl 请求失败: {err}")
+      format!("curl 请求未成: {err}")
     });
   }
   let body = String::from_utf8_lossy(&out.stdout);
@@ -1638,10 +1638,10 @@ pub async fn fetch_subscription_nodes(source: &str) -> Result<Vec<SubscriptionNo
           }
         }
       }
-      Err(first_err.unwrap_or_else(|| "拉取订阅失败".to_string()))
+      Err(first_err.unwrap_or_else(|| "拉取订阅未成".to_string()))
     })
     .await
-    .unwrap_or_else(|_| Err("拉取订阅超时，请检查网络连接或代理设置".to_string()));
+    .unwrap_or_else(|_| Err("拉取订阅超时，请检查网络连接或代理规制".to_string()));
   }
   parse_subscription_content(trimmed)
 }
@@ -3504,10 +3504,10 @@ mod desktop_runtime {
     let mut ports = Vec::with_capacity(count);
     for _ in 0..count {
       let l = std::net::TcpListener::bind("127.0.0.1:0")
-        .map_err(|e| format!("分配本地代理端口失败: {e}"))?;
+        .map_err(|e| format!("分配本地代理端口未成: {e}"))?;
       let port = l
         .local_addr()
-        .map_err(|e| format!("读取本地代理端口失败: {e}"))?
+        .map_err(|e| format!("读取本地代理端口未成: {e}"))?
         .port();
       ports.push(port);
       held.push(l);
@@ -3533,7 +3533,7 @@ mod desktop_runtime {
     }
     let child = cmd
       .spawn()
-      .map_err(|e| format!("启动 sing-box 内核失败: {e}"))?;
+      .map_err(|e| format!("启动 sing-box 内核未成: {e}"))?;
     #[cfg(windows)]
     crate::platform::assign_child_to_kill_on_close_job(&child);
     Ok(child)
@@ -3561,9 +3561,9 @@ mod desktop_runtime {
         }
         let detail = stderr_msg.trim();
         return Err(if detail.is_empty() {
-          format!("sing-box 启动后异常退出 ({status})")
+          format!("sing-box 启动后异常出阁 ({status})")
         } else {
-          format!("sing-box 启动失败: {}", detail.chars().take(240).collect::<String>())
+          format!("sing-box 启动未成: {}", detail.chars().take(240).collect::<String>())
         });
       }
       let mut all_ready = true;
@@ -3642,7 +3642,7 @@ mod desktop_runtime {
                   }
                 }
                 if swapped {
-                  eprintln!("[sing-box] 检测到核心进程退出，已自动拉起恢复监听");
+                  eprintln!("[sing-box] 检测到核心进程出阁，已自动拉起恢复监听");
                   backoff_secs = 15;
                   consecutive_failures = 0;
                   last_healthy = std::time::Instant::now();
@@ -3718,14 +3718,14 @@ mod desktop_runtime {
     }
     let output = cmd
       .output()
-      .map_err(|e| format!("校验 sing-box 配置失败: {e}"))?;
+      .map_err(|e| format!("校验 sing-box 配置未成: {e}"))?;
     if output.status.success() {
       Ok(())
     } else {
       let stderr = String::from_utf8_lossy(&output.stderr);
       let detail = stderr.trim();
       Err(if detail.is_empty() {
-        format!("sing-box 配置校验失败 ({})", output.status)
+        format!("sing-box 配置校验未成 ({})", output.status)
       } else {
         detail.chars().take(240).collect()
       })
@@ -3748,8 +3748,8 @@ mod desktop_runtime {
     cfg["route"]["rules"] = json!([]);
     let seq = CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp_path = dir.join(format!("sing-box-check-{seq}.json"));
-    let bytes = serde_json::to_vec(&cfg).map_err(|e| format!("序列化校验配置失败: {e}"))?;
-    std::fs::write(&tmp_path, bytes).map_err(|e| format!("写入校验配置失败: {e}"))?;
+    let bytes = serde_json::to_vec(&cfg).map_err(|e| format!("序列化校验配置未成: {e}"))?;
+    std::fs::write(&tmp_path, bytes).map_err(|e| format!("写入校验配置未成: {e}"))?;
     let res = check_singbox_config(bin, &tmp_path);
     let _ = std::fs::remove_file(&tmp_path);
     res
@@ -3897,8 +3897,8 @@ mod desktop_runtime {
     let dir = app
       .path()
       .app_data_dir()
-      .map_err(|e| format!("获取应用数据目录失败: {e}"))?;
-    std::fs::create_dir_all(&dir).map_err(|e| format!("创建数据目录失败: {e}"))?;
+      .map_err(|e| format!("获取应用数据目录未成: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建数据目录未成: {e}"))?;
     Ok(dir)
   }
 
@@ -4342,7 +4342,7 @@ mod desktop_runtime {
           chosen_dns = Some(dns_ip);
           "bypassed".to_string()
         } else {
-          warnings.push("绑定物理网卡失败已回退系统路由".to_string());
+          warnings.push("绑定物理网卡未成已回退系统路由".to_string());
           "bypass_fallback".to_string()
         }
       } else {
@@ -4662,9 +4662,9 @@ mod desktop_runtime {
       let seq = CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
       let cfg_path = rt_dir.join(format!("sing-box-runtime-{seq}.json"));
       let cfg_bytes =
-        serde_json::to_vec_pretty(&cfg_json).map_err(|e| format!("序列化 sing-box 配置失败: {e}"))?;
+        serde_json::to_vec_pretty(&cfg_json).map_err(|e| format!("序列化 sing-box 配置未成: {e}"))?;
       std::fs::write(&cfg_path, cfg_bytes)
-        .map_err(|e| format!("写入 sing-box 配置失败: {e}"))?;
+        .map_err(|e| format!("写入 sing-box 配置未成: {e}"))?;
 
       let mut child = match spawn_singbox_process(&bin, &cfg_path) {
         Ok(c) => c,
@@ -4693,7 +4693,7 @@ mod desktop_runtime {
     }
 
     let Some((pool_ports, relay_port, chain_ports, clash_api_port, cfg_path, mut child)) = started_tuple else {
-      return Err(last_start_err.unwrap_or_else(|| "启动 sing-box 内核失败".to_string()));
+      return Err(last_start_err.unwrap_or_else(|| "启动 sing-box 内核未成".to_string()));
     };
     let _ = spawn_stderr_drainer(&mut child, true);
 
@@ -4812,7 +4812,7 @@ mod desktop_runtime {
     let bin = resolve_singbox_binary()?;
     let port = *allocate_free_ports(1)?
       .first()
-      .ok_or_else(|| "分配本地链式测速端口失败".to_string())?;
+      .ok_or_else(|| "分配本地链式测速端口未成".to_string())?;
     let chain_spec = ChainedAccountSpec {
       account_uuid: "probe".to_string(),
       landing_url: landing_url.to_string(),
@@ -4832,9 +4832,9 @@ mod desktop_runtime {
     let seq = CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
     let cfg_path = runtime_dir(app)?.join(format!("sing-box-chain-test-{seq}.json"));
     let cfg_bytes =
-      serde_json::to_vec_pretty(&cfg_json).map_err(|e| format!("序列化链式测速配置失败: {e}"))?;
+      serde_json::to_vec_pretty(&cfg_json).map_err(|e| format!("序列化链式测速配置未成: {e}"))?;
     std::fs::write(&cfg_path, cfg_bytes)
-      .map_err(|e| format!("写入链式测速配置失败: {e}"))?;
+      .map_err(|e| format!("写入链式测速配置未成: {e}"))?;
 
     let child = match spawn_singbox_process(&bin, &cfg_path) {
       Ok(c) => c,
@@ -4868,7 +4868,7 @@ mod desktop_runtime {
         .and_then(|lines| lines.last().cloned())
       {
         if !result.message.contains(&hint) {
-          result.message = format!("{} · 内核日志: {hint}", result.message);
+          result.message = format!("{} · 内核起居注: {hint}", result.message);
         }
       }
       let route_tag = format!("中转({}) → 落地({landing_target})", relay_spec.label);
@@ -4945,7 +4945,7 @@ mod desktop_runtime {
 
     let port = *allocate_free_ports(1)?
       .first()
-      .ok_or_else(|| "分配本地测速端口失败".to_string())?;
+      .ok_or_else(|| "分配本地测速端口未成".to_string())?;
     let use_bypass = bypass_iface.is_some();
     let cfg_json = build_singbox_config_ext(
       &[(port, node, use_bypass)],
@@ -4960,9 +4960,9 @@ mod desktop_runtime {
     let seq = CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
     let cfg_path = rt_dir.join(format!("sing-box-node-test-{seq}.json"));
     let cfg_bytes =
-      serde_json::to_vec_pretty(&cfg_json).map_err(|e| format!("序列化节点测速配置失败: {e}"))?;
+      serde_json::to_vec_pretty(&cfg_json).map_err(|e| format!("序列化节点测速配置未成: {e}"))?;
     std::fs::write(&cfg_path, cfg_bytes)
-      .map_err(|e| format!("写入节点测速配置失败: {e}"))?;
+      .map_err(|e| format!("写入节点测速配置未成: {e}"))?;
 
     let child = match spawn_singbox_process(&bin, &cfg_path) {
       Ok(c) => c,
@@ -4996,7 +4996,7 @@ mod desktop_runtime {
         .and_then(|lines| lines.last().cloned())
       {
         if !result.message.contains(&hint) {
-          result.message = format!("{} · 内核日志: {hint}", result.message);
+          result.message = format!("{} · 内核起居注: {hint}", result.message);
         }
       }
       let mut out = apply_probe_route_info(result, route_tag, None);
@@ -5120,7 +5120,7 @@ mod desktop_runtime {
       .connect_timeout(Duration::from_millis(1500))
       .timeout(Duration::from_millis(6000))
       .build()
-      .map_err(|e| format!("初始化测速客户端失败: {e}"))?;
+      .map_err(|e| format!("初始化测速客户端未成: {e}"))?;
 
     let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(16));
     let mut tasks = Vec::with_capacity(items.len());
@@ -5143,7 +5143,7 @@ mod desktop_runtime {
               if let Some(delay) = body.get("delay").and_then(|v| v.as_u64()).filter(|d| *d > 0) {
                 Ok((delay, format!("节点连通 · 延迟 {delay}ms{suffix}")))
               } else {
-                Err("测速未返回有效延迟".to_string())
+                Err("测速未回身有效延迟".to_string())
               }
             } else {
               let msg = body.get("message").and_then(|v| v.as_str()).unwrap_or("");
@@ -5160,9 +5160,9 @@ mod desktop_runtime {
             if err.is_timeout() {
               Err("节点连接超时".to_string())
             } else if err.is_connect() {
-              Err("本地测速进程连接失败".to_string())
+              Err("本地测速进程连接未成".to_string())
             } else {
-              Err(format!("测速请求失败: {}", err.without_url()))
+              Err(format!("测速请求未成: {}", err.without_url()))
             }
           }
         };
@@ -5228,7 +5228,7 @@ mod desktop_runtime {
 
     let clash_api_port = *allocate_free_ports(1)?
       .first()
-      .ok_or_else(|| "分配本地测速端口失败".to_string())?;
+      .ok_or_else(|| "分配本地测速端口未成".to_string())?;
     let valid_refs: Vec<&SubscriptionNode> = valid_nodes.iter().collect();
     let cfg_json = build_singbox_test_config_with_dns(
       &valid_refs,
@@ -5240,9 +5240,9 @@ mod desktop_runtime {
     let seq = CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
     let cfg_path = rt_dir.join(format!("sing-box-test-{seq}.json"));
     let cfg_bytes =
-      serde_json::to_vec_pretty(&cfg_json).map_err(|e| format!("序列化测速配置失败: {e}"))?;
+      serde_json::to_vec_pretty(&cfg_json).map_err(|e| format!("序列化测速配置未成: {e}"))?;
     std::fs::write(&cfg_path, cfg_bytes)
-      .map_err(|e| format!("写入测速配置失败: {e}"))?;
+      .map_err(|e| format!("写入测速配置未成: {e}"))?;
 
     let child = match spawn_singbox_process(bin, &cfg_path) {
       Ok(c) => c,
@@ -5357,9 +5357,9 @@ mod desktop_runtime {
       let seq = CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
       let cfg_path = rt_dir.join(format!("sing-box-target-test-{seq}.json"));
       let cfg_bytes =
-        serde_json::to_vec_pretty(&cfg_json).map_err(|e| format!("序列化目标站测速配置失败: {e}"))?;
+        serde_json::to_vec_pretty(&cfg_json).map_err(|e| format!("序列化目标站测速配置未成: {e}"))?;
       std::fs::write(&cfg_path, cfg_bytes)
-        .map_err(|e| format!("写入目标站测速配置失败: {e}"))?;
+        .map_err(|e| format!("写入目标站测速配置未成: {e}"))?;
 
       let child = match spawn_singbox_process(bin, &cfg_path) {
         Ok(c) => c,
@@ -5486,7 +5486,7 @@ mod desktop_runtime {
           let is_conn_err = outcome
             .as_ref()
             .err()
-            .is_some_and(|e| e.contains("本地测速进程连接失败"));
+            .is_some_and(|e| e.contains("本地测速进程连接未成"));
           if is_conn_err {
             if let Some(node) = reused_nodes.get(&nid) {
               remaining.push(*node);
@@ -5592,9 +5592,9 @@ mod desktop_runtime {
     let seq = CONFIG_SEQ.fetch_add(1, Ordering::Relaxed);
     let cfg_path = rt_dir.join(format!("sing-box-chain-test-{seq}.json"));
     let cfg_bytes = serde_json::to_vec_pretty(&cfg_json)
-      .map_err(|e| format!("序列化链式测速配置失败: {e}"))?;
+      .map_err(|e| format!("序列化链式测速配置未成: {e}"))?;
     std::fs::write(&cfg_path, cfg_bytes)
-      .map_err(|e| format!("写入链式测速配置失败: {e}"))?;
+      .map_err(|e| format!("写入链式测速配置未成: {e}"))?;
 
     let child = match spawn_singbox_process(bin, &cfg_path) {
       Ok(c) => c,

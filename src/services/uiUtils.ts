@@ -1,5 +1,5 @@
 // 通用 UI 纯工具（自包含，无 UI 状态依赖）。
-// 从 main.ts 抽离：账号错误解析、自定义服务商徽标颜色哈希。
+// 从 main.ts 抽离：令牌谬误解析、自定义服务商徽标颜色哈希。
 
 export function parseAccountPageErrorDisplay(raw: string | null): { isProxyError: boolean; text: string } {
   if (!raw) return { isProxyError: false, text: "" };

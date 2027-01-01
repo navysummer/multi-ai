@@ -1,7 +1,7 @@
-//! 网页内部接口原生协议引擎（配置表驱动）。
-//! 鉴权复用账号已登录 cookie；失败统一 FallbackWebView 降级并带诊断。
+//! 网页内部接口本源法门引擎（配置表驱动）。
+//! 鉴权复用令牌已入阁 cookie；未成统一 FallbackWebView 降级并带诊断。
 //! 覆盖：chatgpt / claude / grok / perplexity / mistral / deepseek / kimi / chatglm。
-//! 其余平台审计结论见 docs/native-protocol-audit.md（强签名/风控/需本地 token，暂网页通道）。
+//! 其余平台审计结论见 docs/native-protocol-audit.md（强签名/风控/需本地 token，暂借道）。
 
 use crate::protocol_client::{
   build_protocol_http_client, format_reqwest_error, ProtocolOutcome, ProtocolReply, CHROME_UA,
@@ -101,7 +101,7 @@ pub fn extract_stream_text(provider: &str, raw: &str) -> String {
 fn fallback(provider: &str, stage: &str, status: u16, body: &str) -> ProtocolOutcome<ProtocolReply> {
   let detail: String = body.chars().take(300).collect();
   ProtocolOutcome::FallbackWebView(format!(
-    "{provider} 原生协议暂不可用（{stage} HTTP {status}），已自动切换为网页通道，请继续在网页中操作。诊断：{detail}"
+    "{provider} 本源法门暂不可用（{stage} HTTP {status}），已自动切换为借道，请继续在网页中操作。诊断：{detail}"
   ))
 }
 
@@ -115,7 +115,7 @@ pub async fn send_and_stream_reply(
 ) -> ProtocolOutcome<ProtocolReply> {
   if !attachments.is_empty() {
     return ProtocolOutcome::FallbackWebView(format!(
-      "{provider_id} 原生协议暂不支持附件，已自动切换为网页通道，请继续在网页中操作。"
+      "{provider_id} 本源法门暂不支持附件，已自动切换为借道，请继续在网页中操作。"
     ));
   }
   let client = match build_protocol_http_client(proxy_url, 150) {
@@ -138,11 +138,11 @@ async fn post_text(
 ) -> Result<String, ProtocolOutcome<ProtocolReply>> {
   let resp = client.post(url).headers(hdrs).json(&body).send().await
     .map_err(|e| ProtocolOutcome::FallbackWebView(format!(
-      "{provider} 原生协议连接失败，已自动切换为网页通道。诊断：{}", format_reqwest_error(&e))))?;
+      "{provider} 本源法门连接未成，已自动切换为借道。诊断：{}", format_reqwest_error(&e))))?;
   let status = resp.status().as_u16();
   let text = resp.text().await.unwrap_or_default();
   if status == 401 || status == 403 {
-    return Err(ProtocolOutcome::NeedsAuth(format!("{provider} 登录状态失效（HTTP {status}），请重新登录")));
+    return Err(ProtocolOutcome::NeedsAuth(format!("{provider} 入阁状态失效（HTTP {status}），请重新入阁")));
   }
   if !(200..300).contains(&status) { return Err(fallback(provider, "send", status, &text)); }
   Ok(text)
@@ -153,11 +153,11 @@ async fn get_json(
 ) -> Result<Value, ProtocolOutcome<ProtocolReply>> {
   let resp = client.get(url).headers(hdrs).send().await
     .map_err(|e| ProtocolOutcome::FallbackWebView(format!(
-      "{provider} 原生协议连接失败，已自动切换为网页通道。诊断：{}", format_reqwest_error(&e))))?;
+      "{provider} 本源法门连接未成，已自动切换为借道。诊断：{}", format_reqwest_error(&e))))?;
   let status = resp.status().as_u16();
   let text = resp.text().await.unwrap_or_default();
   if status == 401 || status == 403 {
-    return Err(ProtocolOutcome::NeedsAuth(format!("{provider} 登录状态失效（HTTP {status}），请重新登录")));
+    return Err(ProtocolOutcome::NeedsAuth(format!("{provider} 入阁状态失效（HTTP {status}），请重新入阁")));
   }
   if !(200..300).contains(&status) { return Err(fallback(provider, "session", status, &text)); }
   serde_json::from_str(&text).map_err(|_| fallback(provider, "session-parse", status, &text))
@@ -171,7 +171,7 @@ async fn send_inner(
       let session = get_json(provider, client, "https://chatgpt.com/api/auth/session",
         headers(cookie, "https://chatgpt.com", "https://chatgpt.com/")).await?;
       let token = session.get("accessToken").and_then(|t| t.as_str()).ok_or_else(||
-        ProtocolOutcome::NeedsAuth("ChatGPT 登录状态失效，请重新登录".to_string()))?;
+        ProtocolOutcome::NeedsAuth("ChatGPT 入阁状态失效，请重新入阁".to_string()))?;
       let mut h = headers(cookie, "https://chatgpt.com", "https://chatgpt.com/");
       if let Ok(v) = HeaderValue::from_str(&format!("Bearer {token}")) {
         h.insert(reqwest::header::AUTHORIZATION, v);
@@ -193,7 +193,7 @@ async fn send_inner(
         headers(cookie, "https://claude.ai", "https://claude.ai/")).await?;
       let org = orgs.as_array().and_then(|a| a.first())
         .and_then(|o| o.get("uuid")).and_then(|u| u.as_str())
-        .ok_or_else(|| ProtocolOutcome::NeedsAuth("Claude 登录状态失效，请重新登录".to_string()))?
+        .ok_or_else(|| ProtocolOutcome::NeedsAuth("Claude 入阁状态失效，请重新入阁".to_string()))?
         .to_string();
       let conv = post_text(provider, client,
         &format!("https://claude.ai/api/organizations/{org}/chat_conversations"),
@@ -245,7 +245,7 @@ async fn send_inner(
       let token = cookie_value(cookie, "userToken")
         .or_else(|| cookie_value(cookie, "ds_session_id"))
         .ok_or_else(|| ProtocolOutcome::FallbackWebView(
-          "DeepSeek 原生协议需要网页登录 token（当前 cookie 中未找到），已自动切换为网页通道，请继续在网页中操作。".to_string()))?;
+          "DeepSeek 本源法门需要网页入阁 token（当前 cookie 中未找到），已自动切换为借道，请继续在网页中操作。".to_string()))?;
       let mut h = headers(cookie, "https://chat.deepseek.com", "https://chat.deepseek.com/");
       if let Ok(v) = HeaderValue::from_str(&format!("Bearer {token}")) {
         h.insert(reqwest::header::AUTHORIZATION, v);
@@ -264,7 +264,7 @@ async fn send_inner(
       let token = cookie_value(cookie, "kimi-auth")
         .or_else(|| cookie_value(cookie, "access_token"))
         .ok_or_else(|| ProtocolOutcome::FallbackWebView(
-          "Kimi 原生协议需要网页登录 token（当前 cookie 中未找到），已自动切换为网页通道，请继续在网页中操作。".to_string()))?;
+          "Kimi 本源法门需要网页入阁 token（当前 cookie 中未找到），已自动切换为借道，请继续在网页中操作。".to_string()))?;
       let mut h = headers(cookie, "https://www.kimi.com", "https://www.kimi.com/");
       if let Ok(v) = HeaderValue::from_str(&format!("Bearer {token}")) {
         h.insert(reqwest::header::AUTHORIZATION, v);
@@ -285,7 +285,7 @@ async fn send_inner(
       let token = cookie_value(cookie, "chatglm_refresh_token")
         .or_else(|| cookie_value(cookie, "access_token"))
         .ok_or_else(|| ProtocolOutcome::FallbackWebView(
-          "智谱清言原生协议需要网页登录 token（当前 cookie 中未找到），已自动切换为网页通道，请继续在网页中操作。".to_string()))?;
+          "智谱清言本源法门需要网页入阁 token（当前 cookie 中未找到），已自动切换为借道，请继续在网页中操作。".to_string()))?;
       let mut h = headers(cookie, "https://chatglm.cn", "https://chatglm.cn/main/alltoolsdetail");
       if let Ok(v) = HeaderValue::from_str(&format!("Bearer {token}")) {
         h.insert(reqwest::header::AUTHORIZATION, v);
@@ -298,6 +298,6 @@ async fn send_inner(
       Ok(extract_stream_text(provider, &raw))
     }
     _ => Err(ProtocolOutcome::FallbackWebView(format!(
-      "{provider} 为网页通道，请在网页中操作。"))),
+      "{provider} 为借道，请在网页中操作。"))),
   }
 }

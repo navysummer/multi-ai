@@ -1,5 +1,5 @@
-// 多屏工作台：2/3/4/6/9 分屏并行操作多个 AI 账号（协议/网页）、群聊、API/CLI 与社交站点。
-// 复用现有直聊/群聊后端通道与快照消息，布局状态本地持久化。
+// 观星台：2/3/4/6/9 分屏并行操作多个 AI 令牌（协议/网页）、会盟、API/CLI 与社交站点。
+// 复用现有直聊/会盟后端通道与快照传讯，布局状态本地持久化。
 
 import { invoke } from "@tauri-apps/api/core";
 import type { ManagerSnapshot } from "../../types";
@@ -111,7 +111,7 @@ function resolveTarget(snap: ManagerSnapshot, raw: string): MultiScreenTarget | 
   if (kind === "group" && a) {
     const g = snap.groupChats.find((x) => x.id === a);
     if (!g) return null;
-    return { kind: "group", id: a, name: g.name, platformTag: "群聊", badge: "群聊" };
+    return { kind: "group", id: a, name: g.name, platformTag: "会盟", badge: "会盟" };
   }
   if (kind === "ext" && a) {
     const ext = (snap.externalAgents ?? []).find((x) => x.id === a);
@@ -146,9 +146,9 @@ function buildOptions(snap: ManagerSnapshot, current: string): string {
         label: `${a.alias || a.uuid} · ${prov?.shortName || a.providerId} · ${proto ? "协议" : "网页"}`,
       };
     });
-  if (accounts.length) groups.push({ label: "AI 账号", items: accounts });
-  const chats = snap.groupChats.map((g) => ({ value: `group|${g.id}`, label: `${g.name} · 群聊` }));
-  if (chats.length) groups.push({ label: "群聊", items: chats });
+  if (accounts.length) groups.push({ label: "AI 令牌", items: accounts });
+  const chats = snap.groupChats.map((g) => ({ value: `group|${g.id}`, label: `${g.name} · 会盟` }));
+  if (chats.length) groups.push({ label: "会盟", items: chats });
   const exts = (snap.externalAgents ?? []).map((e) => ({
     value: `ext|${e.id}`,
     label: `${e.name} · ${e.kind === "openai_api" ? "API" : "CLI"}`,
@@ -185,14 +185,14 @@ function renderMessages(snap: ManagerSnapshot, target: MultiScreenTarget): strin
         ? findMessages(snap, target.providerId || "cue", target.uuid || "")
         : [];
   if (msgs.length === 0) {
-    return `<div class="ms-cell-empty-chat">${esc(target.kind === "social" ? "自定义站点已接入，可在直聊中打开网页端" : "暂无消息，发送第一条消息开始协作")}</div>`;
+    return `<div class="ms-cell-empty-chat">${esc(target.kind === "social" ? "自定义站点已接入，可在直聊中展开网页端" : "暂无传讯，传令第一条传讯开始协作")}</div>`;
   }
   return msgs
     .slice(-30)
     .map((m) => {
       const mine = m.role === "user";
       return `<div class="ms-msg ${mine ? "is-user" : "is-ai"}">
-        <div class="ms-msg-meta">${esc(mine ? "我" : m.senderName || target.name)}${m.status === "error" ? " · 失败" : ""}</div>
+        <div class="ms-msg-meta">${esc(mine ? "我" : m.senderName || target.name)}${m.status === "error" ? " · 未成" : ""}</div>
         <div class="ms-msg-bubble">${esc((m.content || "").slice(0, 2000))}</div>
       </div>`;
     })
@@ -208,9 +208,9 @@ function renderCell(ctx: DesktopExtensionContext, index: number): string {
        <span class="ms-platform-tag">${esc(target.platformTag)}</span>
        <span class="ms-proto-badge ${target.isProtocol ? "is-proto" : ""}">${esc(target.badge)}</span>
        <select class="ms-cell-select" data-ms-select="${index}" aria-label="${esc(ctx.t("选择格子 {0} 内容", index + 1))}">${buildOptions(snap, raw)}</select>
-       <button class="ms-cell-btn" data-ms-refresh="${index}" title="${esc(ctx.t("刷新"))}" type="button">↻</button>
+       <button class="ms-cell-btn" data-ms-refresh="${index}" title="${esc(ctx.t("重展"))}" type="button">↻</button>
        <button class="ms-cell-btn" data-ms-expand="${index}" title="${esc(ctx.t("放大 / 还原"))}" type="button">⤢</button>
-       <button class="ms-cell-btn" data-ms-close="${index}" title="${esc(ctx.t("关闭"))}" type="button">×</button>`
+       <button class="ms-cell-btn" data-ms-close="${index}" title="${esc(ctx.t("合上"))}" type="button">×</button>`
     : `<select class="ms-cell-select ms-empty-select" data-ms-select="${index}" aria-label="${esc(ctx.t("选择格子 {0} 内容", index + 1))}">${buildOptions(snap, raw)}</select>
        <button class="ms-cell-btn" data-ms-expand="${index}" title="${esc(ctx.t("放大 / 还原"))}" type="button">⤢</button>`;
 
@@ -218,27 +218,27 @@ function renderCell(ctx: DesktopExtensionContext, index: number): string {
   if (!target) {
     body = `<div class="ms-cell-guide">
       <div class="ms-guide-title">${esc(ctx.t("格子 {0}", index + 1))}</div>
-      <div class="ms-guide-desc">${esc(ctx.t("在顶部下拉菜单选择任意 AI 账号、API/CLI、群聊或社交账号"))}</div>
+      <div class="ms-guide-desc">${esc(ctx.t("在顶部下拉菜单选择任意 AI 令牌、API/CLI、会盟或社交令牌"))}</div>
     </div>`;
   } else if (target.kind === "social") {
     body = `<div class="ms-cell-guide">
       <div class="ms-guide-title">${esc(target.name)}</div>
-      <div class="ms-guide-desc">${esc(ctx.t("社交 / 自定义站点账号"))}</div>
-      <button class="wx-pill-btn primary" data-ms-open="${index}" type="button">${esc(ctx.t("打开网页端"))}</button>
+      <div class="ms-guide-desc">${esc(ctx.t("社交 / 自定义站点令牌"))}</div>
+      <button class="wx-pill-btn primary" data-ms-open="${index}" type="button">${esc(ctx.t("展开网页端"))}</button>
     </div>`;
   } else if (target.kind === "account" && !target.isProtocol) {
     body = `<div class="ms-cell-guide">
       <div class="ms-guide-title">${esc(target.name)}</div>
-      <div class="ms-guide-desc">${esc(ctx.t("网页通道账号：复用现有网页隔离会话"))}</div>
-      <button class="wx-pill-btn primary" data-ms-open="${index}" type="button">${esc(ctx.t("打开网页端"))}</button>
+      <div class="ms-guide-desc">${esc(ctx.t("借道令牌：复用现有网页隔离会话"))}</div>
+      <button class="wx-pill-btn primary" data-ms-open="${index}" type="button">${esc(ctx.t("展开网页端"))}</button>
     </div>`;
   } else {
     const busy = Boolean(sending[index]);
     body = `
       <div class="ms-chat-scroll" data-ms-scroll="${index}">${renderMessages(snap, target)}</div>
       <div class="ms-composer">
-        <input class="ms-input" data-ms-input="${index}" value="${esc(drafts[index] ?? "")}" placeholder="${esc(ctx.t("向 {0} 发送消息（Enter 发送）…", target.name))}" />
-        <button class="wx-pill-btn primary" data-ms-send="${index}" type="button" ${busy ? "disabled" : ""}>${busy ? esc(ctx.t("发送中…")) : esc(ctx.t("发送"))}</button>
+        <input class="ms-input" data-ms-input="${index}" value="${esc(drafts[index] ?? "")}" placeholder="${esc(ctx.t("向 {0} 传讯（Enter 传令）…", target.name))}" />
+        <button class="wx-pill-btn primary" data-ms-send="${index}" type="button" ${busy ? "disabled" : ""}>${busy ? esc(ctx.t("传令中…")) : esc(ctx.t("传令"))}</button>
       </div>`;
   }
 
@@ -260,8 +260,8 @@ function renderStage(ctx: DesktopExtensionContext): string {
   return `<div class="ms-wrap">
     <div class="ms-toolbar">
       <div>
-        <div class="ms-title">${esc(ctx.t("多屏工作台"))}</div>
-        <div class="ms-sub">${esc(ctx.t("支持任意 AI 账号（协议 / 网页）、群聊同屏协作"))}</div>
+        <div class="ms-title">${esc(ctx.t("观星台"))}</div>
+        <div class="ms-sub">${esc(ctx.t("支持任意 AI 令牌（协议 / 网页）、会盟同屏协作"))}</div>
       </div>
       <div class="ms-mode-seg" role="group" aria-label="${esc(ctx.t("分屏数量"))}">
         ${SPLIT_COUNTS.map((n) => `<button class="ms-mode-btn ${ui.mode === n ? "active" : ""}" data-ms-mode="${n}" type="button">${esc(ctx.t("{0} 分屏", n))}</button>`).join("")}
@@ -419,10 +419,10 @@ function bindEvents(ctx: DesktopExtensionContext): void {
 function multiscreenTab(): DesktopExtensionTab {
   return {
     id: "multiscreen",
-    label: () => "多屏工作台",
-    railLabel: () => "多屏工作台",
-    searchPlaceholder: () => "搜索多屏工作台...",
-    plusTitle: () => "多屏工作台",
+    label: () => "观星台",
+    railLabel: () => "观星台",
+    searchPlaceholder: () => "寻观星台...",
+    plusTitle: () => "观星台",
     fullWidthStage: true,
     hidesNativeWebview: true,
     onSelect: () => {},
@@ -438,11 +438,11 @@ function multiscreenTab(): DesktopExtensionTab {
 
 export const multiscreenExtension: DesktopExtension = {
   id: "open-multiscreen",
-  description: "2 / 3 / 4 / 6 / 9 分屏并行操作多个 AI 账号、群聊、API/CLI 与社交站点。",
+  description: "2 / 3 / 4 / 6 / 9 分屏并行操作多个 AI 令牌、会盟、API/CLI 与社交站点。",
   desktopTabs: [multiscreenTab()],
   init: () => {},
   bindEvents,
-  commandPaletteItems: () => [{ label: "多屏工作台", tag: "工作台", action: "open-multiscreen" }],
+  commandPaletteItems: () => [{ label: "观星台", tag: "工作台", action: "open-multiscreen" }],
   handleCommandAction: (action) => {
     if (action !== "open-multiscreen") return false;
     document.querySelector<HTMLElement>('[data-desktop-tab="multiscreen"]')?.click();

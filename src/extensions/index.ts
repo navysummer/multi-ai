@@ -118,7 +118,7 @@ for (const mod of Object.values(localModules)) {
   }
 }
 
-// 开源版页签（无 Pro 本地扩展时使用）：多屏工作台在创作工作台之前。
+// 开源版页签（无 Pro 本地扩展时使用）：观星台在造化坊之前。
 import { studioExtension } from "../features/studio/studioExtension";
 import { multiscreenExtension } from "../features/multiscreen/multiscreenExtension";
 loadedExtensions.push(multiscreenExtension, studioExtension);

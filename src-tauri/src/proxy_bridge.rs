@@ -381,10 +381,10 @@ pub fn resolve_pool_http_proxy(
   dynamic_rotating: bool,
 ) -> Result<url::Url, String> {
   if proxies.is_empty() {
-    return Err("代理池内没有可用节点，已阻止直连".to_string());
+    return Err("驿站内没有可用节点，已阻止直连".to_string());
   }
   let map = POOL_ACCOUNT_MAP.get_or_init(|| Mutex::new(HashMap::new()));
-  let mut guard = map.lock().map_err(|_| "代理池路由锁异常".to_string())?;
+  let mut guard = map.lock().map_err(|_| "驿站路由锁异常".to_string())?;
   if let Some((local_url, state_arc, dyn_flag, alive, last_checked_ms)) = guard.get(account_uuid) {
     #[cfg_attr(not(target_os = "ios"), allow(unused_mut))]
     let mut still_alive = alive.load(Ordering::Acquire);
@@ -436,15 +436,15 @@ pub fn resolve_pool_http_proxy(
   }
 
   let std_listener = std::net::TcpListener::bind("127.0.0.1:0")
-    .map_err(|e| format!("启动代理池本地路由失败: {e}"))?;
+    .map_err(|e| format!("启动驿站本地路由未成: {e}"))?;
   std_listener
     .set_nonblocking(true)
-    .map_err(|e| format!("配置代理池监听失败: {e}"))?;
+    .map_err(|e| format!("配置驿站监听未成: {e}"))?;
   let local_addr = std_listener
     .local_addr()
-    .map_err(|e| format!("获取代理池端口失败: {e}"))?;
+    .map_err(|e| format!("获取驿站端口未成: {e}"))?;
   let local_url = url::Url::parse(&format!("http://127.0.0.1:{}", local_addr.port()))
-    .map_err(|e| format!("生成代理池地址失败: {e}"))?;
+    .map_err(|e| format!("生成驿站地址未成: {e}"))?;
 
   let local_port = local_addr.port();
   let dyn_flag = Arc::new(AtomicBool::new(dynamic_rotating));
@@ -1020,7 +1020,7 @@ pub async fn connect_proxied_tcp(
     let stream = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(&connect_target))
       .await
       .map_err(|_| "直连目标主机超时".to_string())?
-      .map_err(|e| format!("直连目标主机失败: {e}"))?;
+      .map_err(|e| format!("直连目标主机未成: {e}"))?;
     let _ = stream.set_nodelay(true);
     return Ok(stream);
   };
@@ -1033,7 +1033,7 @@ pub async fn connect_proxied_tcp(
   stream
     .write_all(connect_req.as_bytes())
     .await
-    .map_err(|e| format!("发送代理 CONNECT 失败: {e}"))?;
+    .map_err(|e| format!("传令代理 CONNECT 未成: {e}"))?;
   let (resp_buf, resp_end) = tokio::time::timeout(PROXY_CONNECT_READ_TIMEOUT, read_http_head(&mut stream))
     .await
     .map_err(|_| "读取代理 CONNECT 响应超时".to_string())??;
@@ -1152,15 +1152,15 @@ fn resolve_http_proxy_bridge(
   }
 
   let std_listener = std::net::TcpListener::bind("127.0.0.1:0")
-    .map_err(|e| format!("启动本地代理转发失败: {e}"))?;
+    .map_err(|e| format!("启动本地代理转发未成: {e}"))?;
   std_listener
     .set_nonblocking(true)
-    .map_err(|e| format!("配置本地代理监听失败: {e}"))?;
+    .map_err(|e| format!("配置本地代理监听未成: {e}"))?;
   let local_addr = std_listener
     .local_addr()
-    .map_err(|e| format!("获取本地代理端口失败: {e}"))?;
+    .map_err(|e| format!("获取本地代理端口未成: {e}"))?;
   let local_url = url::Url::parse(&format!("http://127.0.0.1:{}", local_addr.port()))
-    .map_err(|e| format!("生成本地代理地址失败: {e}"))?;
+    .map_err(|e| format!("生成本地代理地址未成: {e}"))?;
 
   let max_entries = if public_only {
     MAX_MEDIA_BRIDGE_ENTRIES
@@ -1275,7 +1275,7 @@ async fn read_http_head<S: AsyncRead + Unpin>(stream: &mut S) -> Result<(Vec<u8>
     let n = stream
       .read(&mut chunk)
       .await
-      .map_err(|e| format!("读取代理请求失败: {e}"))?;
+      .map_err(|e| format!("读取代理请求未成: {e}"))?;
     if n == 0 {
       return Err("客户端提前断开连接".to_string());
     }
@@ -1327,7 +1327,7 @@ async fn connect_upstream_tcp(upstream: &url::Url) -> Result<TcpStream, String> 
   };
   let stream = connect_res
     .map_err(|_| "连接代理服务器超时".to_string())?
-    .map_err(|e| format!("连接代理服务器失败: {e}"))?;
+    .map_err(|e| format!("连接代理服务器未成: {e}"))?;
   let _ = stream.set_nodelay(true);
   Ok(stream)
 }
@@ -1395,7 +1395,7 @@ async fn connect_via_pre_proxy(
   );
   let mut stream = connect_direct_proxy_stream(pre_proxy)
     .await
-    .map_err(|e| format!("连接系统代理({pre_label})失败: {e}"))?;
+    .map_err(|e| format!("连接系统代理({pre_label})未成: {e}"))?;
 
   if is_socks5_scheme(pre_proxy.scheme()) {
     tokio::time::timeout(
@@ -1404,7 +1404,7 @@ async fn connect_via_pre_proxy(
     )
     .await
     .map_err(|_| format!("系统 SOCKS5 代理({pre_label})转发握手超时"))?
-    .map_err(|e| format!("系统 SOCKS5 代理({pre_label})转发失败: {e}"))?;
+    .map_err(|e| format!("系统 SOCKS5 代理({pre_label})转发未成: {e}"))?;
     return Ok(stream);
   }
 
@@ -1419,11 +1419,11 @@ async fn connect_via_pre_proxy(
   stream
     .write_all(req.as_bytes())
     .await
-    .map_err(|e| format!("发送系统代理({pre_label}) CONNECT 失败: {e}"))?;
+    .map_err(|e| format!("传令系统代理({pre_label}) CONNECT 未成: {e}"))?;
   let (resp_buf, resp_end) = tokio::time::timeout(CONNECT_TIMEOUT, read_http_head(&mut stream))
     .await
     .map_err(|_| format!("读取系统代理({pre_label}) CONNECT 响应超时"))?
-    .map_err(|e| format!("读取系统代理({pre_label})响应失败: {e}"))?;
+    .map_err(|e| format!("读取系统代理({pre_label})响应未成: {e}"))?;
   let status_line = std::str::from_utf8(&resp_buf[..resp_end])
     .unwrap_or_default()
     .lines()
@@ -1496,19 +1496,19 @@ async fn socks5_handshake_connect<S: AsyncRead + AsyncWrite + Unpin>(
     stream
       .write_all(&[0x05, 0x02, 0x00, 0x02])
       .await
-      .map_err(|e| format!("SOCKS5 握手发送失败: {e}"))?;
+      .map_err(|e| format!("SOCKS5 握手传令未成: {e}"))?;
   } else {
     stream
       .write_all(&[0x05, 0x01, 0x00])
       .await
-      .map_err(|e| format!("SOCKS5 握手发送失败: {e}"))?;
+      .map_err(|e| format!("SOCKS5 握手传令未成: {e}"))?;
   }
 
   let mut method_resp = [0u8; 2];
   stream
     .read_exact(&mut method_resp)
     .await
-    .map_err(|e| format!("SOCKS5 握手响应读取失败: {e}"))?;
+    .map_err(|e| format!("SOCKS5 握手响应读取未成: {e}"))?;
   if method_resp[0] != 0x05 {
     return Err("SOCKS5 协议版本不匹配".to_string());
   }
@@ -1535,14 +1535,14 @@ async fn socks5_handshake_connect<S: AsyncRead + AsyncWrite + Unpin>(
       stream
         .write_all(&auth_req)
         .await
-        .map_err(|e| format!("SOCKS5 认证发送失败: {e}"))?;
+        .map_err(|e| format!("SOCKS5 认证传令未成: {e}"))?;
       let mut auth_resp = [0u8; 2];
       stream
         .read_exact(&mut auth_resp)
         .await
-        .map_err(|e| format!("SOCKS5 认证响应读取失败: {e}"))?;
+        .map_err(|e| format!("SOCKS5 认证响应读取未成: {e}"))?;
       if auth_resp[1] != 0x00 {
-        return Err("SOCKS5 用户名或密码错误".to_string());
+        return Err("SOCKS5 用户名或密码谬误".to_string());
       }
     }
     0xFF => return Err("SOCKS5 服务端拒绝了所有认证方式".to_string()),
@@ -1577,15 +1577,15 @@ async fn socks5_handshake_connect<S: AsyncRead + AsyncWrite + Unpin>(
   stream
     .write_all(&req)
     .await
-    .map_err(|e| format!("SOCKS5 CONNECT 发送失败: {e}"))?;
+    .map_err(|e| format!("SOCKS5 CONNECT 传令未成: {e}"))?;
 
   let mut reply_head = [0u8; 4];
   stream
     .read_exact(&mut reply_head)
     .await
-    .map_err(|e| format!("SOCKS5 CONNECT 响应读取失败: {e}"))?;
+    .map_err(|e| format!("SOCKS5 CONNECT 响应读取未成: {e}"))?;
   if reply_head[0] != 0x05 || reply_head[1] != 0x00 {
-    return Err(format!("SOCKS5 CONNECT 失败，状态码: {}", reply_head[1]));
+    return Err(format!("SOCKS5 CONNECT 未成，状态码: {}", reply_head[1]));
   }
   match reply_head[3] {
     0x01 => {
@@ -1602,7 +1602,7 @@ async fn socks5_handshake_connect<S: AsyncRead + AsyncWrite + Unpin>(
       let mut skip = [0u8; 18];
       stream.read_exact(&mut skip).await.map_err(|e| e.to_string())?;
     }
-    _ => return Err("SOCKS5 返回未知地址类型".to_string()),
+    _ => return Err("SOCKS5 回身未知地址类型".to_string()),
   }
   Ok(())
 }
@@ -1649,7 +1649,7 @@ async fn establish_upstream_for_request(
       remote
         .write_all(req.as_bytes())
         .await
-        .map_err(|e| format!("发送上游 CONNECT 失败: {e}"))?;
+        .map_err(|e| format!("传令上游 CONNECT 未成: {e}"))?;
       let (resp_buf, resp_end) = tokio::time::timeout(CONNECT_TIMEOUT, read_http_head(&mut remote))
         .await
         .map_err(|_| "读取上游代理 CONNECT 响应超时".to_string())??;
@@ -1765,7 +1765,7 @@ async fn connect_via_pre_proxy_candidates(
       match wrap_tls_stream(upstream_host, stream).await {
         Ok(tls_stream) => tls_stream,
         Err(err) => {
-          last_err = Some(format!("经系统代理({pre_label})连接落地代理失败: {err}"));
+          last_err = Some(format!("经系统代理({pre_label})连接落地代理未成: {err}"));
           continue;
         }
       }
@@ -1775,7 +1775,7 @@ async fn connect_via_pre_proxy_candidates(
     match establish_upstream_for_request(stream, upstream, head_str, method, target, version).await {
       Ok(res) => return Ok(res),
       Err(err) => {
-        last_err = Some(format!("经系统代理({pre_label})连接落地代理失败: {err}"));
+        last_err = Some(format!("经系统代理({pre_label})连接落地代理未成: {err}"));
       }
     }
   }
@@ -1821,7 +1821,7 @@ async fn finish_tunnel(
     client
       .write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
       .await
-      .map_err(|e| format!("响应本地 CONNECT 失败: {e}"))?;
+      .map_err(|e| format!("响应本地 CONNECT 未成: {e}"))?;
   }
   if !extra_upstream.is_empty() {
     remote.write_all(extra_upstream).await.map_err(|e| e.to_string())?;
@@ -2036,7 +2036,7 @@ async fn handle_pool_client(mut client: TcpStream, state: Arc<RwLock<PoolRouteSt
     let _ = client
       .write_all(b"HTTP/1.1 502 Bad Gateway\r\nX-Proxy-Pool-Error: all-upstreams-unavailable\r\n\r\n")
       .await;
-    return Err("代理池内所有节点均不可用，已拦截直连".to_string());
+    return Err("驿站内所有节点均不可用，已拦截直连".to_string());
   }
 
   let capped_candidates: Vec<usize> = candidates.into_iter().take(4).collect();
@@ -2080,7 +2080,7 @@ async fn handle_pool_client(mut client: TcpStream, state: Arc<RwLock<PoolRouteSt
   let _ = client
     .write_all(b"HTTP/1.1 502 Bad Gateway\r\nX-Proxy-Pool-Error: failover-exhausted\r\n\r\n")
     .await;
-  Err("代理池节点连接全部失败，已阻止直连".to_string())
+  Err("驿站节点连接全部未成，已阻止直连".to_string())
 }
 
 #[cfg(test)]

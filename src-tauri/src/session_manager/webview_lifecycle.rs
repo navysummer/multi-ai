@@ -106,7 +106,7 @@ impl SessionManager {
     raw_uuid: &str,
   ) -> Result<(), String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     let key = AccountKey { provider_id, uuid };
     let label_opt = {
       let locked = self.inner.lock().await;
@@ -485,7 +485,7 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let keep_provider =
       ProviderId::parse(keep_provider_raw).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
 
     let mut locked = self.inner.lock().await;
     let mut kept_first = false;
@@ -519,7 +519,7 @@ impl SessionManager {
     raw_uuid: &str,
   ) -> Result<ManagerSnapshot, String> {
     let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
     let key = AccountKey { provider_id, uuid };
     self.switch_account_internal(app, key, false).await
   }
@@ -537,7 +537,7 @@ impl SessionManager {
     raw_uuid: &str,
     raw_url: Option<String>,
   ) -> Result<ManagerSnapshot, String> {
-    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的 Muse 账号 UUID".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的 Muse 令牌 UUID".to_string())?;
     let target_raw = raw_url
       .as_deref()
       .map(str::trim)
@@ -568,7 +568,7 @@ impl SessionManager {
         .accounts
         .iter()
         .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-        .ok_or_else(|| "未找到对应的 Muse 账号".to_string())?;
+        .ok_or_else(|| "未找到对应的 Muse 令牌".to_string())?;
       acc.lightweight_chat
     };
     if is_lightweight {
@@ -1111,7 +1111,7 @@ impl SessionManager {
         }
         if locked.store.pending_cleanup.contains(&key) {
           self.hide_foreground_slot(app, next_seq, &mut locked).await;
-          locked.notice = Some("该账号正在清理本地资料，请稍后重试或重新创建".to_string());
+          locked.notice = Some("该令牌正在清理本地资料，请稍后再试或重新创建".to_string());
           DesktopSwitchPlan::Abort(Self::snapshot_from_locked(&locked))
         } else {
           let Some(acc) = locked
@@ -1122,7 +1122,7 @@ impl SessionManager {
             .cloned()
           else {
             self.hide_foreground_slot(app, next_seq, &mut locked).await;
-            locked.notice = Some("账号归属核对失败，已回到管理页".to_string());
+            locked.notice = Some("令牌归属核对未成，已回到管理页".to_string());
             return Ok(Self::snapshot_from_locked(&locked));
           };
 
@@ -1158,7 +1158,7 @@ impl SessionManager {
             }
             let _ = locked.persist_metadata();
             locked.notice = Some(
-              "macOS 13 网页端不支持单账号独立代理，已自动切至轻量协议模式（独立节点已生效）"
+              "macOS 13 网页端不支持单令牌独立代理，已自动切至轻量协议模式（独立节点已生效）"
                 .to_string(),
             );
           }
@@ -1270,7 +1270,7 @@ impl SessionManager {
               locked.store.last_committed = Some(key.clone());
               if let Err(err) = locked.persist_metadata() {
                 locked.store.last_committed = prev_last;
-                locked.notice = Some(format!("提交账号记录写盘失败: {err}"));
+                locked.notice = Some(format!("提交令牌记录写盘未成: {err}"));
                 DesktopSwitchPlan::Abort(Self::snapshot_from_locked(&locked))
               } else {
                 locked
@@ -1454,7 +1454,7 @@ impl SessionManager {
         }
         if locked.store.pending_cleanup.contains(&key) {
           self.hide_foreground_slot(app, next_seq, &mut locked).await;
-          locked.notice = Some("该账号正在清理本地资料，请稍后重试或重新创建".to_string());
+          locked.notice = Some("该令牌正在清理本地资料，请稍后再试或重新创建".to_string());
           return Ok(Self::snapshot_from_locked(&locked));
         }
         let Some(acc) = locked
@@ -1465,7 +1465,7 @@ impl SessionManager {
           .cloned()
         else {
           self.hide_foreground_slot(app, next_seq, &mut locked).await;
-          locked.notice = Some("账号归属核对失败，已回到管理页".to_string());
+          locked.notice = Some("令牌归属核对未成，已回到管理页".to_string());
           return Ok(Self::snapshot_from_locked(&locked));
         };
         platform::parse_account_proxy(acc.proxy_url.as_deref().unwrap_or_default())?;
@@ -2031,7 +2031,7 @@ impl SessionManager {
   #[cfg(desktop)]
   pub(super) fn format_popup_title(url: &Url) -> String {
     match url.host_str() {
-      Some(host) if Self::is_probable_auth_popup_url(url) => format!("登录认证 · {host}"),
+      Some(host) if Self::is_probable_auth_popup_url(url) => format!("入阁认证 · {host}"),
       Some(host) => host.to_string(),
       None => "新窗口".to_string(),
     }
@@ -2102,7 +2102,7 @@ impl SessionManager {
               id: download_id,
               filename,
               status: "failed",
-              error: Some("下载未完成或已取消".to_string()),
+              error: Some("下载未完成或已作罢".to_string()),
             },
           );
         }
@@ -2752,7 +2752,7 @@ impl SessionManager {
           .accounts
           .iter()
           .find(|account| account.provider_id == key.provider_id && account.uuid == key.uuid)
-          .ok_or_else(|| "账号不存在，已阻止加载".to_string())?;
+          .ok_or_else(|| "令牌不存在，已阻止加载".to_string())?;
         let remote_hosts = Self::collect_online_remote_control_hosts(&locked);
         let os_label = if cfg!(target_os = "macos") {
           "macOS"
@@ -2797,14 +2797,14 @@ impl SessionManager {
     let webview = platform::create_windows_account_webview(
       &main_win, profile_dir, init_pos, init_size, || {
         if !alive_flag.load(Ordering::SeqCst) {
-          return Err("该账号页面已关闭".to_string());
+          return Err("该令牌页面已合上".to_string());
         }
         platform::with_windows_account_proxy(build(), proxy_url.as_ref(), &app.config().identifier)
       },
     ).await?;
     #[cfg(not(windows))]
     let webview = main_win.add_child(build(), init_pos, init_size)
-      .map_err(|error| format!("创建独立账号视图失败: {error}"))?;
+      .map_err(|error| format!("创建独立令牌视图未成: {error}"))?;
 
     let (effective_zoom, keep_behind, keep_offscreen_win) = {
       let locked = self.inner.lock().await;
@@ -2942,7 +2942,7 @@ impl SessionManager {
         .accounts
         .iter()
         .find(|account| account.provider_id == key.provider_id && account.uuid == key.uuid)
-        .ok_or_else(|| "账号不存在，已阻止加载".to_string())?;
+        .ok_or_else(|| "令牌不存在，已阻止加载".to_string())?;
       let proxy_url = Self::resolve_account_effective_proxy(&locked.store, account)?;
       let timezone = account.timezone.clone();
       let uuid = Uuid::parse_str(&key.uuid).map_err(|err| format!("非法 UUID: {err}"))?;
@@ -2985,7 +2985,7 @@ impl SessionManager {
                 &app,
                 key,
                 view_instance_id,
-                "页面加载失败，请检查该账号的代理地址和连接",
+                "页面加载未成，请检查该令牌的代理地址和连接",
               )
               .await;
           });
@@ -3026,7 +3026,7 @@ impl SessionManager {
                 &app,
                 key,
                 view_instance_id,
-                "页面加载失败，请检查该账号的代理地址和连接",
+                "页面加载未成，请检查该令牌的代理地址和连接",
               )
               .await;
             }
@@ -3038,7 +3038,7 @@ impl SessionManager {
 
     let entry_url: Url = entry_url_str
       .parse()
-      .map_err(|err| format!("服务入口地址错误: {err}"))?;
+      .map_err(|err| format!("服务入口地址谬误: {err}"))?;
     {
       let locked = self.inner.lock().await;
       if !Self::is_view_instance_valid(&locked, key, view_instance_id) {
@@ -3049,7 +3049,7 @@ impl SessionManager {
         return Ok(());
       }
     }
-    webview.navigate(entry_url.clone()).map_err(|err| format!("导航到服务入口失败: {err}"))?;
+    webview.navigate(entry_url.clone()).map_err(|err| format!("导航到服务入口未成: {err}"))?;
 
     self.spawn_fg_early_paint_probe(
       app.clone(),
@@ -3134,7 +3134,7 @@ impl SessionManager {
               &app,
               key,
               view_instance_id,
-              "页面加载超时，请检查该账号的代理地址和连接",
+              "页面加载超时，请检查该令牌的代理地址和连接",
             )
             .await;
           return;
@@ -3250,14 +3250,14 @@ impl SessionManager {
     #[cfg(windows)]
     if is_cold_start && !profile_dir.exists() {
       let mut locked = self.inner.lock().await;
-      locked.notice = Some("上次已提交账号的 Windows WebView2 资料目录缺失，已停留在管理页".to_string());
+      locked.notice = Some("上次已提交令牌的 Windows WebView2 资料目录缺失，已停留在管理页".to_string());
       return Ok(Self::snapshot_from_locked(&locked));
     }
     #[cfg(not(windows))]
     let _ = is_cold_start;
 
     #[cfg(windows)]
-    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("创建资料目录失败: {e}"))?;
+    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("创建资料目录未成: {e}"))?;
 
     let webview_label = format!("account-{view_instance_id}");
     let alive_flag = Arc::new(AtomicBool::new(true));
@@ -3615,7 +3615,7 @@ impl SessionManager {
           locked.store.last_committed = prev_last;
           locked.active_slot = None;
           self.active_view_id.store(0, Ordering::SeqCst);
-          locked.notice = Some(format!("提交账号记录写盘失败，已回退管理页: {err}"));
+          locked.notice = Some(format!("提交令牌记录写盘未成，已回退管理页: {err}"));
           Self::apply_desktop_layout_locked(app, &locked);
           (Some(Self::snapshot_from_locked(&locked)), false, None)
         } else {
@@ -3706,7 +3706,7 @@ impl SessionManager {
         return Ok(Some((entry.view_instance_id, entry.readiness.subscribe())));
       }
       if locked.store.pending_cleanup.contains(&key) {
-        return Err("账号资料正在清理".to_string());
+        return Err("令牌资料正在清理".to_string());
       }
       if !allow_evict_for_group
         && !ignore_proxy_conflict
@@ -3727,7 +3727,7 @@ impl SessionManager {
       }
       if locked.warm_pool.len() >= max_warm {
         return if allow_evict_for_group {
-          Err("后台常驻窗口数已达上限，请减少当前群聊或活跃会话后重试".to_string())
+          Err("后台常驻窗口数已达上限，请减少当前会盟或活跃会话后再试".to_string())
         } else {
           Ok(None)
         };
@@ -3739,7 +3739,7 @@ impl SessionManager {
     let profile_dir = app_data_dir.join("profiles").join(&account.uuid);
 
     #[cfg(windows)]
-    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("创建资料目录失败: {e}"))?;
+    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("创建资料目录未成: {e}"))?;
 
     let view_instance_id = self.view_counter.fetch_add(1, Ordering::SeqCst);
     let webview_label = format!("account-{view_instance_id}");
@@ -4068,7 +4068,7 @@ impl SessionManager {
       Ok(c) => c,
       Err(err) => {
         let mut locked = self.inner.lock().await;
-        locked.notice = Some(format!("检测移动端 WebView 独立容器能力失败: {err}"));
+        locked.notice = Some(format!("检测移动端 WebView 独立容器能力未成: {err}"));
         return Ok(Self::snapshot_from_locked(&locked));
       }
     };
@@ -4078,14 +4078,14 @@ impl SessionManager {
       #[cfg(target_os = "ios")]
       let msg = "当前系统 WKWebView 不支持独立会话隔离（需 iOS 16+）";
       #[cfg(not(target_os = "ios"))]
-      let msg = "当前设备系统 WebView 不支持 MULTI_PROFILE 多资料隔离，请先更新 Android System WebView 后重试";
+      let msg = "当前设备系统 WebView 不支持 MULTI_PROFILE 多资料隔离，请先更新 Android System WebView 后再试";
       locked.notice = Some(msg.to_string());
       return Ok(Self::snapshot_from_locked(&locked));
     }
 
     if is_cold_start && !caps.profile_names.iter().any(|n| n == &account.uuid) {
       let mut locked = self.inner.lock().await;
-      locked.notice = Some("上次已提交账号的系统 Profile 已丢失，已停留在管理页".to_string());
+      locked.notice = Some("上次已提交令牌的系统 Profile 已丢失，已停留在管理页".to_string());
       return Ok(Self::snapshot_from_locked(&locked));
     }
 
@@ -4154,7 +4154,7 @@ impl SessionManager {
       let mut locked = self.inner.lock().await;
       if self.current_seq.load(Ordering::SeqCst) == expected_seq {
         locked.active_slot = None;
-        locked.notice = Some(format!("打开独立会话页面失败: {err}"));
+        locked.notice = Some(format!("展开独立会话页面未成: {err}"));
       }
       return Ok(Self::snapshot_from_locked(&locked));
     }
@@ -4255,7 +4255,7 @@ impl SessionManager {
       {
         let mut locked = self.inner.lock().await;
         locked.hark_browser_waiting_uuid = Some(uuid.to_string());
-        locked.notice = Some("已在应用内打开 Google 授权弹窗，完成授权后将自动返回…".to_string());
+        locked.notice = Some("已在应用内展开 Google 授权弹窗，完成授权后将自动回身…".to_string());
         let snap = Self::snapshot_from_locked(&locked);
         drop(locked);
         self.emit_snapshot(app, &snap);
@@ -4290,13 +4290,13 @@ impl SessionManager {
       let mut payload = crate::protocol_hark::parse_hark_callback_url(&callback_url)
         .ok_or_else(|| "Hark 授权回调缺少有效凭据".to_string())?;
       if let Some(error) = payload.error.take() {
-        return Err(format!("Hark 授权失败: {error}"));
+        return Err(format!("Hark 授权未成: {error}"));
       }
       if payload.nonce.is_none() && payload.code.is_some() {
         payload.nonce = Some(nonce.clone());
       }
       if payload.nonce.as_deref() != Some(nonce.as_str()) {
-        return Err("Hark 登录回调校验失败，请重新登录".to_string());
+        return Err("Hark 入阁回调校验未成，请重新入阁".to_string());
       }
       self.handle_hark_oauth_callback(app, payload).await;
       Ok(())
@@ -4323,7 +4323,7 @@ impl SessionManager {
       let snap = {
         let mut locked = self.inner.lock().await;
         locked.notice = Some(
-          "Google OAuth 按政策需使用系统浏览器，请使用邮箱/手机号登录，或在账号设置中通过「导入 Cookie」载入登录态"
+          "Google OAuth 按政策需使用系统浏览器，请使用邮箱/手机号入阁，或在令牌规制中通过「纳录 Cookie」载入入阁态"
             .to_string(),
         );
         Self::snapshot_from_locked(&locked)
@@ -4347,8 +4347,8 @@ impl SessionManager {
         None
       } else {
         locked.notice = Some(match open_res {
-          Ok(()) => "已在系统浏览器打开 Google 授权页；完成授权后本页连接器状态会自动同步（如回调页提示登录，请在系统浏览器登录同一 Muse 账号）".to_string(),
-          Err(err) => format!("拉起系统浏览器完成 Google 授权失败：{err}"),
+          Ok(()) => "已在系统浏览器展开 Google 授权页；完成授权后本页连接器状态会自动同契（如回调页笺注入阁，请在系统浏览器入阁同一 Muse 令牌）".to_string(),
+          Err(err) => format!("拉起系统浏览器完成 Google 授权未成：{err}"),
         });
         Some(Self::snapshot_from_locked(&locked))
       }
@@ -4726,7 +4726,7 @@ impl SessionManager {
               (
                 false,
                 "远程电脑".to_string(),
-                "当前没有在线且已开启远程控制的桌面端设备".to_string(),
+                "当前没有在阁且已开启远程控制的桌面端设备".to_string(),
               )
             } else if let Err(err) =
               crate::extensions::verify_remote_control_sync_access(&app_e, &webdav_cfg.url).await
@@ -4748,7 +4748,7 @@ impl SessionManager {
                   )
                 {
                   all_ok = false;
-                  parts.push(format!("[{}] 需要用户先点击确认授权才可执行", act.tool));
+                  parts.push(format!("[{}] 需要用户先点击核准授权才可执行", act.tool));
                   continue;
                 }
 
@@ -4757,7 +4757,7 @@ impl SessionManager {
                 else {
                   all_ok = false;
                   parts.push(format!(
-                    "[{}] 未找到匹配的在线电脑（可用：{}）",
+                    "[{}] 未找到匹配的在阁电脑（可用：{}）",
                     act.tool,
                     remote_hosts
                       .iter()
@@ -4803,13 +4803,13 @@ impl SessionManager {
                     }
                     let mut line = format!("[{target_dev_name} · {}]\n{clipped}", act.tool);
                     if let Some(fname) = remote_out.outbound_file_name {
-                      line.push_str(&format!("\n（文件 {} 已回传到同步服务）", fname));
+                      line.push_str(&format!("\n（文件 {} 已回传到同契服务）", fname));
                     }
                     parts.push(line);
                   }
                   Ok(Err(_)) => {
                     all_ok = false;
-                    parts.push(format!("[{target_dev_name} · {}] 远程响应通道已关闭", act.tool));
+                    parts.push(format!("[{target_dev_name} · {}] 远程响应通道已合上", act.tool));
                   }
                   Err(_) => {
                     all_ok = false;
@@ -4899,7 +4899,7 @@ impl SessionManager {
       if let Err(err) = locked.persist_metadata() {
         locked.store.last_committed = prev_last;
         self.hide_foreground_slot(app, expected_seq, &mut locked).await;
-        locked.notice = Some(format!("提交账号记录写盘失败，已回退管理页: {err}"));
+        locked.notice = Some(format!("提交令牌记录写盘未成，已回退管理页: {err}"));
         Some(Self::snapshot_from_locked(&locked))
       } else {
         if let Some(slot) = &mut locked.active_slot {
@@ -4947,9 +4947,9 @@ impl SessionManager {
         return;
       }
       locked.notice = Some(if opened {
-        "已在系统浏览器打开站点，登录后可在账号设置导入 Cookie"
+        "已在系统浏览器展开站点，入阁后可在令牌规制纳录 Cookie"
       } else {
-        "Google OAuth 按政策禁止内嵌 WebView，请使用邮箱、手机号登录，或点击账号设置使用「导入 Cookie」载入系统浏览器登录态"
+        "Google OAuth 按政策禁止内嵌 WebView，请使用邮箱、手机号入阁，或点击令牌规制使用「纳录 Cookie」载入系统浏览器入阁态"
       }.to_string());
       Self::snapshot_from_locked(&locked)
     };
@@ -5294,7 +5294,7 @@ impl SessionManager {
                   if !probe.display_name.is_empty() {
                     Some(probe.display_name)
                   } else if consecutive_auth_ticks >= 3 {
-                    Some("已登录账号".to_string())
+                    Some("已入阁令牌".to_string())
                   } else {
                     None
                   }
@@ -5482,7 +5482,7 @@ impl SessionManager {
     });
   }
 
-  /// Grok / Instinct 网页登录成功判定：cookie + 当前 URL 双判定（权威来源），
+  /// Grok / Instinct 网页入阁成功判定：cookie + 当前 URL 双判定（权威来源），
   /// 覆盖前端 probe 因 httpOnly cookie 不可见导致的误判。
   #[cfg(desktop)]
   pub(super) async fn apply_web_provider_login_probe(
@@ -5760,7 +5760,7 @@ impl SessionManager {
 
     let was_authenticated = target.auth_state == AuthState::Authenticated;
     let alias = target.alias.clone();
-    let revert_placeholder = target.auto_alias && target.alias == "已登录账号";
+    let revert_placeholder = target.auto_alias && (target.alias == "已入阁令牌" || target.alias == "已登录账号");
     let store_changed = revert_placeholder
       || !(target.auth_state == AuthState::LoggedOut
         && target.cookie_expires_at_ms.is_none()
@@ -5776,7 +5776,7 @@ impl SessionManager {
       }
       target.auth_state = AuthState::LoggedOut;
       if revert_placeholder {
-        target.alias = "待登录账号".to_string();
+        target.alias = "待入阁令牌".to_string();
       }
       target.cookie_expires_at_ms = None;
       target.cookie_session_only = false;
@@ -5786,7 +5786,7 @@ impl SessionManager {
       }
       if was_authenticated && is_active {
         locked.notice = Some(format!(
-          "当前账号「{alias}」登录态已失效，请检查代理或重新登录"
+          "当前令牌「{alias}」入阁态已失效，请检查代理或重新入阁"
         ));
       }
     }
@@ -6083,8 +6083,8 @@ impl SessionManager {
       } else if let Some(raw_soft) = soft_identity_opt {
         let cleaned = raw_soft.trim();
         if !cleaned.is_empty() && cleaned.len() <= 80 {
-          let should_apply_soft = target.alias == "待登录账号"
-            || (cleaned != "已登录账号" && target.alias != cleaned);
+          let should_apply_soft = (target.alias == "待入阁令牌" || target.alias == "待登录账号")
+            || (cleaned != "已入阁令牌" && target.alias != cleaned);
           if should_apply_soft {
             target.alias = cleaned.to_string();
             alias_updated = Some(cleaned.to_string());
@@ -6135,9 +6135,9 @@ impl SessionManager {
     if let Some(qt) = quota_text_opt {
       let cleaned_qt = qt.trim();
       if !cleaned_qt.is_empty() && cleaned_qt.len() <= 60 {
-        let is_placeholder = cleaned_qt == "额度充足" || cleaned_qt == "正在同步额度…";
+        let is_placeholder = cleaned_qt == "灵力充盈" || cleaned_qt == "正在同契灵力…";
         let should_overwrite = match (&target.quota_text, is_placeholder) {
-          (Some(existing), true) if existing != "额度充足" && existing != "正在同步额度…" => false,
+          (Some(existing), true) if existing != "灵力充盈" && existing != "正在同契灵力…" => false,
           (Some(existing), _) if existing == cleaned_qt && target.quota_percent == quota_pct_opt => false,
           _ => true,
         };
@@ -6168,7 +6168,7 @@ impl SessionManager {
           })
           .map(|other| {
             format!(
-              "检测到当前槽位与「{}」登录了同一账号（{}），可能因系统浏览器复用会话导致重复登录，请重新登录或切换浏览器账号",
+              "检测到当前槽位与「{}」入阁了同一令牌（{}），可能因系统浏览器复用会话导致重复入阁，请重新入阁或切换浏览器令牌",
               other.alias, email
             )
           })

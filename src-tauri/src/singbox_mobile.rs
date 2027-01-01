@@ -80,7 +80,7 @@ fn android_engine_api() -> Result<&'static AndroidEngineApi, String> {
   use std::sync::OnceLock;
   static API: OnceLock<Result<AndroidEngineApi, String>> = OnceLock::new();
   API.get_or_init(|| unsafe {
-    let load_error = |error| format!("加载移动端 sing-box 失败: {error}");
+    let load_error = |error| format!("加载移动端 sing-box 未成: {error}");
     let library = Library::new("libmulti_ai_sing_box.so").map_err(load_error)?;
     let start = *library
       .get::<Start>(b"MultiAiSingBoxStart\0")
@@ -246,7 +246,7 @@ impl Engine {
     let handle = unsafe { start(config.as_ptr(), error.as_mut_ptr(), error.len()) };
     if handle == 0 {
       let error = unsafe { CStr::from_ptr(error.as_ptr()) }.to_string_lossy();
-      return Err(format!("启动移动端 sing-box 失败: {error}"));
+      return Err(format!("启动移动端 sing-box 未成: {error}"));
     }
     Ok(Self { handle, stop })
   }
@@ -327,7 +327,7 @@ fn allocate_ports(count: usize) -> Result<Vec<u16>, String> {
         .map(|listener| listener.local_addr().map(|address| address.port()))
         .collect()
     })
-    .map_err(|error| format!("分配订阅节点本地端口失败: {error}"))
+    .map_err(|error| format!("分配订阅节点本地端口未成: {error}"))
 }
 
 fn standalone_node(node: &SubscriptionNode) -> SubscriptionNode {
@@ -515,7 +515,7 @@ pub async fn validate_subscription_nodes(
     Engine::start_config(config).map(drop)
   })
   .await
-  .map_err(|error| format!("校验订阅节点失败: {error}"))?
+  .map_err(|error| format!("校验订阅节点未成: {error}"))?
 }
 
 pub async fn sync_runtime(
@@ -760,7 +760,7 @@ pub async fn sync_runtime_with_options(
       }
       let (pool_ports, relay_port, chain_ports, engine) = match started {
         Some(quad) => quad,
-        None => return Err(last_err.unwrap_or_else(|| "启动移动端 sing-box 失败".to_string())),
+        None => return Err(last_err.unwrap_or_else(|| "启动移动端 sing-box 未成".to_string())),
       };
       let mut pools = HashMap::<String, Vec<PoolLocalNode>>::new();
       for ((pool_id, node, _), port) in active_entries.into_iter().zip(pool_ports) {
@@ -807,7 +807,7 @@ pub async fn sync_runtime_with_options(
   })
   .await
   .map_err(|error| {
-    let msg = format!("移动端 sing-box 任务失败: {error}");
+    let msg = format!("移动端 sing-box 任务未成: {error}");
     set_last_sync_error(Some(msg.clone()));
     msg
   })?
@@ -855,7 +855,7 @@ pub async fn evaluate_bypass_diag(
       if path.is_some() && probe_ok {
         (path, "bypassed")
       } else {
-        warnings.push("绑定物理网卡失败已回退系统路由".to_string());
+        warnings.push("绑定物理网卡未成已回退系统路由".to_string());
         (None, "bypass_fallback")
       }
     };
@@ -981,7 +981,7 @@ async fn run_mobile_delay_test_batch(
     Ok::<_, String>((Some(std::sync::Arc::new(engine)), valid_batch, invalid_probes))
   })
   .await
-  .map_err(|e| format!("移动端延迟测速任务失败: {e}"))??;
+  .map_err(|e| format!("移动端延迟测速任务未成: {e}"))??;
 
   let mut results = invalid_probes;
   if let Some(engine_arc) = engine_opt {
@@ -1104,7 +1104,7 @@ async fn run_mobile_subscription_test_batches(
       Ok::<_, String>((Some(engine), endpoints, invalid_probes))
     })
     .await
-    .map_err(|error| format!("订阅节点测速任务失败: {error}"))??;
+    .map_err(|error| format!("订阅节点测速任务未成: {error}"))??;
     results.extend(invalid_probes);
     if !endpoints.is_empty() {
       let target_owned = target_url
@@ -1285,7 +1285,7 @@ async fn run_mobile_chained_test_batch(
     Ok::<_, String>((engine, endpoints))
   })
   .await
-  .map_err(|e| format!("移动端链式代理测速任务失败: {e}"))??;
+  .map_err(|e| format!("移动端链式代理测速任务未成: {e}"))??;
 
   let target_owned = target_url
     .map(str::trim)
@@ -1451,7 +1451,7 @@ pub async fn probe_chained_proxy_temp_with_guard(
     engine_api()?;
     let port = *allocate_ports(1)?
       .first()
-      .ok_or_else(|| "分配本地链式测速端口失败".to_string())?;
+      .ok_or_else(|| "分配本地链式测速端口未成".to_string())?;
     let chain_spec = ChainedAccountSpec {
       account_uuid: "probe".to_string(),
       landing_url: landing_owned,
@@ -1470,7 +1470,7 @@ pub async fn probe_chained_proxy_temp_with_guard(
     Ok::<_, String>((port, engine))
   })
   .await
-  .map_err(|e| format!("链式代理测速任务失败: {e}"))??;
+  .map_err(|e| format!("链式代理测速任务未成: {e}"))??;
 
   let local_proxy = loopback_url(port).to_string();
   let mut result = crate::platform::test_account_proxy(entry_url, &local_proxy).await?;
@@ -1527,7 +1527,7 @@ pub async fn probe_subscription_node_temp_with_guard(
     engine_api()?;
     let port = *allocate_ports(1)?
       .first()
-      .ok_or_else(|| "分配本地测速端口失败".to_string())?;
+      .ok_or_else(|| "分配本地测速端口未成".to_string())?;
     let use_bypass = protect_owned.is_some();
     let cfg = build_singbox_config_with_bypass(
       &[(port, &node_owned, use_bypass)],
@@ -1541,7 +1541,7 @@ pub async fn probe_subscription_node_temp_with_guard(
     Ok::<_, String>((port, engine))
   })
   .await
-  .map_err(|e| format!("节点测速任务失败: {e}"))??;
+  .map_err(|e| format!("节点测速任务未成: {e}"))??;
 
   let local_proxy = loopback_url(port).to_string();
   let mut result = crate::platform::test_account_proxy(entry_url, &local_proxy).await?;

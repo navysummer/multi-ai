@@ -1,5 +1,5 @@
-// 创作工作台（Studio）开源页签实现。
-// 作为 DesktopExtension 注入顶栏「创作」页签（笔记本之后、扩展页签之前）。
+// 造化坊（Studio）开源页签实现。
+// 作为 DesktopExtension 注入顶栏「创作」页签（札记之后、扩展页签之前）。
 
 import { invoke } from "@tauri-apps/api/core";
 import type { LocalGatewayStatus, ManagerSnapshot } from "../../types";
@@ -104,7 +104,7 @@ function extractReply(snap: ManagerSnapshot, pid: string, uid: string): string |
   return null;
 }
 
-// 从最近一条非用户消息中提取媒体（图片/视频）URL 与本地路径。
+// 从最近一条非用户传讯中提取媒体（图片/视频）URL 与本地路径。
 function extractReplyMedia(
   snap: ManagerSnapshot,
   pid: string,
@@ -159,7 +159,7 @@ async function runSingleNode(
       }
       case "ai_write": {
         if (!node.accountUuid) {
-          throw new Error("AI 写作节点未指定账号");
+          throw new Error("AI 写作节点未指定令牌");
         }
         const pid = node.providerId || "muse";
         const upstream = Array.from(upstreamOutputs.values()).join("\n\n");
@@ -176,12 +176,12 @@ async function runSingleNode(
       }
       case "ai_image":
       case "ai_video": {
-        // 复用既有账号直聊媒体通道：向支持生图/生视频的账号发送提示词，
+        // 复用既有令牌直聊媒体通道：向支持生图/生视频的令牌传令笺注词，
         // 从回复中提取真实图片/视频 URL 或本地缓存路径。
         const pid = node.providerId || "muse";
         const uid = node.accountUuid;
         if (!uid) {
-          throw new Error("该节点未指定账号（需选择支持媒体生成的账号）");
+          throw new Error("该节点未指定令牌（需选择支持媒体生成的令牌）");
         }
         const upstream = Array.from(upstreamOutputs.values()).join("\n\n");
         const prompt = upstream ? `${node.prompt}\n\n【上游内容】\n${upstream}` : node.prompt;
@@ -204,7 +204,7 @@ async function runSingleNode(
           node.status = "done";
           break;
         }
-        throw new Error("账号未返回媒体，请确认该账号支持生图/生视频");
+        throw new Error("令牌未回身媒体，请核准该令牌支持生图/生视频");
       }
       case "export": {
         node.output = Array.from(upstreamOutputs.values()).join("\n\n---\n\n");
@@ -230,7 +230,7 @@ async function runWorkflow(ctx: DesktopExtensionContext): Promise<void> {
   const project = activeProject();
   if (!project || project.running) return;
   if (project.nodes.length === 0) {
-    ctx.showToast("请先添加至少一个节点");
+    ctx.showToast("请先增添至少一个节点");
     return;
   }
   project.running = true;
@@ -294,14 +294,14 @@ async function runWorkflow(ctx: DesktopExtensionContext): Promise<void> {
   ctx.rerender();
   ctx.showToast(
     failed
-      ? "工作流运行中断，存在失败节点"
+      ? "工作流运行中断，存在未成节点"
       : project.nodes.some((n) => n.status === "degraded")
-        ? "工作流已完成（部分节点降级：账号未返回媒体）"
+        ? "工作流已完成（部分节点降级：令牌未回身媒体）"
         : "工作流运行完成"
   );
 }
 
-// E4：画布文本产物存回笔记本（upsert_note）。
+// E4：画卷文本产物存回札记（upsert_note）。
 async function saveWorkflowToNote(ctx: DesktopExtensionContext): Promise<void> {
   const project = activeProject();
   if (!project) return;
@@ -310,7 +310,7 @@ async function saveWorkflowToNote(ctx: DesktopExtensionContext): Promise<void> {
     .map((n) => `## ${n.title || kindLabel(n.kind)}\n${n.outputPath || n.output || ""}`)
     .join("\n\n");
   if (!outputs.trim()) {
-    ctx.showToast("画布暂无产物，先运行工作流");
+    ctx.showToast("画卷暂无产物，先运行工作流");
     return;
   }
   try {
@@ -322,15 +322,15 @@ async function saveWorkflowToNote(ctx: DesktopExtensionContext): Promise<void> {
       content,
       tags: ["工作台产物"],
       pinned: false,
-      sourceLabel: "创作工作台",
+      sourceLabel: "造化坊",
     });
     ctx.showToast(`已存为笔记「${title}」`);
   } catch (err) {
-    ctx.showToast(`保存笔记失败：${String(err)}`);
+    ctx.showToast(`封存笔记未成：${String(err)}`);
   }
 }
 
-// E1：画布产物一键回贴群聊（作为消息/交付物）。
+// E1：画卷产物一键回贴会盟（作为传讯/交付物）。
 async function postWorkflowToGroup(ctx: DesktopExtensionContext): Promise<void> {
   const project = activeProject();
   if (!project) return;
@@ -339,12 +339,12 @@ async function postWorkflowToGroup(ctx: DesktopExtensionContext): Promise<void> 
     .map((n) => `【${n.title || kindLabel(n.kind)}】\n${n.outputPath || n.output || ""}`)
     .join("\n\n");
   if (!outputs.trim()) {
-    ctx.showToast("画布暂无产物，先运行工作流");
+    ctx.showToast("画卷暂无产物，先运行工作流");
     return;
   }
   const groups = ctx.snapshot.groupChats ?? [];
   if (groups.length === 0) {
-    ctx.showToast("暂无群聊可回贴，请先创建群聊");
+    ctx.showToast("暂无会盟可回贴，请先创建会盟");
     return;
   }
   const group = groups[0];
@@ -359,9 +359,9 @@ async function postWorkflowToGroup(ctx: DesktopExtensionContext): Promise<void> 
       replyToId: null,
       templateId: null,
     });
-    ctx.showToast(`已回贴到群聊「${group.name}」`);
+    ctx.showToast(`已回贴到会盟「${group.name}」`);
   } catch (err) {
-    ctx.showToast(`回贴失败：${String(err)}`);
+    ctx.showToast(`回贴未成：${String(err)}`);
   }
 }
 
@@ -388,21 +388,21 @@ function addNode(ctx: DesktopExtensionContext, kind: StudioNodeData["kind"]): vo
 function renderList(ctx: DesktopExtensionContext): string {
   const store = loadStudioStore();
   const nav: Array<{ id: StudioView; label: string; icon: string }> = [
-    { id: "home", label: "我的应用", icon: "◈" },
-    { id: "recent", label: "最近项目", icon: "◷" },
-    { id: "pools", label: "能力池", icon: "⬡" },
-    { id: "assets", label: "素材库", icon: "▣" },
-    { id: "tasks", label: "任务中心", icon: "☰" },
+    { id: "home", label: "我的法宝", icon: `<svg class="gf-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="m12 8 3 2v4l-3 2-3-2v-4z"/></svg>` },
+    { id: "recent", label: "近作", icon: `<svg class="gf-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>` },
+    { id: "pools", label: "灵力池", icon: `<svg class="gf-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 7.5 4.3v8.6L12 20.2l-7.5-4.3V7.3z"/><circle cx="12" cy="11.6" r="2.2"/></svg>` },
+    { id: "assets", label: "藏珍阁", icon: `<svg class="gf-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M9 5v14"/></svg>` },
+    { id: "tasks", label: "枢机处", icon: `<svg class="gf-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg>` },
   ];
   return `
     <div class="wx-pools-col studio-nav-col">
       <div class="wx-pools-head-card">
         <div>
-          <div class="wx-pools-title">${ctx.tHtml("创作工作台")}</div>
-          <div class="wx-pools-sub">${ctx.tHtml("共 {0} 个画布项目", store.projects.length)}</div>
+          <div class="wx-pools-title">${ctx.tHtml("造化坊")}</div>
+          <div class="wx-pools-sub">${ctx.tHtml("共 {0} 个画卷项目", store.projects.length)}</div>
         </div>
       </div>
-      <div class="studio-nav-list" role="tablist" aria-label="${ctx.tHtml("创作工作台导航")}">
+      <div class="studio-nav-list" role="tablist" aria-label="${ctx.tHtml("造化坊导航")}">
         ${nav
           .map(
             (item) => `
@@ -415,7 +415,7 @@ function renderList(ctx: DesktopExtensionContext): string {
       </div>
       ${
         ui.activeProjectId
-          ? `<button class="studio-nav-back ${ui.view === "canvas" ? "active" : ""}" data-studio-nav="canvas" type="button">← ${ctx.tHtml("返回当前画布")}</button>`
+          ? `<button class="studio-nav-back ${ui.view === "canvas" ? "active" : ""}" data-studio-nav="canvas" type="button">← ${ctx.tHtml("回身当前画卷")}</button>`
           : ""
       }
     </div>
@@ -433,7 +433,7 @@ function formatTime(ms: number): string {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// ---- 渲染：画布（右列） ----
+// ---- 渲染：画卷（右列） ----
 function renderNodeCard(ctx: DesktopExtensionContext, node: StudioNodeData): string {
   void ctx;
   const selected = node.key === ui.selectedNodeKey;
@@ -458,7 +458,7 @@ function statusText(s: StudioNodeData["status"]): string {
   switch (s) {
     case "running": return "运行中";
     case "done": return "完成";
-    case "error": return "失败";
+    case "error": return "未成";
     case "degraded": return "降级";
     default: return "待运行";
   }
@@ -470,10 +470,10 @@ function renderCanvasStage(ctx: DesktopExtensionContext): string {
     return `
       <div class="studio-empty">
         <div class="studio-empty-icon"></div>
-        <div class="studio-empty-title">${ctx.tHtml("无限画布创作工作台")}</div>
+        <div class="studio-empty-title">${ctx.tHtml("无限画卷造化坊")}</div>
         <div class="studio-empty-desc">${ctx.tHtml("从左侧选择一个项目，或创建新项目开始创作。AI 生成的工作流提案可直接生成到工作台。")}</div>
         <div class="studio-empty-actions">
-          <button class="wx-pill-btn primary" data-studio-new="1" type="button">${ctx.tHtml("+ 新建项目")}</button>
+          <button class="wx-pill-btn primary" data-studio-new="1" type="button">${ctx.tHtml("+ 新立项目")}</button>
         </div>
       </div>
     `;
@@ -498,20 +498,20 @@ function renderCanvasStage(ctx: DesktopExtensionContext): string {
   return `
     <div class="studio-stage-wrap">
       <div class="studio-toolbar">
-        <button class="wx-pill-btn" data-studio-run="1" type="button" ${project.running ? "disabled" : ""}>${project.running ? ctx.tHtml("运行中…") : ctx.tHtml("▶ 运行工作流")}</button>
+        <button class="wx-pill-btn" data-studio-run="1" type="button" ${project.running ? "disabled" : ""}>${project.running ? ctx.tHtml("运行中…") : ctx.tHtml("运行工作流")}</button>
         <span class="studio-toolbar-sep"></span>
         <button class="wx-pill-btn" data-studio-add="text" type="button">${ctx.tHtml("+ 文本")}</button>
         <button class="wx-pill-btn" data-studio-add="ai_write" type="button">${ctx.tHtml("+ AI 写作")}</button>
         <button class="wx-pill-btn" data-studio-add="ai_image" type="button">${ctx.tHtml("+ AI 出图")}</button>
         <button class="wx-pill-btn" data-studio-add="ai_video" type="button">${ctx.tHtml("+ AI 视频")}</button>
-        <button class="wx-pill-btn" data-studio-add="export" type="button">${ctx.tHtml("+ 导出")}</button>
+        <button class="wx-pill-btn" data-studio-add="export" type="button">${ctx.tHtml("+ 抄录")}</button>
         <span class="studio-toolbar-sep"></span>
         <button class="wx-pill-btn" data-studio-autolayout="1" type="button">${ctx.tHtml("自动排版")}</button>
-        <button class="wx-pill-btn" data-studio-export-json="1" type="button">${ctx.tHtml("导出 JSON")}</button>
-        <button class="wx-pill-btn" data-studio-import-json="1" type="button">${ctx.tHtml("导入 JSON")}</button>
+        <button class="wx-pill-btn" data-studio-export-json="1" type="button">${ctx.tHtml("抄录 JSON")}</button>
+        <button class="wx-pill-btn" data-studio-import-json="1" type="button">${ctx.tHtml("纳录 JSON")}</button>
         <span class="studio-toolbar-sep"></span>
-        <button class="wx-pill-btn" data-studio-post-group="1" type="button" title="${ctx.tHtml("将画布产物回贴到群聊")}">${ctx.tHtml("回贴群聊")}</button>
-        <button class="wx-pill-btn" data-studio-save-note="1" type="button" title="${ctx.tHtml("将画布文本产物存回笔记本")}">${ctx.tHtml("存为笔记")}</button>
+        <button class="wx-pill-btn" data-studio-post-group="1" type="button" title="${ctx.tHtml("将画卷产物回贴到会盟")}">${ctx.tHtml("回贴会盟")}</button>
+        <button class="wx-pill-btn" data-studio-save-note="1" type="button" title="${ctx.tHtml("将画卷文本产物存回札记")}">${ctx.tHtml("存为笔记")}</button>
         <span class="studio-toolbar-sep"></span>
         <span class="studio-zoom-controls">
           <button class="wx-pill-btn" data-studio-zoom-out="1" type="button" title="${ctx.tHtml("缩小")}">−</button>
@@ -536,7 +536,7 @@ function templateSpec(kind: "short_film" | "img2video" | "vertical_30s" | "blank
   nodes: Array<Record<string, unknown>>;
   edges: Array<Record<string, unknown>>;
 } {
-  if (kind === "blank") return { name: "未命名画布", nodes: [], edges: [] };
+  if (kind === "blank") return { name: "未命名画卷", nodes: [], edges: [] };
   if (kind === "short_film") {
     return {
       name: "短片工作流",
@@ -544,9 +544,9 @@ function templateSpec(kind: "short_film" | "img2video" | "vertical_30s" | "blank
         { key: "n1", kind: "text", title: "创意简报", prompt: "描述短片主题、风格与受众" },
         { key: "n2", kind: "ai_write", title: "剧本扩写", prompt: "根据简报扩写分镜脚本" },
         { key: "n3", kind: "ai_image", title: "分镜出图", prompt: "按脚本生成关键分镜图", aspect_ratio: "16:9", candidate_count: 4 },
-        { key: "n4", kind: "pick_image", title: "选图确认", prompt: "从候选分镜中确认主视觉" },
+        { key: "n4", kind: "pick_image", title: "选图核准", prompt: "从候选分镜中核准主视觉" },
         { key: "n5", kind: "ai_video", title: "图生视频", prompt: "以选定分镜生成短片镜头", aspect_ratio: "16:9", duration_secs: 5 },
-        { key: "n6", kind: "export", title: "汇总导出", prompt: "汇总上游产物" },
+        { key: "n6", kind: "export", title: "汇总抄录", prompt: "汇总上游产物" },
       ],
       edges: [
         { from: "n1", to: "n2" },
@@ -563,7 +563,7 @@ function templateSpec(kind: "short_film" | "img2video" | "vertical_30s" | "blank
       nodes: [
         { key: "n1", kind: "asset", title: "参考图", prompt: "选择参考图片" },
         { key: "n2", kind: "ai_video", title: "图生视频", prompt: "将参考图转成动态视频", aspect_ratio: "16:9", duration_secs: 5 },
-        { key: "n3", kind: "export", title: "导出", prompt: "汇总导出" },
+        { key: "n3", kind: "export", title: "抄录", prompt: "汇总抄录" },
       ],
       edges: [
         { from: "n1", to: "n2" },
@@ -579,7 +579,7 @@ function templateSpec(kind: "short_film" | "img2video" | "vertical_30s" | "blank
       { key: "n3", kind: "ai_video", title: "镜头 2 · 10s", prompt: "主体动作镜头", aspect_ratio: "9:16", duration_secs: 10 },
       { key: "n4", kind: "ai_video", title: "镜头 3 · 10s", prompt: "收尾镜头与行动号召", aspect_ratio: "9:16", duration_secs: 10 },
       { key: "n5", kind: "ai_write", title: "旁白文案", prompt: "为三段镜头撰写旁白" },
-      { key: "n6", kind: "export", title: "汇总导出", prompt: "汇总三段镜头与文案" },
+      { key: "n6", kind: "export", title: "汇总抄录", prompt: "汇总三段镜头与文案" },
     ],
     edges: [
       { from: "n1", to: "n2" },
@@ -613,7 +613,7 @@ function renderProjectCard(ctx: DesktopExtensionContext, p: StudioProjectData): 
       <div class="wx-note-preview">${ctx.tHtml("{0} 节点 · {1} 已完成", p.nodes.length, doneCount)}</div>
       <div class="wx-note-meta">
         <span class="wx-note-tag">${esc(kindTag(p))}</span>
-        <button class="wx-note-src" data-studio-delete="${esc(p.id)}" title="${ctx.tHtml("删除项目")}" type="button">${ctx.tHtml("删除")}</button>
+        <button class="wx-note-src" data-studio-delete="${esc(p.id)}" title="${ctx.tHtml("抹去项目")}" type="button">${ctx.tHtml("抹去")}</button>
       </div>
     </div>
   `;
@@ -638,12 +638,12 @@ function renderHome(ctx: DesktopExtensionContext): string {
     <div class="studio-home">
       <div class="studio-home-head">
         <div>
-          <div class="studio-home-title">${ctx.tHtml("创作工作台")}</div>
-          <div class="studio-home-sub">${ctx.tHtml("统一编排文本创作、多图筛选、图生视频与多端多 Agent 协作能力（在线账号 {0} · 能力池 {1} 个）", onlineAccounts, poolCount)}</div>
+          <div class="studio-home-title">${ctx.tHtml("造化坊")}</div>
+          <div class="studio-home-sub">${ctx.tHtml("统一编排文本创作、多图筛选、图生视频与多端多 Agent 协作能力（在阁令牌 {0} · 灵力池 {1} 个）", onlineAccounts, poolCount)}</div>
         </div>
       </div>
       <div class="studio-template-row">
-        <button class="studio-pill-btn" data-studio-template="blank" type="button">+ ${ctx.tHtml("新建空白画布")}</button>
+        <button class="studio-pill-btn" data-studio-template="blank" type="button">+ ${ctx.tHtml("新立空白画卷")}</button>
         <button class="studio-pill-btn" data-studio-template="short_film" type="button">+ ${ctx.tHtml("短片模板")}</button>
         <button class="studio-pill-btn" data-studio-template="img2video" type="button">+ ${ctx.tHtml("图生视频模板")}</button>
         <button class="studio-pill-btn primary" data-studio-template="vertical_30s" type="button">+ ${ctx.tHtml("30s 竖屏多镜头模板")}</button>
@@ -651,12 +651,12 @@ function renderHome(ctx: DesktopExtensionContext): string {
       <div class="studio-card-grid">
         <div class="studio-feature-card">
           <div class="studio-card-head">
-            <span class="studio-card-title">${ctx.tHtml("无限画布工作流")}</span>
+            <span class="studio-card-title">${ctx.tHtml("无限画卷工作流")}</span>
             <span class="studio-card-badge">${ctx.tHtml("DAG 工作流")}</span>
           </div>
-          <div class="studio-card-desc">${ctx.tHtml("以节点 DAG 编排脚本扩写、并发候选出图、并排选图确认与图生视频合成，全程本地持久化与断点恢复。")}</div>
+          <div class="studio-card-desc">${ctx.tHtml("以节点 DAG 编排脚本扩写、并发候选出图、并排选图核准与图生视频合成，全程本地持久化与断点恢复。")}</div>
           <div class="studio-card-actions">
-            <button class="studio-pill-btn" data-studio-template="short_film" type="button">${ctx.tHtml("新建短片项目")}</button>
+            <button class="studio-pill-btn" data-studio-template="short_film" type="button">${ctx.tHtml("新立短片项目")}</button>
             <button class="studio-pill-btn" data-studio-template="vertical_30s" type="button">${ctx.tHtml("30s 竖屏多镜头")}</button>
           </div>
         </div>
@@ -665,19 +665,19 @@ function renderHome(ctx: DesktopExtensionContext): string {
             <span class="studio-card-title">${ctx.tHtml("多屏协同工作台")}</span>
             <span class="studio-card-badge is-jade">${ms} / 4 ${ctx.tHtml("分屏")}</span>
           </div>
-          <div class="studio-card-desc">${ctx.tHtml("同屏并行操作多个 AI Agent（协议/网页）、群聊与社交指纹账号，适合实时人工对话、接管浏览与对比测试。")}</div>
+          <div class="studio-card-desc">${ctx.tHtml("同屏并行操作多个 AI Agent（协议/网页）、会盟与社交指纹令牌，适合实时人工对话、接管浏览与对比测试。")}</div>
           <div class="studio-card-actions">
-            <button class="studio-pill-btn primary" data-studio-open-multiscreen="1" type="button">${ctx.tHtml("打开多屏工作台")}</button>
+            <button class="studio-pill-btn primary" data-studio-open-multiscreen="1" type="button">${ctx.tHtml("展开观星台")}</button>
           </div>
         </div>
       </div>
       <div class="studio-section-head">
-        <span class="studio-section-title">${ctx.tHtml("最近画布项目 ({0})", projects.length)}</span>
+        <span class="studio-section-title">${ctx.tHtml("最近画卷项目 ({0})", projects.length)}</span>
         <button class="studio-pill-btn" data-studio-nav="recent" type="button">${ctx.tHtml("查看全部")}</button>
       </div>
       ${
         projects.length === 0
-          ? `<div class="studio-empty-inline">${ctx.tHtml("还没有画布项目，点击上方「从短片工作流模板创建」立即体验 6 节点创作流水线。")}</div>`
+          ? `<div class="studio-empty-inline">${ctx.tHtml("还没有画卷项目，点击上方「从短片工作流模板创建」立即体验 6 节点创作流水线。")}</div>`
           : `<div class="studio-recent-list">${projects.slice(0, 6).map((p) => renderProjectCard(ctx, p)).join("")}</div>`
       }
     </div>
@@ -690,14 +690,14 @@ function renderRecent(ctx: DesktopExtensionContext): string {
     <div class="studio-home">
       <div class="studio-home-head">
         <div>
-          <div class="studio-home-title">${ctx.tHtml("最近项目")}</div>
-          <div class="studio-home-sub">${ctx.tHtml("全部画布项目（{0}）", projects.length)}</div>
+          <div class="studio-home-title">${ctx.tHtml("近作")}</div>
+          <div class="studio-home-sub">${ctx.tHtml("全部画卷项目（{0}）", projects.length)}</div>
         </div>
-        <button class="studio-pill-btn primary" data-studio-template="blank" type="button">+ ${ctx.tHtml("新建空白画布")}</button>
+        <button class="studio-pill-btn primary" data-studio-template="blank" type="button">+ ${ctx.tHtml("新立空白画卷")}</button>
       </div>
       ${
         projects.length === 0
-          ? `<div class="studio-empty-inline">${ctx.tHtml("还没有画布项目，点击上方「从短片工作流模板创建」立即体验 6 节点创作流水线。")}</div>`
+          ? `<div class="studio-empty-inline">${ctx.tHtml("还没有画卷项目，点击上方「从短片工作流模板创建」立即体验 6 节点创作流水线。")}</div>`
           : `<div class="studio-recent-list">${projects.map((p) => renderProjectCard(ctx, p)).join("")}</div>`
       }
     </div>
@@ -712,7 +712,7 @@ function renderPools(ctx: DesktopExtensionContext): string {
   const statMap = new Map((gatewayStatus?.poolStats ?? []).map((st) => [st.poolId, st]));
   const poolsHtml =
     pools.length === 0
-      ? `<div class="studio-empty-inline">${ctx.tHtml("暂无网关账号池，可在「设置 → API 网关」中创建账号池。")}</div>`
+      ? `<div class="studio-empty-inline">${ctx.tHtml("暂无网关令牌匣，可在「规制 → 关隘」中创建令牌匣。")}</div>`
       : pools
           .map((pool) => {
             const stat = statMap.get(pool.id);
@@ -733,7 +733,7 @@ function renderPools(ctx: DesktopExtensionContext): string {
               </div>
               <div class="studio-info-kv"><span>${ctx.tHtml("模型别名")}</span><strong>${esc(pool.modelAlias)}</strong></div>
               <div class="studio-info-kv"><span>${ctx.tHtml("调度策略")}</span><strong>${esc(strategy)}</strong></div>
-              <div class="studio-info-kv"><span>${ctx.tHtml("账号")}</span><strong>${esc(members || "—")}</strong></div>
+              <div class="studio-info-kv"><span>${ctx.tHtml("令牌")}</span><strong>${esc(members || "—")}</strong></div>
               <div class="studio-info-kv"><span>${ctx.tHtml("用量")}</span><strong>${esc(usage)}</strong></div>
             </div>`;
           })
@@ -741,14 +741,14 @@ function renderPools(ctx: DesktopExtensionContext): string {
   const accountsHtml = snap.accounts
     .map((a) => {
       const prov = snap.providers.find((p) => p.id === a.providerId);
-      const quota = a.quotaText || ctx.t("未获取额度");
+      const quota = a.quotaText || ctx.t("未获取灵力");
       return `<div class="studio-info-card">
         <div class="studio-info-head">
           <span class="studio-info-title">${esc(a.alias || a.uuid)}</span>
           <span class="studio-card-badge">${esc(prov?.shortName || a.providerId)}</span>
         </div>
-        <div class="studio-info-kv"><span>${ctx.tHtml("状态")}</span><strong>${esc(a.authState === "authenticated" ? ctx.t("已登录") : a.authState === "logged_out" ? ctx.t("未登录") : ctx.t("未知"))}</strong></div>
-        <div class="studio-info-kv"><span>${ctx.tHtml("额度")}</span><strong>${esc(quota)}</strong></div>
+        <div class="studio-info-kv"><span>${ctx.tHtml("状态")}</span><strong>${esc(a.authState === "authenticated" ? ctx.t("已入阁") : a.authState === "logged_out" ? ctx.t("未入阁") : ctx.t("未知"))}</strong></div>
+        <div class="studio-info-kv"><span>${ctx.tHtml("灵力")}</span><strong>${esc(quota)}</strong></div>
       </div>`;
     })
     .join("");
@@ -756,15 +756,15 @@ function renderPools(ctx: DesktopExtensionContext): string {
     <div class="studio-home">
       <div class="studio-home-head">
         <div>
-          <div class="studio-home-title">${ctx.tHtml("能力池")}</div>
-          <div class="studio-home-sub">${ctx.tHtml("网关账号池 {0} 个 · 账号能力 {1} 个", pools.length, snap.accounts.length)}</div>
+          <div class="studio-home-title">${ctx.tHtml("灵力池")}</div>
+          <div class="studio-home-sub">${ctx.tHtml("网关令牌匣 {0} 个 · 令牌能力 {1} 个", pools.length, snap.accounts.length)}</div>
         </div>
-        <button class="studio-pill-btn" data-studio-refresh-pools="1" type="button">${ctx.tHtml("刷新用量")}</button>
+        <button class="studio-pill-btn" data-studio-refresh-pools="1" type="button">${ctx.tHtml("重展用量")}</button>
       </div>
-      <div class="studio-section-title">${ctx.tHtml("网关账号池")}</div>
+      <div class="studio-section-title">${ctx.tHtml("网关令牌匣")}</div>
       <div class="studio-card-grid">${poolsHtml}</div>
-      <div class="studio-section-title">${ctx.tHtml("账号能力")}</div>
-      <div class="studio-card-grid">${accountsHtml || `<div class="studio-empty-inline">${ctx.tHtml("暂无账号，请先在通讯录中登录账号。")}</div>`}</div>
+      <div class="studio-section-title">${ctx.tHtml("令牌能力")}</div>
+      <div class="studio-card-grid">${accountsHtml || `<div class="studio-empty-inline">${ctx.tHtml("暂无令牌，请先在名录中入阁令牌。")}</div>`}</div>
     </div>
   `;
 }
@@ -804,8 +804,8 @@ function renderAssets(ctx: DesktopExtensionContext): string {
           </div>
           <div class="studio-asset-src">${esc(it.projectName)}</div>
           <div class="studio-card-actions">
-            <button class="studio-pill-btn" data-studio-open="${esc(it.projectId)}" type="button">${ctx.tHtml("打开项目")}</button>
-            <button class="studio-pill-btn danger" data-studio-delete-asset="${esc(it.projectId)}|${esc(it.nodeKey)}" type="button">${ctx.tHtml("删除")}</button>
+            <button class="studio-pill-btn" data-studio-open="${esc(it.projectId)}" type="button">${ctx.tHtml("展开项目")}</button>
+            <button class="studio-pill-btn danger" data-studio-delete-asset="${esc(it.projectId)}|${esc(it.nodeKey)}" type="button">${ctx.tHtml("抹去")}</button>
           </div>
         </div>
       </div>`;
@@ -815,11 +815,11 @@ function renderAssets(ctx: DesktopExtensionContext): string {
     <div class="studio-home">
       <div class="studio-home-head">
         <div>
-          <div class="studio-home-title">${ctx.tHtml("素材库")}</div>
-          <div class="studio-home-sub">${ctx.tHtml("画布节点产物与本地存储资产（{0}）", items.length)}</div>
+          <div class="studio-home-title">${ctx.tHtml("藏珍阁")}</div>
+          <div class="studio-home-sub">${ctx.tHtml("画卷节点产物与本地存储资产（{0}）", items.length)}</div>
         </div>
       </div>
-      ${items.length === 0 ? `<div class="studio-empty-inline">${ctx.tHtml("暂无生成产物，运行画布工作流后产物会自动归档到这里。")}</div>` : `<div class="studio-asset-grid">${cards}</div>`}
+      ${items.length === 0 ? `<div class="studio-empty-inline">${ctx.tHtml("暂无生成产物，运行画卷工作流后产物会自动归档到这里。")}</div>` : `<div class="studio-asset-grid">${cards}</div>`}
     </div>
   `;
 }
@@ -836,12 +836,12 @@ function renderTasks(ctx: DesktopExtensionContext): string {
       return `<div class="studio-info-card">
         <div class="studio-info-head">
           <span class="studio-info-title">${esc(p.name)}</span>
-          <span class="studio-card-badge ${p.running ? "is-jade" : failed > 0 ? "is-danger" : ""}">${p.running ? ctx.tHtml("运行中") : failed > 0 ? ctx.tHtml("有失败节点") : ctx.tHtml("已完成")}</span>
+          <span class="studio-card-badge ${p.running ? "is-jade" : failed > 0 ? "is-danger" : ""}">${p.running ? ctx.tHtml("运行中") : failed > 0 ? ctx.tHtml("有未成节点") : ctx.tHtml("已完成")}</span>
         </div>
         <div class="studio-info-kv"><span>${ctx.tHtml("任务 ID")}</span><strong>${esc(p.lastRunId || "—")}</strong></div>
-        <div class="studio-info-kv"><span>${ctx.tHtml("节点状态")}</span><strong>${ctx.tHtml("{0} 完成 · {1} 运行 · {2} 失败 / 共 {3}", done, active, failed, p.nodes.length)}</strong></div>
+        <div class="studio-info-kv"><span>${ctx.tHtml("节点状态")}</span><strong>${ctx.tHtml("{0} 完成 · {1} 运行 · {2} 未成 / 共 {3}", done, active, failed, p.nodes.length)}</strong></div>
         <div class="studio-card-actions">
-          <button class="studio-pill-btn" data-studio-open="${esc(p.id)}" type="button">${ctx.tHtml("查看画布")}</button>
+          <button class="studio-pill-btn" data-studio-open="${esc(p.id)}" type="button">${ctx.tHtml("查看画卷")}</button>
         </div>
       </div>`;
     })
@@ -850,11 +850,11 @@ function renderTasks(ctx: DesktopExtensionContext): string {
     <div class="studio-home">
       <div class="studio-home-head">
         <div>
-          <div class="studio-home-title">${ctx.tHtml("任务中心")}</div>
-          <div class="studio-home-sub">${ctx.tHtml("画布运行与任务状态（{0} 条记录）", withRun.length)}</div>
+          <div class="studio-home-title">${ctx.tHtml("枢机处")}</div>
+          <div class="studio-home-sub">${ctx.tHtml("画卷运行与任务状态（{0} 条记录）", withRun.length)}</div>
         </div>
       </div>
-      ${cards ? `<div class="studio-card-grid">${cards}</div>` : `<div class="studio-empty-inline">${ctx.tHtml("暂无任务运行记录，打开画布并点击「运行工作流」开始创作。")}</div>`}
+      ${cards ? `<div class="studio-card-grid">${cards}</div>` : `<div class="studio-empty-inline">${ctx.tHtml("暂无任务运行记录，展开画卷并点击「运行工作流」开始创作。")}</div>`}
     </div>
   `;
 }
@@ -884,19 +884,19 @@ function renderNodePanel(ctx: DesktopExtensionContext, node: StudioNodeData): st
     .join("");
   return `
     <div class="studio-node-panel">
-      <div class="studio-panel-title">${ctx.tHtml("节点设置")} · ${esc(kindLabel(node.kind))}</div>
+      <div class="studio-panel-title">${ctx.tHtml("节点规制")} · ${esc(kindLabel(node.kind))}</div>
       <label class="studio-field">
         <span>${ctx.tHtml("标题")}</span>
         <input class="studio-input" data-studio-field="title" data-node="${esc(node.key)}" value="${esc(node.title)}" />
       </label>
       <label class="studio-field">
-        <span>${ctx.tHtml("提示词")}</span>
+        <span>${ctx.tHtml("笺注词")}</span>
         <textarea class="studio-input" rows="4" data-studio-field="prompt" data-node="${esc(node.key)}">${esc(node.prompt)}</textarea>
       </label>
       <label class="studio-field">
-        <span>${ctx.tHtml("账号")}</span>
+        <span>${ctx.tHtml("令牌")}</span>
         <select class="studio-input" data-studio-field="accountUuid" data-node="${esc(node.key)}">
-          <option value="">${ctx.tHtml("（选择账号）")}</option>
+          <option value="">${ctx.tHtml("（选择令牌）")}</option>
           ${accountOpts}
         </select>
       </label>
@@ -911,13 +911,13 @@ function renderNodePanel(ctx: DesktopExtensionContext, node: StudioNodeData): st
       </label>
       <div class="studio-panel-actions">
         <button class="wx-pill-btn" data-studio-run-node="${esc(node.key)}" type="button">${ctx.tHtml("运行此节点")}</button>
-        <button class="wx-pill-btn danger" data-studio-delete-node="${esc(node.key)}" type="button">${ctx.tHtml("删除节点")}</button>
+        <button class="wx-pill-btn danger" data-studio-delete-node="${esc(node.key)}" type="button">${ctx.tHtml("抹去节点")}</button>
       </div>
     </div>
   `;
 }
 
-// ---- 导入 / 导出 ----
+// ---- 纳录 / 抄录 ----
 function downloadJson(filename: string, data: unknown): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -942,9 +942,9 @@ function importJsonFromFile(ctx: DesktopExtensionContext): void {
         upsertStudioProject(project);
         ui.activeProjectId = project.id;
         ctx.rerender();
-        ctx.showToast(`已导入项目「${project.name}」`);
+        ctx.showToast(`已纳录项目「${project.name}」`);
       } catch {
-        ctx.showToast("导入失败：JSON 格式错误");
+        ctx.showToast("纳录未成：JSON 格式谬误");
       }
     });
   };
@@ -998,7 +998,7 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
         node.status = "idle";
         persistProject(project);
         curCtx().rerender();
-        curCtx().showToast("已删除该产物");
+        curCtx().showToast("已抹去该产物");
       }
       return;
     }
@@ -1011,11 +1011,11 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
       return;
     }
 
-    // 删除按钮位于 data-studio-open 卡片内部，必须先于打开判断，避免冒泡跳转画布。
+    // 抹去按钮位于 data-studio-open 卡片内部，必须先于展开判断，避免冒泡跳转画卷。
     const delBtn = target.closest<HTMLElement>("[data-studio-delete]");
     if (delBtn) {
       const id = delBtn.dataset.studioDelete ?? "";
-      if (window.confirm("确认删除该项目？")) {
+      if (window.confirm("准予抹去该项目？")) {
         deleteStudioProject(id);
         if (ui.activeProjectId === id) {
           ui.activeProjectId = "";
@@ -1146,7 +1146,7 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
     }
   });
 
-  // 节点拖拽 + 画布平移 + 缩放
+  // 节点拖拽 + 画卷平移 + 缩放
   document.addEventListener("mousedown", (ev) => {
     const target = ev.target as HTMLElement | null;
     if (!target) return;
@@ -1230,7 +1230,7 @@ function bindEvents(initialCtx: DesktopExtensionContext): void {
     }
   });
 
-  // 节点字段编辑
+  // 节点字段修撰
   document.addEventListener("input", (ev) => {
     const field = (ev.target as HTMLElement | null)?.closest<HTMLElement>("[data-studio-field]");
     if (!field) return;
@@ -1258,11 +1258,11 @@ function targetWithin(el: HTMLElement | null, id: string): HTMLElement | null {
 function studioTab(): DesktopExtensionTab {
   return {
     id: "studio",
-    label: () => "创作工作台",
+    label: () => "造化坊",
     railLabel: () => "创作",
-    searchPlaceholder: () => "搜索创作项目...",
+    searchPlaceholder: () => "寻创作项目...",
     hidesNativeWebview: true,
-    plusTitle: () => "新建创作项目",
+    plusTitle: () => "新立创作项目",
     onSelect: () => {},
     renderList,
     renderStage,
@@ -1274,17 +1274,17 @@ function studioTab(): DesktopExtensionTab {
   };
 }
 
-// ---- 扩展导出 ----
+// ---- 扩展抄录 ----
 export const studioExtension: DesktopExtension = {
   id: "open-studio",
-  description: "创作工作台：无限画布 DAG、能力池、素材库与任务中心。",
+  description: "造化坊：无限画卷 DAG、灵力池、藏珍阁与枢机处。",
   desktopTabs: [studioTab()],
   init: () => {},
   bindEvents,
   commandPaletteItems: (ctx) => {
     void ctx;
     return [
-      { label: "创作工作台", tag: "创作", action: "open-studio" },
+      { label: "造化坊", tag: "创作", action: "open-studio" },
     ];
   },
   handleCommandAction: (action) => {
@@ -1294,7 +1294,7 @@ export const studioExtension: DesktopExtension = {
   },
 };
 
-// 供外部（main.ts 群聊任务卡转画布）激活指定项目并打开创作页签。
+// 供外部（main.ts 会盟军令状转画卷）激活指定项目并展开创作页签。
 export function activateStudioProject(projectId: string): void {
   ui.activeProjectId = projectId;
   ui.selectedNodeKey = "";

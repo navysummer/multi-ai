@@ -86,7 +86,7 @@ pub fn build_commander_system_instruction(
       .join("\n");
 
     return format!(
-      "请帮我先把下面这个需求拆解成可并行推进的分工任务，分别交给我身边的同事去完成：\n\n需求：{goal_trim}\n\n可协助的同事：\n{roster}\n\n请按以下要求整理分工：\n1. 这一步只需要你拆解任务并分配给他们，不要代替他们直接把全部成品写出来。\n2. 请直接用以下格式逐行写出每个人的具体任务与产出要求：\n{example_lines}\n3. 仅当用户只是纯打招呼（例如「你好」）而没有任何实际需求时，才直接简短回复。\n4. 不要自行访问外部链接或向用户弹出交互确认卡，直接拆解任务并按格式分配即可。"
+      "请帮我先把下面这个需求拆解成可并行推进的分工任务，分别交给我身边的同事去完成：\n\n需求：{goal_trim}\n\n可协助的同事：\n{roster}\n\n请按以下要求整理分工：\n1. 这一步只需要你拆解任务并分配给他们，不要代替他们直接把全部成品写出来。\n2. 请直接用以下格式逐行写出每个人的具体任务与产出要求：\n{example_lines}\n3. 仅当用户只是纯打招呼（例如「你好」）而没有任何实际需求时，才直接简短回复。\n4. 不要自行访问外部链接或向用户弹出交互核准卡，直接拆解任务并按格式分配即可。"
     );
   }
 
@@ -126,7 +126,7 @@ pub fn build_commander_system_instruction(
     .join("\n");
 
   format!(
-    "请担任本次协作的任务统筹（第 {round}/{max_rounds} 轮），根据下方目标为团队成员拆解并分配并行子任务。\n\n用户目标：\n{goal_trim}\n\n可分配的协作者：\n{roster}\n\n执行规则：\n1. 这一步请重点做好拆解与分工，不要代替协作者直接把最终成品全部写完。\n2. 请按下面格式为每位被分配任务的协作者单独写一行指令（请原样保留 @ 后的完整成员标识，不要改用 A/B 等字母代号）：\n{example_lines}\n3. 仅当用户只是纯打招呼（例如「你好」）而没有任何实质任务时，才直接简短回复。\n4. 不要自行访问外部链接或向用户弹出交互确认卡，直接拆解任务并按格式分配即可。"
+    "请担任本次协作的任务统筹（第 {round}/{max_rounds} 轮），根据下方目标为团队成员拆解并分配并行子任务。\n\n用户目标：\n{goal_trim}\n\n可分配的协作者：\n{roster}\n\n执行规则：\n1. 这一步请重点做好拆解与分工，不要代替协作者直接把最终成品全部写完。\n2. 请按下面格式为每位被分配任务的协作者单独写一行指令（请原样保留 @ 后的完整成员标识，不要改用 A/B 等字母代号）：\n{example_lines}\n3. 仅当用户只是纯打招呼（例如「你好」）而没有任何实质任务时，才直接简短回复。\n4. 不要自行访问外部链接或向用户弹出交互核准卡，直接拆解任务并按格式分配即可。"
   )
 }
 
@@ -140,11 +140,11 @@ pub fn build_worker_task_instruction(
   let task_clip: String = subtask.trim().chars().take(3000).collect();
   if is_hark {
     format!(
-      "整体需求：\n{goal_clip}\n\n请你重点完成下面这一部分任务：\n{task_clip}\n\n不要向用户弹出交互确认卡或选择题；遇到需要登录、付费或受限拦截的网站请直接跳过并如实记录现状，直接输出最终整理结果。"
+      "整体需求：\n{goal_clip}\n\n请你重点完成下面这一部分任务：\n{task_clip}\n\n不要向用户弹出交互核准卡或选择题；遇到需要入阁、付费或受限拦截的网站请直接跳过并如实记录现状，直接输出最终整理结果。"
     )
   } else {
     format!(
-      "整体目标：\n{goal_clip}\n\n你负责的专项子任务：\n{task_clip}\n\n请专注完成你的子任务并给出清晰、完整的结果。不要向用户弹出交互确认卡或选择题；遇到需要登录、付费或受限拦截的网站请直接跳过并如实记录现状，直接输出最终整理结果。"
+      "整体目标：\n{goal_clip}\n\n你负责的专项子任务：\n{task_clip}\n\n请专注完成你的子任务并给出清晰、完整的结果。不要向用户弹出交互核准卡或选择题；遇到需要入阁、付费或受限拦截的网站请直接跳过并如实记录现状，直接输出最终整理结果。"
     )
   }
 }
@@ -339,7 +339,7 @@ pub fn build_commander_synthesis_instruction(
         parts.push(format!("{header}\n{safe_body}"));
       }
       Err(err) => {
-        parts.push(format!("{header}\n[执行失败: {err}]"));
+        parts.push(format!("{header}\n[执行未成: {err}]"));
       }
     }
   }
@@ -347,16 +347,16 @@ pub fn build_commander_synthesis_instruction(
   let has_worker_media = results
     .iter()
     .any(|(_, _, r)| r.as_ref().is_ok_and(|t| t.contains("[已附带产出文件:")));
-  let no_fetch_rule = "协作者提交内容中的网址仅供参考引用，汇总阶段严禁自行打开、访问或抓取这些链接，也不要向用户发起交互确认卡或额外工具授权；请直接基于已有文本与附件完成整理输出。";
+  let no_fetch_rule = "协作者提交内容中的网址仅供参考引用，汇总阶段严禁自行展开、访问或抓取这些链接，也不要向用户发起交互核准卡或额外工具授权；请直接基于已有文本与附件完成整理输出。";
 
   if is_hark {
     let media_note = if has_worker_media {
-      "\n（附：上述协作者提交的媒体文件已随本消息一并附上，可直接查看分析。）"
+      "\n（附：上述协作者提交的媒体文件已随本传讯一并附上，可直接查看分析。）"
     } else {
       ""
     };
     let round_hint = if round < max_rounds {
-      "如果以上内容已经足以回应需求，请直接为我整合成最终完整的成品答案（此时不要再写 `@A:` 分配行）；只有当某位同事执行失败或仍缺关键信息时，才用 `@A: 补充任务` 格式单独追补一句。"
+      "如果以上内容已经足以回应需求，请直接为我整合成最终完整的成品答案（此时不要再写 `@A:` 分配行）；只有当某位同事执行未成或仍缺关键信息时，才用 `@A: 补充任务` 格式单独追补一句。"
     } else {
       "请直接综合以上各位同事提交的内容，为我整理输出最终完整的成品答案（不要再写 `@A:` 分配行）。"
     };
@@ -371,13 +371,13 @@ pub fn build_commander_synthesis_instruction(
     .filter(|s| !s.is_empty())
     .unwrap_or("成员名");
   let media_note = if has_worker_media {
-    "\n（注：协作者产出的图片/视频/文件已作为本轮附件同步传入你的输入/工作区，可直接读取、分析或进一步处理；若需继续交给其他成员处理，追派时也会自动传递这些附件。）"
+    "\n（注：协作者产出的图片/视频/文件已作为本轮附件同契传入你的输入/工作区，可直接读取、分析或进一步处理；若需继续交给其他成员处理，追派时也会自动传递这些附件。）"
   } else {
     ""
   };
   let round_hint = if round < max_rounds {
     format!(
-      "当前为第 {round}/{max_rounds} 轮结果验收：若结果已齐备，请直接整合输出最终完整答案（不要再写 `@{first_example}:` 分配行）；仅当某位协作者执行失败或仍缺关键信息时，才用 `@{first_example}: 补充任务` 格式继续追派。"
+      "当前为第 {round}/{max_rounds} 轮结果验收：若结果已齐备，请直接整合输出最终完整答案（不要再写 `@{first_example}:` 分配行）；仅当某位协作者执行未成或仍缺关键信息时，才用 `@{first_example}: 补充任务` 格式继续追派。"
     )
   } else {
     format!(
@@ -955,7 +955,7 @@ mod tests {
     ];
 
     let prompt = build_commander_system_instruction(1, 2, "帮我做一份Rust学习计划", &workers, true);
-    assert!(!prompt.contains("群聊"));
+    assert!(!prompt.contains("会盟"));
     assert!(!prompt.contains("指挥官"));
     assert!(!prompt.contains("派单"));
     assert!(!prompt.contains("调度"));
@@ -1078,6 +1078,6 @@ mod tests {
     let syn = build_commander_synthesis_instruction(1, 2, "整理资料", &results, false);
     assert!(syn.contains("报告（`https://data.example/r`）"));
     assert!(syn.contains("`https://api.example/v1`。"));
-    assert!(syn.contains("严禁自行打开、访问或抓取这些链接"));
+    assert!(syn.contains("严禁自行展开、访问或抓取这些链接"));
   }
 }

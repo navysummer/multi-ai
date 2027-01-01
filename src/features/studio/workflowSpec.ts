@@ -1,5 +1,5 @@
 // 创意工作台工作流 spec 构建（纯函数，无 UI 状态依赖）。
-// 从 main.ts 抽离：群聊任务卡 → 工作流 spec。
+// 从 main.ts 抽离：会盟军令状 → 工作流 spec。
 
 interface TaskCardWorkflowInput {
   title: string;
@@ -7,7 +7,7 @@ interface TaskCardWorkflowInput {
   deliverables?: Array<{ kind: string; label: string; pathOrUrl: string }>;
 }
 
-// 群聊任务卡 → 创意工作台工作流 spec（E1）。
+// 会盟军令状 → 创意工作台工作流 spec（E1）。
 export function buildWorkflowSpecFromTaskCard(
   card: TaskCardWorkflowInput,
   groupName: string
@@ -17,7 +17,7 @@ export function buildWorkflowSpecFromTaskCard(
       key: "n1",
       kind: "text",
       title: "任务描述",
-      prompt: `${card.title}${card.stepLabel ? `\n当前阶段：${card.stepLabel}` : ""}${groupName ? `\n来源群聊：${groupName}` : ""}`,
+      prompt: `${card.title}${card.stepLabel ? `\n当前阶段：${card.stepLabel}` : ""}${groupName ? `\n来源会盟：${groupName}` : ""}`,
     },
   ];
   const edges: Record<string, unknown>[] = [];
@@ -40,12 +40,12 @@ export function buildWorkflowSpecFromTaskCard(
   nodes.push({
     key: "nx",
     kind: "export",
-    title: "汇总导出",
+    title: "汇总抄录",
     prompt: "汇总上游产物",
   });
   edges.push({ from: prev, to: "nx" });
   return {
-    name: `群聊任务 · ${card.title.slice(0, 24)}`,
+    name: `会盟任务 · ${card.title.slice(0, 24)}`,
     nodes,
     edges,
   };

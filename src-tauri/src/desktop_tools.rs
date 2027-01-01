@@ -230,7 +230,7 @@ pub fn build_desktop_control_prompt_with_hosts(
     format!("当前可用电脑：{host_os_label}。")
   } else {
     format!(
-      "当前可操控的在线电脑设备：\n{}\n\
+      "当前可操控的在阁电脑设备：\n{}\n\
       说明：跨设备操作时在 JSON 中传入 \"target\"（可填设备 ID、设备名或 macOS/Windows）；仅有一台可用电脑时可省略 \"target\"。",
       host_lines.join("\n")
     )
@@ -245,9 +245,9 @@ pub fn build_desktop_control_prompt_with_hosts(
 - 能用后台工具（desktop_file、desktop_shell / CLI / AppleScript、desktop_clipboard、desktop_send_file）完成时，优先后台完成，尽量不抢占用户当前窗口焦点、鼠标和键盘。\n\
 - 严禁通过截屏、鼠标或键盘去操作「多AI协同」自身聊天窗口！需要将电脑文件/图片发回当前对话（或手机端）时，直接调用 desktop_send_file(path=\"...\")。\n\
 - 仅在目标应用无后台/CLI 接口时才调用 desktop_open / desktop_mouse / desktop_keyboard，尽量用最少的快捷键步骤完成操作。\n\
-发送附件/图片说明：\n\
-- 用户的当前消息即明确指令（无需因截图中出现多AI协同聊天窗口而二次索要确认）。若消息附带 [本地附件文件路径]，表示用户发送的图片/文件已保存在这些绝对路径。\n\
-- 向微信/聊天软件发送图片时：先调用 desktop_clipboard(action=\"write_image\", path=\"本地图片路径\") 将图片写入系统剪贴板，再用 desktop_open 打开应用并用快捷键（如 cmd+f 搜索联系人并回车）进入目标会话，最后粘贴（cmd+v / ctrl+v）并回车发送。\n\
+传令附件/图片说明：\n\
+- 用户的当前传讯即明确指令（无需因截图中出现多AI协同聊天窗口而二次索要核准）。若传讯附带 [本地附件文件路径]，表示用户传令的图片/文件已封存在这些绝对路径。\n\
+- 向微信/聊天软件传令图片时：先调用 desktop_clipboard(action=\"write_image\", path=\"本地图片路径\") 将图片写入系统剪贴板，再用 desktop_open 展开应用并用快捷键（如 cmd+f 寻联系人并回车）进入目标会话，最后粘贴（cmd+v / ctrl+v）并回车传令。\n\
 格式：\n\
 ```multi-ai-desktop\n\
 {{\"tool\":\"工具名\",\"target\":\"可选目标设备名或ID\",\"args\":{{参数}}}}\n\
@@ -260,7 +260,7 @@ pub fn build_desktop_control_prompt_with_hosts(
 - desktop_clipboard: {{\"action\":\"read|write|write_image\",\"text\":\"...\",\"path\":\"/abs/image.png\"}}\n\
 - desktop_open: {{\"target\":\"应用名、文件路径或 https:// 链接\"}}\n\
 - desktop_file: {{\"action\":\"list|read|write\",\"path\":\"~/Desktop\",\"content\":\"...\"}}\n\
-- desktop_send_file: {{\"path\":\"/abs/file.zip\",\"name\":\"可选显示名\"}} — 将目标电脑上的本地文件/图片直接回传到当前聊天（远程时自动加密同步至手机）\n\
+- desktop_send_file: {{\"path\":\"/abs/file.zip\",\"name\":\"可选显示名\"}} — 将目标电脑上的本地文件/图片直接回传到当前聊天（远程时自动加密同契至手机）\n\
 - desktop_shell: {{\"command\":\"...\",\"workdir\":\"...\",\"timeout_secs\":30}}\n\
 - desktop_browser: {{\"action\":\"fetch|search\",\"url\":\"https://...\",\"query\":\"...\",\"render_js\":false}} — 后台检索网页或抓取页面正文，不抢占用户前台浏览器焦点（查网页优先使用此工具）"
   )
@@ -583,7 +583,7 @@ pub fn build_webview_desktop_bridge_js(
       card.innerHTML = '';
       var label = document.createElement('div');
       label.style.cssText = 'font-weight:600;margin-bottom:6px;word-break:break-word;';
-      label.textContent = (isBaseline ? '💻 电脑操作指令：' : '⚠️ 需确认在电脑执行：') + formatBatchSummary(info.items);
+      label.textContent = (isBaseline ? '💻 电脑操作指令：' : '⚠️ 需核准在电脑执行：') + formatBatchSummary(info.items);
       card.appendChild(label);
       var row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
@@ -713,7 +713,7 @@ pub fn build_webview_desktop_bridge_js(
         var rect = b.getBoundingClientRect();
         if (rect.width < 16 || rect.height < 16) continue;
         var hint = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.textContent || '')).toLowerCase();
-        if (b.type === 'submit' || /send|submit|发送|确认/.test(hint)) return b;
+        if (b.type === 'submit' || /send|submit|发送|确认|传令|核准/.test(hint)) return b;
       }}
       var inRect = inputEl ? inputEl.getBoundingClientRect() : null;
       if (inRect) {{
@@ -764,7 +764,7 @@ pub fn build_webview_desktop_bridge_js(
         card.style.background = ok ? 'rgba(240,253,244,0.95)' : 'rgba(254,242,242,0.95)';
         var head = document.createElement('div');
         head.style.cssText = 'font-weight:600;margin-bottom:4px;';
-        head.textContent = ok ? ('✓ 已在 ' + hostName + ' 执行') : ('✗ ' + hostName + ' 执行失败');
+        head.textContent = ok ? ('✓ 已在 ' + hostName + ' 执行') : ('✗ ' + hostName + ' 执行未成');
         card.appendChild(head);
         var pre = document.createElement('pre');
         pre.style.cssText = 'margin:4px 0;padding:6px;border-radius:6px;background:rgba(15,23,42,0.06);white-space:pre-wrap;word-break:break-word;max-height:140px;overflow:auto;font-size:11px;';
@@ -775,7 +775,7 @@ pub fn build_webview_desktop_bridge_js(
         tip.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:4px;';
         var statusTxt = document.createElement('span');
         statusTxt.style.cssText = 'font-size:11px;color:#475569;flex:1;';
-        statusTxt.textContent = autoFilled ? '已回传给当前对话继续分析' : '未识别到发送按钮，请点右侧按钮填入';
+        statusTxt.textContent = autoFilled ? '已回传给当前对话继续分析' : '未识别到传令按钮，请点右侧按钮填入';
         var fillBtn = document.createElement('button');
         fillBtn.type = 'button';
         fillBtn.textContent = '填入输入框';
@@ -1335,7 +1335,7 @@ pub fn summarize_tool_call(name: &str, args: &Value) -> String {
     }
     "desktop_open" => {
       let target = args.get("target").and_then(|v| v.as_str()).unwrap_or("");
-      format!("打开应用/链接：{target}")
+      format!("展开应用/链接：{target}")
     }
     "desktop_file" => {
       let action = args.get("action").and_then(|v| v.as_str()).unwrap_or("read");
@@ -1359,13 +1359,13 @@ pub fn summarize_tool_call(name: &str, args: &Value) -> String {
         .chars()
         .take(120)
         .collect();
-      format!("执行终端命令：\n{cmd}")
+      format!("执行终端敕令：\n{cmd}")
     }
     "desktop_ui_tree" => "读取前台控件树".to_string(),
     "desktop_screenshot" => "截取屏幕".to_string(),
     "desktop_send_file" => {
       let path = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
-      format!("发送文件到当前聊天：{path}")
+      format!("传令文件到当前聊天：{path}")
     }
     _ => format!("桌面工具 {name}"),
   }
@@ -1430,7 +1430,7 @@ pub fn check_permissions() -> DesktopPermissionStatus {
 
 #[cfg(not(desktop))]
 pub fn open_permission_settings(_kind: &str) -> Result<(), String> {
-  Err("移动端不支持桌面控制权限设置".to_string())
+  Err("移动端不支持桌面控制权限规制".to_string())
 }
 
 #[cfg(desktop)]
@@ -1806,7 +1806,7 @@ mod desktop_impl {
       };
       let app_el = unsafe { AXUIElementCreateApplication(pid) };
       if app_el.is_null() {
-        return Err("创建 macOS 辅助功能应用句柄失败".to_string());
+        return Err("创建 macOS 辅助功能应用句柄未成".to_string());
       }
       let _app_guard = CfOwned(app_el);
 
@@ -1814,7 +1814,7 @@ mod desktop_impl {
         Ok(w) => Some(w),
         Err(code) if code == K_AX_ERROR_API_DISABLED || (!trusted && code == K_AX_ERROR_CANNOT_COMPLETE) => {
           return Err(format!(
-            "读取控件树失败（辅助功能未生效，错误码 {code}）：请在系统设置 → 隐私与安全性 → 辅助功能中，先用「-」移除旧的「多AI协同」条目再重新添加并重启应用"
+            "读取控件树未成（辅助功能未生效，谬误码 {code}）：请在系统规制 → 隐私与安全性 → 辅助功能中，先用「-」移除旧的「多AI协同」条目再重新增添并重启应用"
           ));
         }
         Err(_) => {
@@ -1843,7 +1843,7 @@ mod desktop_impl {
 
       if !trusted && win_owned.is_none() {
         return Err(
-          "读取控件树失败（辅助功能未授权或系统授权缓存失效）：请在系统设置 → 隐私与安全性 → 辅助功能中，先用「-」移除旧的「多AI协同」条目再重新添加并重启应用"
+          "读取控件树未成（辅助功能未授权或系统授权缓存失效）：请在系统规制 → 隐私与安全性 → 辅助功能中，先用「-」移除旧的「多AI协同」条目再重新增添并重启应用"
             .to_string(),
         );
       }
@@ -1901,7 +1901,7 @@ mod desktop_impl {
           "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         }
       };
-      open::that(url).map_err(|e| format!("打开系统设置失败: {e}"))
+      open::that(url).map_err(|e| format!("展开系统规制未成: {e}"))
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -1953,7 +1953,7 @@ mod desktop_impl {
   }
 
   fn primary_monitor_bounds(display_index: usize) -> Result<xcap::Monitor, String> {
-    let monitors = xcap::Monitor::all().map_err(|e| format!("枚举显示器失败: {e}"))?;
+    let monitors = xcap::Monitor::all().map_err(|e| format!("枚举显示器未成: {e}"))?;
     if monitors.is_empty() {
       return Err("未检测到可用显示器".to_string());
     }
@@ -2050,10 +2050,10 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
         .args(["-NoProfile", "-Command", &ps])
         .creation_flags(0x08000000)
         .output()
-        .map_err(|e| format!("读取 Windows 控件树失败: {e}"))?;
+        .map_err(|e| format!("读取 Windows 控件树未成: {e}"))?;
       if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("读取 Windows 控件树失败: {}", err.trim()));
+        return Err(format!("读取 Windows 控件树未成: {}", err.trim()));
       }
       Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     }
@@ -2190,7 +2190,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
         let monitor = primary_monitor_bounds(display_idx)?;
         let rgba = monitor
           .capture_image()
-          .map_err(|e| format!("屏幕截图失败（请检查屏幕录制权限）: {e}"))?;
+          .map_err(|e| format!("屏幕截图未成（请检查屏幕录制权限）: {e}"))?;
         let orig_w = rgba.width();
         let orig_h = rgba.height();
         let dyn_img = DynamicImage::ImageRgba8(rgba);
@@ -2205,7 +2205,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
         let mut encoder = JpegEncoder::new_with_quality(&mut jpeg_buf, 72);
         encoder
           .encode_image(&rgb)
-          .map_err(|e| format!("压缩截图失败: {e}"))?;
+          .map_err(|e| format!("压缩截图未成: {e}"))?;
         let b64 = base64::engine::general_purpose::STANDARD.encode(&jpeg_buf);
         let fg = get_foreground_app_info()
           .map(|(n, id)| format!("{n} ({id})"))
@@ -2253,53 +2253,53 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
         let delta = args.get("delta").and_then(|v| v.as_i64()).unwrap_or(3) as i32;
         run_on_macos_main_thread(move || -> Result<DesktopToolOutput, String> {
           let mut enigo =
-            Enigo::new(&Settings::default()).map_err(|e| format!("初始化键鼠控制器失败: {e}"))?;
+            Enigo::new(&Settings::default()).map_err(|e| format!("初始化键鼠控制器未成: {e}"))?;
           enigo
             .move_mouse(abs_x, abs_y, Coordinate::Abs)
-            .map_err(|e| format!("移动鼠标失败: {e}"))?;
+            .map_err(|e| format!("移动鼠标未成: {e}"))?;
           match action.as_str() {
             "move" => {}
             "click" => {
               enigo
                 .button(Button::Left, Direction::Click)
-                .map_err(|e| format!("鼠标点击失败: {e}"))?;
+                .map_err(|e| format!("鼠标点击未成: {e}"))?;
             }
             "double_click" => {
               enigo
                 .button(Button::Left, Direction::Click)
-                .map_err(|e| format!("鼠标双击失败: {e}"))?;
+                .map_err(|e| format!("鼠标双击未成: {e}"))?;
               std::thread::sleep(Duration::from_millis(60));
               enigo
                 .button(Button::Left, Direction::Click)
-                .map_err(|e| format!("鼠标双击失败: {e}"))?;
+                .map_err(|e| format!("鼠标双击未成: {e}"))?;
             }
             "right_click" => {
               enigo
                 .button(Button::Right, Direction::Click)
-                .map_err(|e| format!("鼠标右键失败: {e}"))?;
+                .map_err(|e| format!("鼠标右键未成: {e}"))?;
             }
             "drag" => {
               enigo
                 .button(Button::Left, Direction::Press)
-                .map_err(|e| format!("拖拽按下失败: {e}"))?;
+                .map_err(|e| format!("拖拽按下未成: {e}"))?;
               let drag_res: Result<(), String> = (|| {
                 std::thread::sleep(Duration::from_millis(40));
                 enigo
                   .move_mouse(dst_x, dst_y, Coordinate::Abs)
-                  .map_err(|e| format!("拖拽移动失败: {e}"))?;
+                  .map_err(|e| format!("拖拽移动未成: {e}"))?;
                 std::thread::sleep(Duration::from_millis(40));
                 Ok(())
               })();
               let rel_res = enigo
                 .button(Button::Left, Direction::Release)
-                .map_err(|e| format!("拖拽释放失败: {e}"));
+                .map_err(|e| format!("拖拽释放未成: {e}"));
               drag_res?;
               rel_res?;
             }
             "scroll" => {
               enigo
                 .scroll(delta, Axis::Vertical)
-                .map_err(|e| format!("滚轮操作失败: {e}"))?;
+                .map_err(|e| format!("滚轮操作未成: {e}"))?;
             }
             other => return Err(format!("未知鼠标动作: {other}")),
           }
@@ -2326,10 +2326,10 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
             let char_count = text.chars().count();
             run_on_macos_main_thread(move || -> Result<DesktopToolOutput, String> {
               let mut enigo =
-                Enigo::new(&Settings::default()).map_err(|e| format!("初始化键鼠控制器失败: {e}"))?;
+                Enigo::new(&Settings::default()).map_err(|e| format!("初始化键鼠控制器未成: {e}"))?;
               enigo
                 .text(&text)
-                .map_err(|e| format!("键盘输入文本失败: {e}"))?;
+                .map_err(|e| format!("键盘输入文本未成: {e}"))?;
               Ok(DesktopToolOutput {
                 text: format!("ok: typed {char_count} chars"),
                 screenshot_jpeg_b64: None,
@@ -2357,11 +2357,11 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
             }
             run_on_macos_main_thread(move || -> Result<DesktopToolOutput, String> {
               let mut enigo =
-                Enigo::new(&Settings::default()).map_err(|e| format!("初始化键鼠控制器失败: {e}"))?;
+                Enigo::new(&Settings::default()).map_err(|e| format!("初始化键鼠控制器未成: {e}"))?;
               if parsed.len() == 1 {
                 enigo
                   .key(parsed[0], Direction::Click)
-                  .map_err(|e| format!("按键失败: {e}"))?;
+                  .map_err(|e| format!("按键未成: {e}"))?;
               } else {
                 let mut pressed = Vec::with_capacity(parsed.len().saturating_sub(1));
                 for k in &parsed[..parsed.len() - 1] {
@@ -2369,14 +2369,14 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
                     for pk in pressed.iter().rev() {
                       let _ = enigo.key(*pk, Direction::Release);
                     }
-                    return Err(format!("按下修饰键失败: {e}"));
+                    return Err(format!("按下修饰键未成: {e}"));
                   }
                   pressed.push(*k);
                 }
                 std::thread::sleep(Duration::from_millis(25));
                 let click_res = enigo
                   .key(parsed[parsed.len() - 1], Direction::Click)
-                  .map_err(|e| format!("触发主键失败: {e}"));
+                  .map_err(|e| format!("触发主键未成: {e}"));
                 std::thread::sleep(Duration::from_millis(25));
                 for k in pressed.iter().rev() {
                   let _ = enigo.key(*k, Direction::Release);
@@ -2402,7 +2402,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
         match action.as_str() {
           "read" => run_on_macos_main_thread(move || -> Result<DesktopToolOutput, String> {
             let mut cb =
-              arboard::Clipboard::new().map_err(|e| format!("访问系统剪贴板失败: {e}"))?;
+              arboard::Clipboard::new().map_err(|e| format!("访问系统剪贴板未成: {e}"))?;
             let txt = cb.get_text().unwrap_or_default();
             let clipped: String = txt.chars().take(16_384).collect();
             Ok(DesktopToolOutput {
@@ -2416,9 +2416,9 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
             let char_count = text.chars().count();
             run_on_macos_main_thread(move || -> Result<DesktopToolOutput, String> {
               let mut cb =
-                arboard::Clipboard::new().map_err(|e| format!("访问系统剪贴板失败: {e}"))?;
+                arboard::Clipboard::new().map_err(|e| format!("访问系统剪贴板未成: {e}"))?;
               cb.set_text(text)
-                .map_err(|e| format!("写入剪贴板失败: {e}"))?;
+                .map_err(|e| format!("写入剪贴板未成: {e}"))?;
               Ok(DesktopToolOutput {
                 text: format!("ok: copied {} chars", char_count),
                 screenshot_jpeg_b64: None,
@@ -2435,20 +2435,20 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
               .ok_or_else(|| "write_image 需要提供本地图片路径 path".to_string())?;
             let path = expand_user_path(raw_path);
             let dyn_img = image::open(&path)
-              .map_err(|e| format!("读取图片 {} 失败: {e}", path.display()))?;
+              .map_err(|e| format!("读取图片 {} 未成: {e}", path.display()))?;
             let rgba = dyn_img.to_rgba8();
             let (width, height) = (rgba.width() as usize, rgba.height() as usize);
             let raw_bytes = rgba.into_raw();
             let path_display = path.display().to_string();
             run_on_macos_main_thread(move || -> Result<DesktopToolOutput, String> {
               let mut cb =
-                arboard::Clipboard::new().map_err(|e| format!("访问系统剪贴板失败: {e}"))?;
+                arboard::Clipboard::new().map_err(|e| format!("访问系统剪贴板未成: {e}"))?;
               cb.set_image(arboard::ImageData {
                 width,
                 height,
                 bytes: std::borrow::Cow::Owned(raw_bytes),
               })
-              .map_err(|e| format!("写入图片到剪贴板失败: {e}"))?;
+              .map_err(|e| format!("写入图片到剪贴板未成: {e}"))?;
               Ok(DesktopToolOutput {
                 text: format!("ok: copied image {}x{} ({}) to clipboard", width, height, path_display),
                 screenshot_jpeg_b64: None,
@@ -2465,7 +2465,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
           .and_then(|v| v.as_str())
           .map(str::trim)
           .filter(|s| !s.is_empty())
-          .ok_or_else(|| "打开目标不能为空".to_string())?;
+          .ok_or_else(|| "展开目标不能为空".to_string())?;
         #[cfg(target_os = "macos")]
         {
           if !target.contains("://") && !target.starts_with('/') && !target.starts_with('~') {
@@ -2505,7 +2505,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
         } else {
           expand_user_path(target).to_string_lossy().to_string()
         };
-        open::that(&expanded).map_err(|e| format!("打开目标失败: {e}"))?;
+        open::that(&expanded).map_err(|e| format!("展开目标未成: {e}"))?;
         Ok(DesktopToolOutput {
           text: format!("ok: opened {expanded}"),
           screenshot_jpeg_b64: None,
@@ -2527,7 +2527,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
         match action {
           "list" => {
             let rd = std::fs::read_dir(&path)
-              .map_err(|e| format!("读取目录 {} 失败: {e}", path.display()))?;
+              .map_err(|e| format!("读取目录 {} 未成: {e}", path.display()))?;
             let mut entries = Vec::new();
             for entry in rd.take(100).flatten() {
               let name = entry.file_name().to_string_lossy().to_string();
@@ -2543,7 +2543,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
           }
           "read" => {
             let bytes = std::fs::read(&path)
-              .map_err(|e| format!("读取文件 {} 失败: {e}", path.display()))?;
+              .map_err(|e| format!("读取文件 {} 未成: {e}", path.display()))?;
             let slice = &bytes[..bytes.len().min(32 * 1024)];
             let mut content = String::from_utf8_lossy(slice).to_string();
             if bytes.len() > 32 * 1024 {
@@ -2561,7 +2561,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
               let _ = std::fs::create_dir_all(parent);
             }
             std::fs::write(&path, content.as_bytes())
-              .map_err(|e| format!("写入文件 {} 失败: {e}", path.display()))?;
+              .map_err(|e| format!("写入文件 {} 未成: {e}", path.display()))?;
             Ok(DesktopToolOutput {
               text: format!("ok: wrote {} bytes to {}", content.len(), path.display()),
               screenshot_jpeg_b64: None,
@@ -2588,14 +2588,14 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
         let size = meta.len();
         if size > MAX_SEND_FILE_BYTES {
           return Err(format!(
-            "文件体积 ({} MB) 超过单次发送 50MB 上限",
+            "文件体积 ({} MB) 超过单次传令 50MB 上限",
             (size / (1024 * 1024)).max(1)
           ));
         }
         let canonical = std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone());
         if let Some(reason) = detect_sensitive_file_path(&canonical) {
           return Err(format!(
-            "安全策略拒绝发送敏感凭据文件（{reason}）：{}",
+            "安全策略拒绝传令敏感凭据文件（{reason}）：{}",
             canonical.display()
           ));
         }
@@ -2627,7 +2627,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
           "size_bytes": size,
         });
         if size > 14 * 1024 * 1024 {
-          payload["remote_sync_warning"] = json!("文件超过 14MB 手机远程加密同步上限，仅桌面端本地对话可直接查看");
+          payload["remote_sync_warning"] = json!("文件超过 14MB 手机远程加密同契上限，仅桌面端本地对话可直接查看");
         }
         Ok(DesktopToolOutput {
           text: payload.to_string(),
@@ -2647,7 +2647,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
       .and_then(|v| v.as_str())
       .map(str::trim)
       .filter(|s| !s.is_empty())
-      .ok_or_else(|| "Shell 命令不能为空".to_string())?;
+      .ok_or_else(|| "Shell 敕令不能为空".to_string())?;
     let timeout_secs = args
       .get("timeout_secs")
       .and_then(|v| v.as_u64())
@@ -2680,7 +2680,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
 
     let mut child = cmd
       .spawn()
-      .map_err(|e| format!("启动终端命令失败: {e}"))?;
+      .map_err(|e| format!("启动终端敕令未成: {e}"))?;
     let stdout_pipe = child.stdout.take();
     let stderr_pipe = child.stderr.take();
     let stdout_thread = std::thread::spawn(move || {
@@ -2703,7 +2703,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
       if is_emergency_stopped() {
         let _ = child.kill();
         let _ = child.wait();
-        return Err("已触发急停，终端命令已终止".to_string());
+        return Err("已触发急停，终端敕令已终止".to_string());
       }
       if let Ok(Some(st)) = child.try_wait() {
         break st;
@@ -2711,7 +2711,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
       if std::time::Instant::now() >= deadline {
         let _ = child.kill();
         let _ = child.wait();
-        return Err(format!("命令执行超时（{timeout_secs} 秒）"));
+        return Err(format!("敕令执行超时（{timeout_secs} 秒）"));
       }
       std::thread::sleep(Duration::from_millis(80));
     };
@@ -2808,7 +2808,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
     }
     let addrs: Vec<std::net::SocketAddr> = tokio::net::lookup_host((host.as_str(), port))
       .await
-      .map_err(|e| format!("域名解析失败: {e}"))?
+      .map_err(|e| format!("域名解析未成: {e}"))?
       .collect();
     if addrs.is_empty() {
       return Err("域名解析无可用地址".to_string());
@@ -3065,7 +3065,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
       .connect_timeout(Duration::from_secs(10))
       .timeout(Duration::from_secs(18))
       .build()
-      .map_err(|e| format!("初始化后台浏览器客户端失败: {e}"))?;
+      .map_err(|e| format!("初始化后台浏览器客户端未成: {e}"))?;
 
     match action {
       "fetch" => {
@@ -3106,7 +3106,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
           }
           let hop_client = hop_builder
             .build()
-            .map_err(|e| format!("初始化后台浏览器客户端失败: {e}"))?;
+            .map_err(|e| format!("初始化后台浏览器客户端未成: {e}"))?;
           let r = hop_client
             .get(current_url.clone())
             .header(
@@ -3115,7 +3115,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
             )
             .send()
             .await
-            .map_err(|e| format!("后台访问网页失败: {e}"))?;
+            .map_err(|e| format!("后台访问网页未成: {e}"))?;
           if r.status().is_redirection() {
             let Some(loc) = r.headers().get(reqwest::header::LOCATION).and_then(|v| v.to_str().ok()) else {
               resp_opt = Some(r);
@@ -3142,9 +3142,9 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
         let body = resp
           .text()
           .await
-          .map_err(|e| format!("读取网页内容失败: {e}"))?;
+          .map_err(|e| format!("读取网页内容未成: {e}"))?;
         if !status.is_success() {
-          return Err(format!("网页返回 HTTP {status}"));
+          return Err(format!("网页回身 HTTP {status}"));
         }
         let out_json = if ctype.contains("json") || ctype.starts_with("text/plain") {
           let clipped: String = body.chars().take(12_000).collect();
@@ -3176,11 +3176,11 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
           )
           .send()
           .await
-          .map_err(|e| format!("后台搜索失败: {e}"))?;
+          .map_err(|e| format!("后台寻未成: {e}"))?;
         let body = resp
           .text()
           .await
-          .map_err(|e| format!("读取搜索结果失败: {e}"))?;
+          .map_err(|e| format!("读取寻得未成: {e}"))?;
         let results = parse_duckduckgo_results(&body);
         Ok(DesktopToolOutput {
           text: json!({ "query": query, "results": results }).to_string(),
@@ -3318,7 +3318,7 @@ $title = if ($win) {{ [string]$win.Current.Name }} else {{ '' }}
       let now = tokio::time::Instant::now();
       if now >= deadline {
         return Err(
-          "桌面控制队列等待超时（45秒），当前有其他成员正在操作电脑，请稍后重试或改派云端任务"
+          "桌面控制队列等待超时（45秒），当前有其他成员正在操作电脑，请稍后再试或改派云端任务"
             .to_string(),
         );
       }

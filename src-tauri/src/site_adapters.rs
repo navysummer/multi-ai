@@ -88,13 +88,13 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "Muse · Meta".to_string(),
       host_patterns: svec(&["muse.ai", "*.muse.ai"]),
       composer_selectors: svec(&[
-        "textarea[placeholder*=\"消息\"]",
+        "textarea[placeholder*=\"传讯\"]",
         "textarea[placeholder*=\"message\" i]",
         "textarea",
       ]),
       send_button_selectors: svec(&[
-        "button[aria-label*=\"发送\"]",
-        "button[title*=\"发送\"]",
+        "button[aria-label*=\"传令\"]",
+        "button[title*=\"传令\"]",
         "button[aria-label*=\"Send\" i]",
         "button[title*=\"Send\" i]",
         "button[type=\"submit\"]",
@@ -118,8 +118,8 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
         "已连接",
         "连接中",
         "正在连接",
-        "仍在发送中",
-        "发送中",
+        "仍在传令中",
+        "传令中",
         "努力工作中",
         "工作中",
         "努力思考中",
@@ -137,10 +137,10 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
         "生成中",
         "正在准备",
         "准备中",
-        "搜索中",
-        "正在搜索",
-        "正在搜索网页",
-        "正在联网搜索",
+        "寻觅中",
+        "正在寻",
+        "正在寻网页",
+        "正在联网寻",
         "Researching channels",
         "Researching",
         "Searching",
@@ -155,8 +155,8 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       id: "hark".to_string(),
       name: "Hark".to_string(),
       host_patterns: svec(&["app.hark.com", "*.hark.com", "hark.com"]),
-      composer_selectors: svec(&["textarea[placeholder*=\"消息\"]", "textarea"]),
-      send_button_selectors: svec(&["button[type=\"submit\"]", "button[aria-label*=\"发送\"]"]),
+      composer_selectors: svec(&["textarea[placeholder*=\"传讯\"]", "textarea"]),
+      send_button_selectors: svec(&["button[type=\"submit\"]", "button[aria-label*=\"传令\"]"]),
       stop_button_selectors: svec(&[
         "button[aria-label*=\"停止\"]",
         "button[data-testid*=\"stop\" i]",
@@ -171,11 +171,11 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       thread_url_patterns: Vec::new(),
       transient_status_words: svec(&[
         "已阅读",
-        "给 Hark 发消息",
+        "给 Hark 发传讯",
         "Hark",
-        "正在搜索网页",
-        "正在搜索",
-        "搜索中",
+        "正在寻网页",
+        "正在寻",
+        "寻觅中",
         "正在思考",
         "思考中",
       ]),
@@ -195,7 +195,7 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       send_button_selectors: svec(&[
         "button[data-testid*=\"send\" i]",
         "button[aria-label*=\"Send\" i]",
-        "button[aria-label*=\"发送\"]",
+        "button[aria-label*=\"传令\"]",
         "button[type=\"submit\"]",
       ]),
       stop_button_selectors: svec(&[
@@ -262,13 +262,13 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       composer_selectors: svec(&[
         "textarea#chat-input",
         "textarea[placeholder*=\"DeepSeek\" i]",
-        "textarea[placeholder*=\"消息\"]",
+        "textarea[placeholder*=\"传讯\"]",
         "textarea",
       ]),
       send_button_selectors: svec(&[
         "button[data-testid*=\"send\" i]",
         "button[aria-label*=\"Send\" i]",
-        "button[aria-label*=\"发送\"]",
+        "button[aria-label*=\"传令\"]",
         "div[role=\"button\"][aria-disabled]",
         "button[type=\"submit\"]",
       ]),
@@ -294,8 +294,8 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
         "思考中",
         "正在思考",
         "已深度思考",
-        "联网搜索",
-        "正在搜索",
+        "联网寻",
+        "正在寻",
         "Thinking",
         "Searching",
       ]),
@@ -316,7 +316,7 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
         "button[data-testid*=\"send\" i]",
         "button[aria-label*=\"Send\" i]",
         "button[aria-label*=\"Submit\" i]",
-        "button[aria-label*=\"发送\"]",
+        "button[aria-label*=\"传令\"]",
         "button[type=\"submit\"]",
       ]),
       stop_button_selectors: svec(&[
@@ -334,7 +334,7 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]"]),
       new_chat_url: None,
       thread_url_patterns: svec(&["/c/", "/chat/", "/i/grok"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在搜索", "DeepSearch"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在寻", "DeepSearch"]),
       chat_api_patterns: svec(&[
         "/rest/app-chat/conversations",
         "/i/api/2/grok",
@@ -355,7 +355,7 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       send_button_selectors: svec(&[
         "button[data-testid*=\"send\" i]",
         "button[aria-label*=\"Send\" i]",
-        "button[aria-label*=\"发送\"]",
+        "button[aria-label*=\"传令\"]",
         "button[type=\"submit\"]",
       ]),
       stop_button_selectors: svec(&[
@@ -377,7 +377,7 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       ]),
       new_chat_url: Some("https://app.instinct.com/".to_string()),
       thread_url_patterns: svec(&["/chat/", "/thread/", "/c/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/messages"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -394,9 +394,9 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       send_button_selectors: svec(&[
         "button.send-button",
         "button[aria-label*=\"Send\" i]",
-        "button[aria-label*=\"发送\"]",
+        "button[aria-label*=\"传令\"]",
         "button[mattooltip*=\"Send\" i]",
-        "button[mattooltip*=\"发送\"]",
+        "button[mattooltip*=\"传令\"]",
       ]),
       stop_button_selectors: svec(&[
         "button[aria-label*=\"Stop\" i]",
@@ -424,7 +424,7 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
         "思考中",
         "Thinking",
         "Searching",
-        "正在搜索",
+        "正在寻",
         "显示思路",
       ]),
       chat_api_patterns: svec(&["StreamGenerate", "/_/BardChatUi/"]),
@@ -436,14 +436,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "ChatGPT".to_string(),
       host_patterns: svec(&["chatgpt.com", "*.chatgpt.com"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://chatgpt.com/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -453,14 +453,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "Claude".to_string(),
       host_patterns: svec(&["claude.ai", "*.claude.ai"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://claude.ai/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -470,14 +470,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "Meta AI".to_string(),
       host_patterns: svec(&["meta.ai", "*.meta.ai"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://www.meta.ai/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -487,14 +487,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "Copilot".to_string(),
       host_patterns: svec(&["copilot.microsoft.com", "*.copilot.microsoft.com"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://copilot.microsoft.com/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -504,14 +504,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "Perplexity".to_string(),
       host_patterns: svec(&["perplexity.ai", "*.perplexity.ai"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://www.perplexity.ai/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -521,14 +521,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "Mistral".to_string(),
       host_patterns: svec(&["chat.mistral.ai", "*.chat.mistral.ai"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://chat.mistral.ai/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -538,14 +538,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "豆包".to_string(),
       host_patterns: svec(&["doubao.com", "*.doubao.com"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://www.doubao.com/chat/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -555,14 +555,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "千问".to_string(),
       host_patterns: svec(&["qianwen.com", "*.qianwen.com"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://www.qianwen.com/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -572,14 +572,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "元宝".to_string(),
       host_patterns: svec(&["yuanbao.tencent.com", "*.yuanbao.tencent.com"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://yuanbao.tencent.com/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -589,14 +589,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "Kimi".to_string(),
       host_patterns: svec(&["kimi.com", "*.kimi.com"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://www.kimi.com/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -606,14 +606,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "文心一言".to_string(),
       host_patterns: svec(&["yiyan.baidu.com", "*.yiyan.baidu.com"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://yiyan.baidu.com/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -623,14 +623,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "讯飞星火".to_string(),
       host_patterns: svec(&["xinghuo.xfyun.cn", "*.xinghuo.xfyun.cn"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://xinghuo.xfyun.cn/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -640,14 +640,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "智谱清言".to_string(),
       host_patterns: svec(&["chatglm.cn", "*.chatglm.cn"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://chatglm.cn/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -657,14 +657,14 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       name: "MiniMax海螺".to_string(),
       host_patterns: svec(&["hailuoai.com", "*.hailuoai.com"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
-      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"发送\"]", "button[type=\"submit\"]"]),
+      send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),
       message_list_selectors: svec(&["main", "[role=\"main\"]"]),
       assistant_message_selectors: svec(&["[data-message-author-role=\"assistant\"]", "[data-testid*=\"assistant\" i]", ".markdown"]),
       new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]", "button[aria-label*=\"新对话\"]", "a[href=\"/\"]"]),
       new_chat_url: Some("https://hailuoai.com/".to_string()),
       thread_url_patterns: svec(&["/c/", "/chat/", "/thread/", "/conversation/"]),
-      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在搜索", "生成中"]),
+      transient_status_words: svec(&["Thinking", "Searching", "思考中", "正在思考", "正在寻", "生成中"]),
       chat_api_patterns: svec(&["/api/", "/chat", "/conversation", "/completion"]),
       prefer_enter_submit: true,
       async_agent: false,
@@ -681,7 +681,7 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       send_button_selectors: svec(&[
         "button[data-testid*=\"send\" i]",
         "button[aria-label*=\"Send\" i]",
-        "button[aria-label*=\"发送\"]",
+        "button[aria-label*=\"传令\"]",
         "button[type=\"submit\"]",
       ]),
       stop_button_selectors: svec(&[
@@ -703,7 +703,7 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       new_chat_selectors: svec(&[
         "button[aria-label*=\"New chat\" i]",
         "button[aria-label*=\"新对话\"]",
-        "button[aria-label*=\"新建\"]",
+        "button[aria-label*=\"新立\"]",
       ]),
       new_chat_url: None,
       thread_url_patterns: svec(&["/c/", "/chat/", "/app/", "/s/", "cid="]),
@@ -774,7 +774,7 @@ pub fn verify_signed_adapters_with_key(
   let sig = Signature::from_bytes(&sig_arr);
   let msg = format!("{ADAPTER_SIGN_PREFIX}.{version}.{raw_payload}");
   vk.verify_strict(msg.as_bytes(), &sig)
-    .map_err(|_| "适配器签名校验失败".to_string())?;
+    .map_err(|_| "适配器签名校验未成".to_string())?;
   parse_overrides_str(raw_payload)
 }
 
@@ -798,17 +798,17 @@ fn save_remote_cache_atomic(
   app_data_dir: &Path,
   cache: &RemoteSiteAdaptersCache,
 ) -> Result<(), String> {
-  fs::create_dir_all(app_data_dir).map_err(|e| format!("创建适配器缓存目录失败: {e}"))?;
+  fs::create_dir_all(app_data_dir).map_err(|e| format!("创建适配器缓存目录未成: {e}"))?;
   let path = remote_cache_file_path(app_data_dir);
   let tmp = app_data_dir.join(format!("site_adapters.remote.{}.tmp", Uuid::new_v4().simple()));
   let payload =
-    serde_json::to_string_pretty(cache).map_err(|e| format!("序列化适配器缓存失败: {e}"))?;
+    serde_json::to_string_pretty(cache).map_err(|e| format!("序列化适配器缓存未成: {e}"))?;
   {
-    let mut f = File::create(&tmp).map_err(|e| format!("创建适配器临时缓存失败: {e}"))?;
+    let mut f = File::create(&tmp).map_err(|e| format!("创建适配器临时缓存未成: {e}"))?;
     if let Err(e) = f.write_all(payload.as_bytes()) {
       drop(f);
       let _ = fs::remove_file(&tmp);
-      return Err(format!("写入适配器临时缓存失败: {e}"));
+      return Err(format!("写入适配器临时缓存未成: {e}"));
     }
     let _ = f.sync_all();
   }
@@ -818,7 +818,7 @@ fn save_remote_cache_atomic(
   }
   if let Err(e) = fs::rename(&tmp, &path) {
     let _ = fs::remove_file(&tmp);
-    return Err(format!("替换适配器缓存失败: {e}"));
+    return Err(format!("替换适配器缓存未成: {e}"));
   }
   Ok(())
 }
@@ -882,7 +882,7 @@ fn parse_overrides_str(raw: &str) -> Result<Vec<SiteAdapterConfig>, String> {
     return Ok(Vec::new());
   }
   let val: Value =
-    serde_json::from_str(trimmed).map_err(|e| format!("站点适配 JSON 语法错误: {e}"))?;
+    serde_json::from_str(trimmed).map_err(|e| format!("站点适配 JSON 语法谬误: {e}"))?;
   let list_val = if val.is_array() {
     val
   } else if let Some(arr) = val.get("adapters").and_then(|v| v.as_array()) {
@@ -1018,21 +1018,21 @@ pub fn validate_and_save_overrides(
   let parsed = parse_overrides_str(trimmed)?;
   let path = override_file_path(app_data_dir);
   if let Some(parent) = path.parent() {
-    fs::create_dir_all(parent).map_err(|e| format!("创建配置目录失败: {e}"))?;
+    fs::create_dir_all(parent).map_err(|e| format!("创建配置目录未成: {e}"))?;
   }
   let pretty =
-    serde_json::to_vec_pretty(&parsed).map_err(|e| format!("序列化站点规则失败: {e}"))?;
+    serde_json::to_vec_pretty(&parsed).map_err(|e| format!("序列化站点规则未成: {e}"))?;
   let tmp_path = path.with_file_name(format!(".site_adapters.tmp.{}", Uuid::new_v4().simple()));
   {
-    let mut f = File::create(&tmp_path).map_err(|e| format!("创建临时规则文件失败: {e}"))?;
+    let mut f = File::create(&tmp_path).map_err(|e| format!("创建临时规则文件未成: {e}"))?;
     f.write_all(&pretty)
-      .map_err(|e| format!("写入规则文件失败: {e}"))?;
+      .map_err(|e| format!("写入规则文件未成: {e}"))?;
     f.sync_all()
-      .map_err(|e| format!("同步规则文件失败: {e}"))?;
+      .map_err(|e| format!("同契规则文件未成: {e}"))?;
   }
   fs::rename(&tmp_path, &path).map_err(|e| {
     let _ = fs::remove_file(&tmp_path);
-    format!("替换 site_adapters.json 失败: {e}")
+    format!("替换 site_adapters.json 未成: {e}")
   })?;
   Ok(get_adapters_snapshot(app_data_dir))
 }
@@ -1040,7 +1040,7 @@ pub fn validate_and_save_overrides(
 pub fn reset_overrides(app_data_dir: &Path) -> Result<SiteAdaptersSnapshot, String> {
   let path = override_file_path(app_data_dir);
   if path.exists() {
-    fs::remove_file(&path).map_err(|e| format!("删除自定义站点规则失败: {e}"))?;
+    fs::remove_file(&path).map_err(|e| format!("抹去自定义站点规则未成: {e}"))?;
   }
   Ok(get_adapters_snapshot(app_data_dir))
 }

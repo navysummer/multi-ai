@@ -228,7 +228,7 @@ pub fn select_dot_profile(
 
 /// ChatGPT 网页端 CodexRequest 现行请求头（与官方前端 X3q9.d 保持一致）。
 /// 之前误用了 Codex Desktop 的 originator / window-type，可能导致 /backend-api/tbo
-/// 被路由到不提供 Dot 路由的桌面端分支而返回 404。
+/// 被路由到不提供 Dot 路由的桌面端分支而回身 404。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DotHeaderVariant { Full, NoAccountId, NoExperimentHeaders }
 impl DotHeaderVariant {
@@ -319,13 +319,13 @@ fn dot_detail_summary(parsed: &Value, raw: &str) -> String {
 
 fn dot_diagnostic_block(method: &reqwest::Method, url: &str, status: u16, detail: &str, session: &DotSessionInfo, attempts: &[&str]) -> String {
   format!(
-    "\n--- Dot 诊断（可复制反馈）---\nrequest: {method} {url}\nstatus: {status}\nclassification: {}\ndetail: {detail}\naccount_id: {}\naccess_token: present(len={})\nplan_type: {}\nheader_variants_tried: {}\nheaders: authorization,chatgpt-account-id(full变体),oai-device-id,oai-did,oai-language,originator,x-openai-web-frontend,x-openai-codex-window-type,referer,user-agent\n---",
+    "\n--- Dot 诊断（可誊录反馈）---\nrequest: {method} {url}\nstatus: {status}\nclassification: {}\ndetail: {detail}\naccount_id: {}\naccess_token: present(len={})\nplan_type: {}\nheader_variants_tried: {}\nheaders: authorization,chatgpt-account-id(full变体),oai-device-id,oai-did,oai-language,originator,x-openai-web-frontend,x-openai-codex-window-type,referer,user-agent\n---",
     dot_classify_404(detail), dot_mask_tail(session.account_id.as_deref()), session.access_token.len(),
     session.plan_type.as_deref().unwrap_or("unknown"), attempts.join(",")
   )
 }
 
-// 降级记忆：同一账号 24h 内 404 后直接走网页；版本号变化时重新尝试原生。
+// 降级记忆：同一令牌 24h 内 404 后直接走网页；版本号变化时重新尝试原生。
 const DOT_FALLBACK_VERSION: u64 = 2;
 fn dot_fallback_file() -> PathBuf { std::env::temp_dir().join("multi-ai-dot-fallback.json") }
 fn dot_fallback_key(session: &DotSessionInfo) -> String {
@@ -372,7 +372,7 @@ async fn backend_api_json_with_not_found(
   body: Option<Value>,
   not_found_as_ok: bool,
 ) -> ProtocolOutcome<Value> {
-  // /tbo 404 变体矩阵：full → 不带 account-id → 不带实验头，定位是请求构造还是账号未开通。
+  // /tbo 404 变体矩阵：full → 不带 account-id → 不带实验头，定位是请求构造还是令牌未开通。
   let variants: &[DotHeaderVariant] = if path.starts_with("/tbo") {
     &[DotHeaderVariant::Full, DotHeaderVariant::NoAccountId, DotHeaderVariant::NoExperimentHeaders]
   } else { &[DotHeaderVariant::Full] };
@@ -387,7 +387,7 @@ async fn backend_api_json_with_not_found(
     }
   }
   if path.starts_with("/tbo") { dot_fallback_remember(session); }
-  last.unwrap_or_else(|| ProtocolOutcome::FallbackWebView("Dot 接口请求失败".to_string()))
+  last.unwrap_or_else(|| ProtocolOutcome::FallbackWebView("Dot 接口请求未成".to_string()))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -435,20 +435,20 @@ async fn backend_api_json_inner(
             Ok(r) => r,
             Err(retry_err) => {
               return ProtocolOutcome::FallbackWebView(format!(
-                "请求 Dot 接口失败: {}",
+                "请求 Dot 接口未成: {}",
                 crate::protocol_client::format_reqwest_error(&retry_err)
               ));
             }
           }
         } else {
           return ProtocolOutcome::FallbackWebView(format!(
-            "请求 Dot 接口失败: {}",
+            "请求 Dot 接口未成: {}",
             crate::protocol_client::format_reqwest_error(&first_err)
           ));
         }
       } else {
         return ProtocolOutcome::FallbackWebView(format!(
-          "请求 Dot 接口失败: {}",
+          "请求 Dot 接口未成: {}",
           crate::protocol_client::format_reqwest_error(&first_err)
         ));
       }
@@ -463,7 +463,7 @@ async fn backend_api_json_inner(
     .to_string();
   let raw = resp.text().await.unwrap_or_default();
   if is_cloudflare_html(status, &ctype, &raw) {
-    return ProtocolOutcome::FallbackWebView("Dot 接口触发风控验证，请稍后重试".to_string());
+    return ProtocolOutcome::FallbackWebView("Dot 接口触发风控验证，请稍后再试".to_string());
   }
   let parsed: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
   if status.as_u16() == 401 {
@@ -473,7 +473,7 @@ async fn backend_api_json_inner(
         .and_then(|d| d.get("message").or(Some(d)))
         .or_else(|| parsed.get("message")),
     )
-    .unwrap_or_else(|| "ChatGPT Dot 鉴权已过期，请重新登录".to_string());
+    .unwrap_or_else(|| "ChatGPT Dot 鉴权已过期，请重新入阁".to_string());
     return ProtocolOutcome::NeedsAuth(msg);
   }
   if status.as_u16() == 403 {
@@ -483,34 +483,34 @@ async fn backend_api_json_inner(
         .and_then(|d| d.get("message").or(Some(d)))
         .or_else(|| parsed.get("message")),
     )
-    .unwrap_or_else(|| "当前账号暂无 Dot 权限或需要 Plus / Pro 订阅".to_string());
+    .unwrap_or_else(|| "当前令牌暂无 Dot 权限或需要 Plus / Pro 订阅".to_string());
     return ProtocolOutcome::FallbackWebView(msg);
   }
   if status.as_u16() == 404 {
     if not_found_as_ok {
       return ProtocolOutcome::Ok(Value::Null);
     }
-    // 官方网页仍使用 /backend-api/tbo；404 通常为当前账号未开通 Dot、当前选中工作区账号不支持，
-    // 或上游接口调整。不裸报错，保留网页通道兜底并给出可操作提示。
+    // 官方网页仍使用 /backend-api/tbo；404 通常为当前令牌未开通 Dot、当前选中工作区令牌不支持，
+    // 或上游接口调整。不裸报错，保留借道兜底并给出可操作笺注。
     let detail = dot_detail_summary(&parsed, &raw);
     let class = dot_classify_404(&detail);
     let hint = match class {
-      "account_not_enabled" => "当前账号可能未开通 Dot 或订阅不支持",
-      "workspace_unsupported" => "当前工作区账号不支持 Dot，请切换个人账号",
-      "route_not_found" => "接口路由未找到，可能账号未开通 Dot 或上游调整",
+      "account_not_enabled" => "当前令牌可能未开通 Dot 或订阅不支持",
+      "workspace_unsupported" => "当前工作区令牌不支持 Dot，请切换个人令牌",
+      "route_not_found" => "接口路由未找到，可能令牌未开通 Dot 或上游调整",
       _ => "原因待诊断",
     };
     return ProtocolOutcome::FallbackWebView(format!(
-      "Dot 原生接口 {path} 暂不可用（HTTP 404，{hint}），已自动切换为网页通道，请继续在网页中操作。{}",
+      "Dot 原生接口 {path} 暂不可用（HTTP 404，{hint}），已自动切换为借道，请继续在网页中操作。{}",
       dot_diagnostic_block(&method, &url, 404, &detail, session, tried)
     ));
   }
   if !status.is_success() {
     let snip: String = raw.trim().chars().take(180).collect();
     let msg = if snip.is_empty() {
-      format!("Dot 接口 {path} 返回 HTTP {}", status.as_u16())
+      format!("Dot 接口 {path} 回身 HTTP {}", status.as_u16())
     } else {
-      format!("Dot 接口 {path} 返回 HTTP {}: {snip}", status.as_u16())
+      format!("Dot 接口 {path} 回身 HTTP {}: {snip}", status.as_u16())
     };
     return ProtocolOutcome::FallbackWebView(msg);
   }
@@ -551,7 +551,7 @@ async fn fetch_dot_profiles(
   let mut cursor: Option<String> = None;
   for _page in 0..DOT_TBO_MAX_PAGES {
     let path = dot_tbo_list_path(cursor.as_deref());
-    // 账号尚未创建 Dot 时官方网页同样可能先返回 404，交由后续 POST /tbo 创建流程处理。
+    // 令牌尚未创建 Dot 时官方网页同样可能先回身 404，交由后续 POST /tbo 创建流程处理。
     let val = match backend_api_json_with_not_found(
       client,
       proxy_url,
@@ -563,7 +563,7 @@ async fn fetch_dot_profiles(
     )
     .await
     {
-      ProtocolOutcome::Ok(v) => { if v.is_null() { dot_store_get_diagnostic(format!("GET {} 返回 404（已尝试全部请求变体）", path)); } v }
+      ProtocolOutcome::Ok(v) => { if v.is_null() { dot_store_get_diagnostic(format!("GET {} 回身 404（已尝试全部请求变体）", path)); } v }
       ProtocolOutcome::NeedsAuth(m) => return ProtocolOutcome::NeedsAuth(m),
       ProtocolOutcome::FallbackWebView(m) => return ProtocolOutcome::FallbackWebView(m),
       ProtocolOutcome::NeedsApproval { .. } => unreachable!(),
@@ -610,7 +610,7 @@ async fn create_dot_profile(
   };
   match parse_single_dot_profile(&val) {
     Some(p) => ProtocolOutcome::Ok(p),
-    None => ProtocolOutcome::FallbackWebView("创建 Dot 助手后未返回有效配置".to_string()),
+    None => ProtocolOutcome::FallbackWebView("创建 Dot 助手后未回身有效配置".to_string()),
   }
 }
 
@@ -1202,12 +1202,12 @@ fn build_no_redirect_http_client(
   if let Some(upstream) = proxy_url {
     let effective = crate::proxy_bridge::resolve_local_http_proxy(upstream)?;
     let proxy = reqwest::Proxy::all(effective.as_str())
-      .map_err(|e| format!("构造协议代理失败: {e}"))?;
+      .map_err(|e| format!("构造协议代理未成: {e}"))?;
     builder = builder.proxy(proxy);
   }
   builder
     .build()
-    .map_err(|e| format!("初始化下载客户端失败: {e}"))
+    .map_err(|e| format!("初始化下载客户端未成: {e}"))
 }
 
 fn build_binary_backend_headers(
@@ -1284,7 +1284,7 @@ async fn fetch_dot_binary_url(
     let mut resp = req
       .send()
       .await
-      .map_err(|e| (None, format!("请求失败: {}", crate::protocol_client::format_reqwest_error(&e))))?;
+      .map_err(|e| (None, format!("请求未成: {}", crate::protocol_client::format_reqwest_error(&e))))?;
     let code = resp.status().as_u16();
     if matches!(code, 301 | 302 | 303 | 307 | 308) {
       let loc = resp
@@ -1314,7 +1314,7 @@ async fn fetch_dot_binary_url(
     while let Some(chunk) = resp
       .chunk()
       .await
-      .map_err(|e| (None, format!("读取响应流失败: {e}")))?
+      .map_err(|e| (None, format!("读取响应流未成: {e}")))?
     {
       if buf.len().saturating_add(chunk.len()) > max_bytes {
         return Err((None, "媒体体积超过上限".to_string()));
@@ -1333,15 +1333,15 @@ async fn fetch_dot_binary_url(
         if let Some(dl) = extract_download_url_from_json(&val) {
           let next = parsed
             .join(&dl)
-            .map_err(|_| (Some(code), "JSON 返回的下载地址无效".to_string()))?;
+            .map_err(|_| (Some(code), "JSON 回身的下载地址无效".to_string()))?;
           cur_url = next.to_string();
           continue;
         }
       }
-      return Err((Some(code), "返回了 JSON 而非媒体原件".to_string()));
+      return Err((Some(code), "回身了 JSON 而非媒体原件".to_string()));
     }
     if looks_like_html_or_json(&buf) {
-      return Err((Some(code), "返回了 HTML/JSON 错误页".to_string()));
+      return Err((Some(code), "回身了 HTML/JSON 谬误页".to_string()));
     }
     let mime = detect_image_mime(ctype.as_deref(), &buf)
       .map(ToString::to_string)
@@ -1469,7 +1469,7 @@ pub async fn download_dot_media_bytes_result(
   let session = match resolve_session_info(profile_dir, proxy_url, cookie_header).await {
     ProtocolOutcome::Ok(s) => s,
     ProtocolOutcome::NeedsAuth(m) | ProtocolOutcome::FallbackWebView(m) => return Err(m),
-    ProtocolOutcome::NeedsApproval { .. } => return Err("需要人工确认".to_string()),
+    ProtocolOutcome::NeedsApproval { .. } => return Err("需要人工核准".to_string()),
   };
   let client = build_no_redirect_http_client(proxy_url, 90)?;
   let ck_opt = (!cookie_header.trim().is_empty()).then_some(cookie_header);
@@ -2105,18 +2105,18 @@ fn dot_attachment_bytes(
       .unwrap_or(b64_raw);
     base64::engine::general_purpose::STANDARD
       .decode(clean_b64)
-      .map_err(|e| format!("解析 Dot 附件 {} 失败: {e}", att.name))?
+      .map_err(|e| format!("解析 Dot 附件 {} 未成: {e}", att.name))?
   } else if let Some(ref path) = att.local_path {
     let trimmed = path.trim();
     if trimmed.is_empty() {
       return Err(format!("Dot 附件 {} 内容为空", att.name));
     }
     let meta = fs::metadata(trimmed)
-      .map_err(|e| format!("读取 Dot 附件 {} 信息失败: {e}", att.name))?;
+      .map_err(|e| format!("读取 Dot 附件 {} 信息未成: {e}", att.name))?;
     if meta.len() > DOT_MAX_UPLOAD_BYTES as u64 {
       return Err(format!("Dot 附件 {} 超过 20MB 限制", att.name));
     }
-    fs::read(trimmed).map_err(|e| format!("读取 Dot 附件 {} 失败: {e}", att.name))?
+    fs::read(trimmed).map_err(|e| format!("读取 Dot 附件 {} 未成: {e}", att.name))?
   } else {
     return Err(format!("Dot 附件 {} 内容为空", att.name));
   };
@@ -2166,7 +2166,7 @@ async fn upload_dot_room_attachments(
             Ok(r) => r,
             Err(retry_err) => {
               return ProtocolOutcome::FallbackWebView(format!(
-                "Dot 上传附件 {} 失败: {}",
+                "Dot 上传附件 {} 未成: {}",
                 att.name,
                 crate::protocol_client::format_reqwest_error(&retry_err)
               ));
@@ -2174,7 +2174,7 @@ async fn upload_dot_room_attachments(
           },
           Err(_) => {
             return ProtocolOutcome::FallbackWebView(format!(
-              "Dot 上传附件 {} 失败: {}",
+              "Dot 上传附件 {} 未成: {}",
               att.name,
               crate::protocol_client::format_reqwest_error(&first_err)
             ));
@@ -2183,7 +2183,7 @@ async fn upload_dot_room_attachments(
       }
       Err(e) => {
         return ProtocolOutcome::FallbackWebView(format!(
-          "Dot 上传附件 {} 失败: {}",
+          "Dot 上传附件 {} 未成: {}",
           att.name,
           crate::protocol_client::format_reqwest_error(&e)
         ));
@@ -2206,14 +2206,14 @@ async fn upload_dot_room_attachments(
       ));
     }
     if code == 401 || code == 403 {
-      return ProtocolOutcome::NeedsAuth(format!("ChatGPT Dot 登录已失效 (HTTP {code})"));
+      return ProtocolOutcome::NeedsAuth(format!("ChatGPT Dot 入阁已失效 (HTTP {code})"));
     }
     if !status.is_success() {
       let snip: String = raw.trim().chars().take(180).collect();
       return ProtocolOutcome::FallbackWebView(if snip.is_empty() {
-        format!("Dot 上传附件 {} 返回 HTTP {code}", att.name)
+        format!("Dot 上传附件 {} 回身 HTTP {code}", att.name)
       } else {
-        format!("Dot 上传附件 {} 返回 HTTP {code}: {snip}", att.name)
+        format!("Dot 上传附件 {} 回身 HTTP {code}: {snip}", att.name)
       });
     }
     let parsed: Value = match serde_json::from_str(&raw) {
@@ -2459,7 +2459,7 @@ async fn send_and_receive_via_messaging_room(
       }
       if let Some(tx) = progress_tx {
         if await_media && last_media.is_empty() && !last_pushed.is_empty() {
-          let _ = tx.send(format!("已收到确认回复，正在等待 Dot 生成并回传附件… ({last_pushed})"));
+          let _ = tx.send(format!("已收到核准回复，正在等待 Dot 生成并回传附件… ({last_pushed})"));
         } else if !last_media.is_empty() {
           let _ = tx.send(format!("已检测到 {} 个媒体附件，等待完成输出…", last_media.len()));
         } else if !last_pushed.is_empty() {
@@ -2560,7 +2560,7 @@ async fn send_and_receive_via_messaging_room(
     return ProtocolOutcome::Ok(build_result(last_pushed, Vec::new(), last_remote_ids, false));
   }
 
-  ProtocolOutcome::FallbackWebView("Dot 聊天房间暂未返回回复，请稍后重试".to_string())
+  ProtocolOutcome::FallbackWebView("Dot 聊天房间暂未回身回复，请稍后再试".to_string())
 }
 
 fn extract_confirmed_room_reply(
@@ -2863,11 +2863,11 @@ pub fn save_oauth_credentials(
   profile_dir: &Path,
   creds: &DotOAuthCredentials,
 ) -> Result<(), String> {
-  fs::create_dir_all(profile_dir).map_err(|e| format!("创建 Dot 凭据目录失败: {e}"))?;
+  fs::create_dir_all(profile_dir).map_err(|e| format!("创建 Dot 凭据目录未成: {e}"))?;
   let path = oauth_credentials_path(profile_dir);
   let tmp = profile_dir.join(format!("dot_oauth.{}.tmp", Uuid::new_v4().simple()));
-  let json = serde_json::to_vec_pretty(creds).map_err(|e| format!("序列化 Dot 凭据失败: {e}"))?;
-  fs::write(&tmp, &json).map_err(|e| format!("写入 Dot 凭据失败: {e}"))?;
+  let json = serde_json::to_vec_pretty(creds).map_err(|e| format!("序列化 Dot 凭据未成: {e}"))?;
+  fs::write(&tmp, &json).map_err(|e| format!("写入 Dot 凭据未成: {e}"))?;
   #[cfg(unix)]
   {
     use std::os::unix::fs::PermissionsExt;
@@ -2875,7 +2875,7 @@ pub fn save_oauth_credentials(
   }
   fs::rename(&tmp, &path).map_err(|e| {
     let _ = fs::remove_file(&tmp);
-    format!("保存 Dot 凭据失败: {e}")
+    format!("封存 Dot 凭据未成: {e}")
   })
 }
 
@@ -2938,7 +2938,7 @@ pub fn parse_manual_callback_input(raw: &str) -> Result<DotManualCallbackInput, 
         return Ok(DotManualCallbackInput::AuthCode { code: c, state });
       }
       if let Some(desc) = err_desc {
-        return Err(format!("OpenAI 授权返回错误: {desc}"));
+        return Err(format!("OpenAI 授权回身谬误: {desc}"));
       }
     }
   }
@@ -2971,9 +2971,9 @@ fn parse_token_endpoint_response(
       .unwrap_or_else(|| {
         let snip: String = body.trim().chars().take(160).collect();
         if snip.is_empty() {
-          format!("OpenAI OAuth Token 接口返回 HTTP {}", status.as_u16())
+          format!("OpenAI OAuth Token 接口回身 HTTP {}", status.as_u16())
         } else {
-          format!("OpenAI OAuth Token 接口返回 HTTP {}: {snip}", status.as_u16())
+          format!("OpenAI OAuth Token 接口回身 HTTP {}: {snip}", status.as_u16())
         }
       });
     return Err(err_msg);
@@ -3046,7 +3046,7 @@ pub async fn exchange_oauth_code(
     .body(form_body)
     .send()
     .await
-    .map_err(|e| format!("换取 OpenAI Token 失败: {e}"))?;
+    .map_err(|e| format!("换取 OpenAI Token 未成: {e}"))?;
   let status = resp.status();
   let body = resp.text().await.unwrap_or_default();
   parse_token_endpoint_response(status, &body, None)
@@ -3080,12 +3080,12 @@ pub async fn refresh_oauth_token(
     Err(first_err) if crate::protocol_client::is_retryable_transport_or_tls_error(&first_err) => {
       crate::protocol_client::evict_protocol_http_client(proxy_url);
       let fresh = crate::protocol_client::build_fresh_http1_protocol_client(proxy_url, 30)
-        .map_err(|_| format!("刷新 OpenAI Token 失败: {}", crate::protocol_client::format_reqwest_error(&first_err)))?;
+        .map_err(|_| format!("重展 OpenAI Token 未成: {}", crate::protocol_client::format_reqwest_error(&first_err)))?;
       send_token(&fresh)
         .await
-        .map_err(|e| format!("刷新 OpenAI Token 失败: {}", crate::protocol_client::format_reqwest_error(&e)))?
+        .map_err(|e| format!("重展 OpenAI Token 未成: {}", crate::protocol_client::format_reqwest_error(&e)))?
     }
-    Err(e) => return Err(format!("刷新 OpenAI Token 失败: {}", crate::protocol_client::format_reqwest_error(&e))),
+    Err(e) => return Err(format!("重展 OpenAI Token 未成: {}", crate::protocol_client::format_reqwest_error(&e))),
   };
   let status = resp.status();
   let body = resp.text().await.unwrap_or_default();
@@ -3118,7 +3118,7 @@ pub async fn resolve_session_info(
               || low.contains("token_expired")
               || low.contains("revoked");
             let looks_network = !looks_auth_rejected
-              && (low.contains("刷新 openai token 失败")
+              && (low.contains("重展 openai token 未成")
                 || low.contains("超时")
                 || low.contains("timeout")
                 || low.contains("proxy")
@@ -3132,11 +3132,11 @@ pub async fn resolve_session_info(
                 || low.contains("http 403"));
             if looks_network {
               return ProtocolOutcome::FallbackWebView(format!(
-                "OpenAI 刷新令牌网络失败，请检查代理节点: {err}"
+                "OpenAI 重展令牌网络未成，请检查代理节点: {err}"
               ));
             }
             if creds.expires_at_ms.map(|exp| exp <= now_ms()).unwrap_or(true) {
-              return ProtocolOutcome::NeedsAuth(format!("OpenAI 登录态已过期: {err}"));
+              return ProtocolOutcome::NeedsAuth(format!("OpenAI 入阁态已过期: {err}"));
             }
           }
         }
@@ -3180,7 +3180,7 @@ pub async fn resolve_session_info(
   if has_dot_auth_cookie(cookie_header) {
     return fetch_session_info(proxy_url, cookie_header).await;
   }
-  ProtocolOutcome::NeedsAuth("请点击「打开系统浏览器登录」完成 OpenAI 授权".to_string())
+  ProtocolOutcome::NeedsAuth("请点击「展开系统浏览器入阁」完成 OpenAI 授权".to_string())
 }
 
 pub fn extract_thread_id_from_url(raw_url: &str) -> Option<String> {
@@ -3649,7 +3649,7 @@ pub async fn fetch_session_info(
   cookie_header: &str,
 ) -> ProtocolOutcome<DotSessionInfo> {
   if cookie_header.trim().is_empty() {
-    return ProtocolOutcome::NeedsAuth("未读取到 ChatGPT 登录 Cookie，请先完成登录".to_string());
+    return ProtocolOutcome::NeedsAuth("未读取到 ChatGPT 入阁 Cookie，请先完成入阁".to_string());
   }
   let client = match build_protocol_http_client(proxy_url, 20) {
     Ok(c) => c,
@@ -3673,14 +3673,14 @@ pub async fn fetch_session_info(
           Ok(r) => r,
           Err(e) => {
             return ProtocolOutcome::FallbackWebView(format!(
-              "请求 ChatGPT 会话失败: {}",
+              "请求 ChatGPT 会话未成: {}",
               crate::protocol_client::format_reqwest_error(&e)
             ));
           }
         },
         Err(_) => {
           return ProtocolOutcome::FallbackWebView(format!(
-            "请求 ChatGPT 会话失败: {}",
+            "请求 ChatGPT 会话未成: {}",
             crate::protocol_client::format_reqwest_error(&first_err)
           ));
         }
@@ -3688,7 +3688,7 @@ pub async fn fetch_session_info(
     }
     Err(e) => {
       return ProtocolOutcome::FallbackWebView(format!(
-        "请求 ChatGPT 会话失败: {}",
+        "请求 ChatGPT 会话未成: {}",
         crate::protocol_client::format_reqwest_error(&e)
       ));
     }
@@ -3709,11 +3709,11 @@ pub async fn fetch_session_info(
     );
   }
   if status.as_u16() == 401 || status.as_u16() == 403 {
-    return ProtocolOutcome::NeedsAuth(format!("ChatGPT 登录已失效 (HTTP {})", status.as_u16()));
+    return ProtocolOutcome::NeedsAuth(format!("ChatGPT 入阁已失效 (HTTP {})", status.as_u16()));
   }
   if !status.is_success() {
     return ProtocolOutcome::FallbackWebView(format!(
-      "获取 ChatGPT 会话失败 (HTTP {})",
+      "获取 ChatGPT 会话未成 (HTTP {})",
       status.as_u16()
     ));
   }
@@ -3732,7 +3732,7 @@ pub async fn fetch_session_info(
     .filter(|s| !s.is_empty())
     .map(ToString::to_string);
   let Some(access_token) = access_token else {
-    return ProtocolOutcome::NeedsAuth("ChatGPT 当前未登录，请重新授权登录".to_string());
+    return ProtocolOutcome::NeedsAuth("ChatGPT 当前未入阁，请重新授权入阁".to_string());
   };
 
   let (jwt_acc, jwt_plan) = parse_jwt_auth_claims(&access_token);
@@ -3825,20 +3825,20 @@ fn map_asb_error<T>(status_code: u16, body: &Value, raw_text: &str) -> ProtocolO
     .map(ToString::to_string);
   if status_code == 401 || code == Some(16) {
     return ProtocolOutcome::NeedsAuth(
-      msg.unwrap_or_else(|| "ChatGPT Dot 鉴权已过期，请重新登录".to_string()),
+      msg.unwrap_or_else(|| "ChatGPT Dot 鉴权已过期，请重新入阁".to_string()),
     );
   }
   if status_code == 403 || code == Some(7) {
     return ProtocolOutcome::FallbackWebView(
-      msg.unwrap_or_else(|| "当前账号暂无 Dot 权限或需要 Plus / Pro 订阅".to_string()),
+      msg.unwrap_or_else(|| "当前令牌暂无 Dot 权限或需要 Plus / Pro 订阅".to_string()),
     );
   }
   let detail = msg.unwrap_or_else(|| {
     let snip: String = raw_text.trim().chars().take(180).collect();
     if snip.is_empty() {
-      format!("Dot RPC 返回 HTTP {status_code}")
+      format!("Dot RPC 回身 HTTP {status_code}")
     } else {
-      format!("Dot RPC 返回 HTTP {status_code}: {snip}")
+      format!("Dot RPC 回身 HTTP {status_code}: {snip}")
     }
   });
   ProtocolOutcome::FallbackWebView(detail)
@@ -3873,7 +3873,7 @@ async fn asb_unary_rpc(
       };
       if !should_retry {
         return ProtocolOutcome::FallbackWebView(format!(
-          "Dot {method} 请求失败: {}",
+          "Dot {method} 请求未成: {}",
           crate::protocol_client::format_reqwest_error(&first_err)
         ));
       }
@@ -3883,14 +3883,14 @@ async fn asb_unary_rpc(
           Ok(r) => r,
           Err(e) => {
             return ProtocolOutcome::FallbackWebView(format!(
-              "Dot {method} 请求失败: {}",
+              "Dot {method} 请求未成: {}",
               crate::protocol_client::format_reqwest_error(&e)
             ));
           }
         },
         Err(_) => {
           return ProtocolOutcome::FallbackWebView(format!(
-            "Dot {method} 请求失败: {}",
+            "Dot {method} 请求未成: {}",
             crate::protocol_client::format_reqwest_error(&first_err)
           ));
         }
@@ -3906,7 +3906,7 @@ async fn asb_unary_rpc(
     .to_string();
   let raw = resp.text().await.unwrap_or_default();
   if is_cloudflare_html(status, &ctype, &raw) {
-    return ProtocolOutcome::FallbackWebView("Dot 接口返回验证页，请切回网页端处理".to_string());
+    return ProtocolOutcome::FallbackWebView("Dot 接口回身验证页，请切回网页端处理".to_string());
   }
   let parsed: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
   if !status.is_success() {
@@ -4188,7 +4188,7 @@ pub fn parse_attach_ndjson_line(line: &str) -> Option<DotAttachEvent> {
         .get("error")
         .and_then(|e| e.get("message").or(Some(e)))
         .and_then(|v| v.as_str())
-        .unwrap_or("Dot 生成失败")
+        .unwrap_or("Dot 生成未成")
         .to_string();
       return Some(DotAttachEvent::Error(msg));
     }
@@ -4279,14 +4279,14 @@ async fn send_and_stream_via_asb(
           Ok(r) => r,
           Err(e) => {
             return ProtocolOutcome::FallbackWebView(format!(
-              "建立 Dot 流式订阅失败: {}",
+              "建立 Dot 流式订阅未成: {}",
               crate::protocol_client::format_reqwest_error(&e)
             ));
           }
         },
         Err(_) => {
           return ProtocolOutcome::FallbackWebView(format!(
-            "建立 Dot 流式订阅失败: {}",
+            "建立 Dot 流式订阅未成: {}",
             crate::protocol_client::format_reqwest_error(&first_err)
           ));
         }
@@ -4294,7 +4294,7 @@ async fn send_and_stream_via_asb(
     }
     Err(e) => {
       return ProtocolOutcome::FallbackWebView(format!(
-        "建立 Dot 流式订阅失败: {}",
+        "建立 Dot 流式订阅未成: {}",
         crate::protocol_client::format_reqwest_error(&e)
       ));
     }
@@ -4492,7 +4492,7 @@ async fn send_and_stream_via_asb(
   }
 
   if accumulated.trim().is_empty() {
-    return ProtocolOutcome::FallbackWebView("Dot 暂未返回有效回复，建议稍后重试".to_string());
+    return ProtocolOutcome::FallbackWebView("Dot 暂未回身有效回复，建议稍后再试".to_string());
   }
 
   ProtocolOutcome::Ok(ok_result(accumulated, true))
@@ -4516,7 +4516,7 @@ async fn send_and_stream_with_session(
   };
 
   if dot_fallback_recent(session) {
-    return ProtocolOutcome::FallbackWebView("Dot 原生接口此前返回 404（24 小时内已记住降级状态），直接使用网页通道。如已开通 Dot，请稍后重试或删除临时文件 multi-ai-dot-fallback.json 后重试。".to_string());
+    return ProtocolOutcome::FallbackWebView("Dot 原生接口此前回身 404（24 小时内已记住降级状态），直接使用借道。如已开通 Dot，请稍后再试或抹去临时文件 multi-ai-dot-fallback.json 后再试。".to_string());
   }
   match fetch_dot_profiles(&client, proxy_url, session).await {
     ProtocolOutcome::NeedsAuth(m) => return ProtocolOutcome::NeedsAuth(m),
@@ -5079,7 +5079,7 @@ mod tests {
         "id": "msg_dot_deleted",
         "deleted_at": "2026-12-04T00:00:00Z",
         "role": "assistant",
-        "content": { "text": "已删除" }
+        "content": { "text": "已抹去" }
       }),
       serde_json::json!({
         "id": "msg_dot_1",
@@ -5125,14 +5125,14 @@ mod tests {
         "created_at": "2026-12-10T07:01:03Z",
         "account_user_id": "au_dot",
         "generation": { "status": "running" },
-        "content": { "text": "第二条总结消息" }
+        "content": { "text": "第二条总结传讯" }
       }),
       serde_json::json!({
         "id": "msg_dot_1",
         "created_at": "2026-12-10T07:01:02Z",
         "account_user_id": "au_dot",
         "generation": { "status": "completed" },
-        "content": { "text": "第一条回复消息" }
+        "content": { "text": "第一条回复传讯" }
       }),
       serde_json::json!({
         "id": "msg_user",
@@ -5150,7 +5150,7 @@ mod tests {
       &dot_uids,
       &baseline,
     );
-    assert_eq!(snap_desc.text, "第一条回复消息\n\n第二条总结消息");
+    assert_eq!(snap_desc.text, "第一条回复传讯\n\n第二条总结传讯");
     assert!(snap_desc.in_progress);
     assert_eq!(snap_desc.messages.len(), 2);
     assert_eq!(snap_desc.messages[0].id, "msg_dot_1");
@@ -5378,7 +5378,7 @@ mod tests {
 
   #[test]
   fn confirmed_room_reply_handles_empty_dot_uids_missing_sent_id_and_baseline_fallback() {
-    // 1. dot_member_user_ids 为空时，无 role 的 Dot 消息不被误判为用户消息
+    // 1. dot_member_user_ids 为空时，无 role 的 Dot 传讯不被误判为用户传讯
     let empty_uids: HashSet<String> = HashSet::new();
     let dot_reply_no_role = serde_json::json!({
       "id": "msg_dot_1",

@@ -410,7 +410,7 @@
   background: var(--wx-mob-hover);
 }
 
-/* 微信移动端聊天页（单聊 & 群聊） */
+/* 微信移动端聊天页（单聊 & 会盟） */
 .wx-mobile .wx-mob-chat-header,
 .wx-mobile .wx-mob-group-header {
   background: var(--wx-mob-bar);

@@ -100,21 +100,21 @@ impl SessionManager {
         continue;
       }
       let Some(acc) = Self::find_group_member_account_locked(locked, &key) else {
-        return Err("所选账号不存在或已被移除".to_string());
+        return Err("所选令牌不存在或已被移除".to_string());
       };
       if acc.auth_state == AuthState::LoggedOut {
-        return Err(format!("账号「{}」已退出登录，不能加入群聊", acc.alias));
+        return Err(format!("令牌「{}」已出阁入阁，不能加入会盟", acc.alias));
       }
       let already_member = allowed_existing.is_some_and(|ex| ex.contains(&key));
       if !already_member && !Self::is_account_group_eligible(acc, now) {
         return Err(format!(
-          "账号「{}」尚未完成有效登录（或登录态已过期）",
+          "令牌「{}」尚未完成有效入阁（或入阁态已过期）",
           acc.alias
         ));
       }
       if let Some(role_uid) = cue_role_uid_from_key(&key) {
         if !already_member && !acc.cue_agents.iter().any(|p| p.agent_uid == role_uid) {
-          return Err(format!("账号「{}」中未找到所选 Cue 角色", acc.alias));
+          return Err(format!("令牌「{}」中未找到所选 Cue 角色", acc.alias));
         }
       }
       if crate::storage::plugin_mode_from_key(&key) == Some("agent") && !already_member {
@@ -123,7 +123,7 @@ impl SessionManager {
             || spec.info.plugin_browser.is_some_and(|b| b.allows_fingerprint())
         });
         if !supports_fp {
-          return Err(format!("账号「{}」暂不支持以 Agent 模式加入群聊", acc.alias));
+          return Err(format!("令牌「{}」暂不支持以 Agent 模式加入会盟", acc.alias));
         }
       }
       members.push(key);
@@ -133,7 +133,7 @@ impl SessionManager {
       return Err("请至少选择 1 个可用成员".to_string());
     }
     if members.len() > MAX_GROUP_MEMBERS {
-      return Err(format!("单个群聊最多支持 {} 个成员", MAX_GROUP_MEMBERS));
+      return Err(format!("单个会盟最多支持 {} 个成员", MAX_GROUP_MEMBERS));
     }
     Ok(members)
   }
@@ -142,8 +142,8 @@ impl SessionManager {
     #[cfg(desktop)]
     if let Some(main_win) = app.get_window("main") {
       let title = match group_name {
-        Some(name) if !name.trim().is_empty() => format!("{APP_TITLE} · 群聊 · {}", name.trim()),
-        _ => format!("{APP_TITLE} · 群聊"),
+        Some(name) if !name.trim().is_empty() => format!("{APP_TITLE} · 会盟 · {}", name.trim()),
+        _ => format!("{APP_TITLE} · 会盟"),
       };
       let _ = main_win.set_title(&title);
     }
@@ -498,7 +498,7 @@ impl SessionManager {
             .iter()
             .find(|g| &g.id == gid)
             .cloned()
-            .ok_or_else(|| "未找到对应的群聊".to_string())?;
+            .ok_or_else(|| "未找到对应的会盟".to_string())?;
           Some(found)
         }
         None => locked.store.group_chats.first().cloned(),
@@ -524,10 +524,10 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let clean_name = name.trim();
     if clean_name.is_empty() {
-      return Err("群聊名称不能为空".to_string());
+      return Err("会盟名称不能为空".to_string());
     }
     if clean_name.chars().count() > 32 {
-      return Err("群聊名称不能超过 32 个字".to_string());
+      return Err("会盟名称不能超过 32 个字".to_string());
     }
 
     let next_seq = self.current_seq.fetch_add(1, Ordering::SeqCst) + 1;
@@ -593,10 +593,10 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let clean_name = name.trim();
     if clean_name.is_empty() {
-      return Err("群聊名称不能为空".to_string());
+      return Err("会盟名称不能为空".to_string());
     }
     if clean_name.chars().count() > 32 {
-      return Err("群聊名称不能超过 32 个字".to_string());
+      return Err("会盟名称不能超过 32 个字".to_string());
     }
 
     let (snap, active_name) = {
@@ -606,7 +606,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "未找到对应的会盟".to_string())?;
       let existing_members = locked.store.group_chats[idx].members.clone();
       let valid_members =
         Self::normalize_group_members(&locked, members, Some(&existing_members))?;
@@ -693,7 +693,7 @@ impl SessionManager {
         continue;
       }
       if clean_skills.len() >= 30 {
-        return Err("单个群聊最多支持 30 个共享技能".to_string());
+        return Err("单个会盟最多支持 30 个共享技能".to_string());
       }
       let id = if sk.id.trim().is_empty() || seen_ids.contains(sk.id.trim()) {
         Uuid::new_v4().hyphenated().to_string()
@@ -716,7 +716,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "未找到对应的会盟".to_string())?;
     let members = locked.store.group_chats[idx].members.clone();
 
     let prev_ctx = locked.store.group_chats[idx].shared_context.clone();
@@ -823,7 +823,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "未找到对应的会盟".to_string())?;
 
     let prev = locked.store.group_chats[idx].shared_context.clone();
     let combined = if prev.trim().is_empty() {
@@ -865,7 +865,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "未找到对应的会盟".to_string())?;
       let removed = locked.store.group_chats.remove(idx);
       if let Err(err) = locked.persist_metadata() {
         locked.store.group_chats.insert(idx, removed);
@@ -1001,7 +1001,7 @@ impl SessionManager {
       .collect();
     match cfg.transport {
       crate::storage::McpTransportKind::Stdio if cfg.command.is_empty() => {
-        return Err("Stdio MCP 需要填写启动命令".to_string());
+        return Err("Stdio MCP 需要填写启动敕令".to_string());
       }
       crate::storage::McpTransportKind::Http => {
         let parsed = url::Url::parse(&cfg.url).map_err(|_| "MCP HTTP URL 格式无效".to_string())?;
@@ -1018,7 +1018,7 @@ impl SessionManager {
         list[pos] = cfg;
       } else {
         if list.len() >= 30 {
-          return Err("最多添加 30 个 MCP 扩展".to_string());
+          return Err("最多增添 30 个 MCP 扩展".to_string());
         }
         list.push(cfg);
       }
@@ -1305,7 +1305,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "未找到对应的会盟".to_string())?;
     let prev_mode = locked.store.group_chats[idx].workflow_mode;
     let prev_hops = locked.store.group_chats[idx].max_relay_hops;
     let prev_commander = locked.store.group_chats[idx].commander.clone();
@@ -1367,7 +1367,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "未找到对应的会盟".to_string())?;
     let prev_bindings = locked.store.group_chats[idx].thread_bindings.clone();
     locked.store.group_chats[idx]
       .thread_bindings
@@ -1423,7 +1423,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "未找到对应的会盟".to_string())?;
     let prev = std::mem::take(&mut locked.store.group_chats[idx].messages);
     if let Err(err) = locked.persist_metadata() {
       locked.store.group_chats[idx].messages = prev;
@@ -1460,7 +1460,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "未找到对应的会盟".to_string())?;
     if locked.store.group_chats[idx].messages.iter().any(|m| {
       matches!(
         m.status,
@@ -1571,7 +1571,7 @@ impl SessionManager {
 
     if channel_members.is_empty() {
       return Err(format!(
-        "渠道「{channel_label}」下暂无可用且未登录失效的成员"
+        "渠道「{channel_label}」下暂无可用且未入阁失效的成员"
       ));
     }
 
@@ -1655,7 +1655,7 @@ impl SessionManager {
 
     if usable.is_empty() {
       return Err(format!(
-        "渠道「{channel_label}」下所有账号额度已耗尽或待授权，请切换其他渠道或处理授权"
+        "渠道「{channel_label}」下所有令牌灵力已耗尽或待授权，请切换其他渠道或处理授权"
       ));
     }
 
@@ -1738,7 +1738,7 @@ impl SessionManager {
     };
 
     if has_inline_mentions && explicit_targets.is_empty() {
-      return Err("指定的 @成员当前未登录或不可用，请重新选择".to_string());
+      return Err("指定的 @成员当前未入阁或不可用，请重新选择".to_string());
     }
 
     let mut parsed_channels: Vec<ProviderId> = Vec::new();
@@ -1778,7 +1778,7 @@ impl SessionManager {
 
     if explicit_targets.is_empty() && auto_targets.is_empty() {
       if !requested_keys.is_empty() {
-        return Err("指定的 @成员当前未登录或不可用，请重新选择".to_string());
+        return Err("指定的 @成员当前未入阁或不可用，请重新选择".to_string());
       }
       let group = locked
         .store
@@ -1860,10 +1860,10 @@ impl SessionManager {
         }
       }
       if trimmed.is_empty() && atts.is_empty() {
-        return Err("发送内容不能为空".to_string());
+        return Err("传令内容不能为空".to_string());
       }
       if trimmed.chars().count() > 60000 {
-        return Err("单条群聊消息不能超过 60000 字".to_string());
+        return Err("单条会盟传讯不能超过 60000 字".to_string());
       }
       let effective_raw_content = if trimmed.is_empty() {
         "请查看并处理我上传的附件。".to_string()
@@ -1882,18 +1882,18 @@ impl SessionManager {
       let (snap, user_msg_id, workflow_mode, dispatch_jobs) = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，请先处理冲突后再发消息".to_string());
+          return Err("存在 UUID 归属冲突，请先处理冲突后再发传讯".to_string());
         }
         let g_idx = locked
           .store
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "未找到对应的会盟".to_string())?;
 
         let eligible_members = Self::collect_group_eligible_members_locked(&locked, g_idx);
         if eligible_members.is_empty() {
-          return Err("没有可接收消息的可用成员（请检查成员登录或配置状态）".to_string());
+          return Err("没有可接收传讯的可用成员（请检查成员入阁或配置状态）".to_string());
         }
 
         let ts = now_ms();
@@ -1927,7 +1927,7 @@ impl SessionManager {
             .first()
             .map(|st| st.member.clone())
             .filter(|m| eligible_members.iter().any(|(em, _)| em == m))
-            .ok_or_else(|| "接力模板第 1 步成员当前不可用或已离开群聊，请检查登录状态或更新模板".to_string())?;
+            .ok_or_else(|| "接力模板第 1 步成员当前不可用或已离开会盟，请检查入阁状态或更新模板".to_string())?;
           Some(vec![step0_member])
         } else {
           target_members
@@ -2497,7 +2497,7 @@ impl SessionManager {
         continue;
       };
       let text = Self::completed_group_reply_text(group, message)
-        .ok_or_else(|| "本轮仍有成员在执行或待确认，请处理后再汇总".to_string())?;
+        .ok_or_else(|| "本轮仍有成员在执行或待核准，请处理后再汇总".to_string())?;
       let result = if message.status == GroupReplyStatus::Done {
         Ok(text)
       } else {
@@ -2526,7 +2526,7 @@ impl SessionManager {
         return Err("存在 UUID 归属冲突，请先处理冲突后再继续指挥".to_string());
       }
       let group = locked.store.group_chats.iter().find(|group| group.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "未找到对应的会盟".to_string())?;
       let message = group.messages.iter().find(|message| message.id == msg_id)
         .ok_or_else(|| "未找到原任务".to_string())?;
       let (task, member) = message.task.as_deref().zip(message.sender.as_ref())
@@ -2740,7 +2740,7 @@ impl SessionManager {
     let recovery = {
       let locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() {
-        return Err("存在 UUID 归属冲突，请先处理冲突后再同步".to_string());
+        return Err("存在 UUID 归属冲突，请先处理冲突后再同契".to_string());
       }
       locked.store.group_chats.iter().find(|group| group.id == group_id)
         .and_then(|group| group.messages.iter().find(|message| message.id == msg_id))
@@ -2760,13 +2760,13 @@ impl SessionManager {
       return Ok(None);
     };
     let Some(receipt) = task.dot_receipt.as_ref() else {
-      return Err("原请求可能已提交，请先在原会话确认执行结果".to_string());
+      return Err("原请求可能已提交，请先在原会话核准执行结果".to_string());
     };
     let base_key = base_account_key(&member);
     let proxy = {
       let locked = self.inner.lock().await;
       let account = Self::find_group_member_account_locked(&locked, &member)
-        .ok_or_else(|| "找不到原任务账号".to_string())?;
+        .ok_or_else(|| "找不到原任务令牌".to_string())?;
       Self::resolve_account_effective_proxy(&locked.store, account)?
     };
     let cookie = self.read_protocol_cookie_header_for_key(app, &base_key).await.unwrap_or_default();
@@ -2774,16 +2774,16 @@ impl SessionManager {
       &app_data_dir.join("profiles").join(&base_key.uuid), proxy.as_ref(), &cookie, receipt, true,
     ).await;
     let crate::protocol_client::ProtocolOutcome::Ok(response) = response else {
-      return Err("暂时无法核对原请求，请稍后重试".to_string());
+      return Err("暂时无法核对原请求，请稍后再试".to_string());
     };
     if response.in_progress || response.text.trim().is_empty()
       || (task.await_dispatch && !crate::group_orchestrator::has_complete_dispatch(&response.text))
     {
-      return Err("原请求尚未返回完整结果，请稍后再同步".to_string());
+      return Err("原请求尚未回身完整结果，请稍后再同契".to_string());
     }
     let text = Self::clean_extracted_reply_text(&response.text);
     if text.trim().is_empty() {
-      return Err("原请求尚未返回完整结果，请稍后再同步".to_string());
+      return Err("原请求尚未回身完整结果，请稍后再同契".to_string());
     }
     let hop_depth = {
       let mut locked = self.inner.lock().await;
@@ -2801,7 +2801,7 @@ impl SessionManager {
       if response.messages.len() == 1 {
         message.remote_id = Some(response.messages[0].id.clone());
       }
-      if message.stage_label.as_deref() == Some("断连自动同步中…") {
+      if message.stage_label.as_deref() == Some("断连自动同契中…") {
         message.stage_label = None;
       }
       message.status = GroupReplyStatus::Streaming;
@@ -2842,19 +2842,19 @@ impl SessionManager {
       let (snap, member_key, task, hop_depth, auto_ch, run_msg_id) = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，请先处理冲突后再重试".to_string());
+          return Err("存在 UUID 归属冲突，请先处理冲突后再再试".to_string());
         }
         let g_idx = locked
           .store
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "未找到对应的会盟".to_string())?;
         let msg_idx = locked.store.group_chats[g_idx]
           .messages
           .iter()
           .position(|m| m.id == msg_id && m.role == "assistant")
-          .ok_or_else(|| "未找到可重试的回复消息".to_string())?;
+          .ok_or_else(|| "未找到可再试的回复传讯".to_string())?;
 
         let target_msg = &locked.store.group_chats[g_idx].messages[msg_idx];
         let summarize_again = target_msg.status == GroupReplyStatus::Done
@@ -2867,15 +2867,15 @@ impl SessionManager {
             GroupReplyStatus::Error | GroupReplyStatus::NeedsAuth | GroupReplyStatus::Reconciling
           )
         {
-          return Err("仅支持重试失败的任务或重新汇总".to_string());
+          return Err("仅支持再试未成的任务或重新汇总".to_string());
         }
         if !force_retry && target_msg.task.as_ref().is_some_and(|task| task.submission_unconfirmed) {
-          return Err("原请求可能已提交，请先在原会话确认执行结果".to_string());
+          return Err("原请求可能已提交，请先在原会话核准执行结果".to_string());
         }
         let member_key = target_msg
           .sender
           .clone()
-          .ok_or_else(|| "找不到该消息对应的成员".to_string())?;
+          .ok_or_else(|| "找不到该传讯对应的成员".to_string())?;
         let hop_depth = target_msg.hop_depth;
         let auto_ch = target_msg
           .auto_routed_channel
@@ -2895,7 +2895,7 @@ impl SessionManager {
           })
         };
         if !member_available {
-          return Err("该成员当前未登录或配置不可用，请先检查成员状态".to_string());
+          return Err("该成员当前未入阁或配置不可用，请先检查成员状态".to_string());
         }
 
         let group = &locked.store.group_chats[g_idx];
@@ -2907,7 +2907,7 @@ impl SessionManager {
           }
           let parent = group.messages[..msg_idx].iter().rev().find(|message| message.role == "user")
             .filter(|message| message.targets.is_empty() || message.targets.contains(&member_key) || force_retry)
-            .ok_or_else(|| "找不到对应的原始提问消息，请重新发送".to_string())?;
+            .ok_or_else(|| "找不到对应的原始提问传讯，请重新传令".to_string())?;
           let prompt = if parent.content.trim().is_empty() {
             "请查看并处理我上传的附件。"
           } else {
@@ -2997,7 +2997,7 @@ impl SessionManager {
         let prev_approval = msg_mut.pending_approval.take();
         let prev_task = msg_mut.task.replace(Box::new(task.clone()));
         let prev_stage_label = msg_mut.stage_label.clone();
-        if msg_mut.stage_label.as_deref() == Some("断连自动同步中…") {
+        if msg_mut.stage_label.as_deref() == Some("断连自动同契中…") {
           msg_mut.stage_label = None;
         }
         msg_mut.status = GroupReplyStatus::Queued;
@@ -3124,7 +3124,7 @@ impl SessionManager {
     };
     if is_dot_reply {
       return self.recover_unconfirmed_group_reply(app, &group_id, &msg_id).await?
-        .ok_or_else(|| "当前消息没有待同步的 Dot 请求".to_string());
+        .ok_or_else(|| "当前传讯没有待同契的 Dot 请求".to_string());
     }
     let muse_sync_ctx = {
       let mut locked = self.inner.lock().await;
@@ -3155,13 +3155,13 @@ impl SessionManager {
         });
       if let Some((member_key, previous_status, bound_url)) = candidate {
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，请先处理冲突后再同步".to_string());
+          return Err("存在 UUID 归属冲突，请先处理冲突后再同契".to_string());
         }
         let acc = Self::find_group_member_account_locked(&locked, &member_key)
-          .ok_or_else(|| "未找到该成员对应的账号记录".to_string())?
+          .ok_or_else(|| "未找到该成员对应的令牌记录".to_string())?
           .clone();
         if acc.auth_state == AuthState::LoggedOut {
-          return Err("该成员当前未登录，请先完成登录授权".to_string());
+          return Err("该成员当前未入阁，请先完成入阁授权".to_string());
         }
         let proxy_url = Self::resolve_account_effective_proxy(&locked.store, &acc)?;
         let app_data_dir = locked.app_data_dir.clone();
@@ -3183,11 +3183,11 @@ impl SessionManager {
         previous_status,
         GroupReplyStatus::Queued | GroupReplyStatus::Sending | GroupReplyStatus::Streaming
       ) {
-        return Err("该消息仍在生成中，请稍候".to_string());
+        return Err("该传讯仍在生成中，请稍候".to_string());
       }
       let _member_guard = member_lock
         .try_lock()
-        .map_err(|_| "该成员正在处理其他任务，请稍后再同步".to_string())?;
+        .map_err(|_| "该成员正在处理其他任务，请稍后再同契".to_string())?;
       let base_key = base_account_key(&member_key);
       let is_xiaodou = member_key.provider_id.is_xiaodou();
       let cookie_header = if is_xiaodou {
@@ -3203,9 +3203,9 @@ impl SessionManager {
       };
       if cookie_header.trim().is_empty() {
         return Err(if is_xiaodou {
-          "未读取到小豆登录 Cookie，请先检查账号登录状态".to_string()
+          "未读取到小豆入阁 Cookie，请先检查令牌入阁状态".to_string()
         } else {
-          "未读取到 Muse 登录 Cookie，请先检查账号登录状态".to_string()
+          "未读取到 Muse 入阁 Cookie，请先检查令牌入阁状态".to_string()
         });
       }
       let outcome = if is_xiaodou {
@@ -3246,7 +3246,7 @@ impl SessionManager {
               .find(|g| g.id == group_id)
               .and_then(|g| g.messages.iter_mut().find(|m| m.id == msg_id))
             {
-              if m.stage_label.as_deref() == Some("断连自动同步中…") {
+              if m.stage_label.as_deref() == Some("断连自动同契中…") {
                 m.stage_label = None;
               }
             }
@@ -3286,7 +3286,7 @@ impl SessionManager {
           };
           let final_text = reply.text.trim().to_string();
           if final_text.is_empty() && !has_media {
-            return Err("Muse 服务端暂未生成可同步的回复内容".to_string());
+            return Err("Muse 服务端暂未生成可同契的回复内容".to_string());
           }
           {
             let mut locked = self.inner.lock().await;
@@ -3297,12 +3297,12 @@ impl SessionManager {
               .find(|g| g.id == group_id)
               .and_then(|g| g.messages.iter_mut().find(|m| m.id == msg_id))
             else {
-              return Err("未找到可同步的回复消息".to_string());
+              return Err("未找到可同契的回复传讯".to_string());
             };
             if m.status != previous_status || m.error.as_deref() == Some("已手动停止接力") {
-              return Err("任务状态已更新，请刷新后再同步".to_string());
+              return Err("任务状态已更新，请重展后再同契".to_string());
             }
-            if m.stage_label.as_deref() == Some("断连自动同步中…") {
+            if m.stage_label.as_deref() == Some("断连自动同契中…") {
               m.stage_label = None;
             }
           }
@@ -3341,7 +3341,7 @@ impl SessionManager {
     #[cfg(not(desktop))]
     {
       let _ = (app, group_id, msg_id);
-      Err("群聊功能暂仅支持桌面端".to_string())
+      Err("会盟功能暂仅支持桌面端".to_string())
     }
 
     #[cfg(desktop)]
@@ -3349,52 +3349,52 @@ impl SessionManager {
       let (member_key, prompt, match_original, app_data_dir, previous_status, member_lock) = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，请先处理冲突后再同步".to_string());
+          return Err("存在 UUID 归属冲突，请先处理冲突后再同契".to_string());
         }
         let g_idx = locked
           .store
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "未找到对应的会盟".to_string())?;
         let msg_idx = locked.store.group_chats[g_idx]
           .messages
           .iter()
           .position(|m| m.id == msg_id && m.role == "assistant")
-          .ok_or_else(|| "未找到可同步的回复消息".to_string())?;
+          .ok_or_else(|| "未找到可同契的回复传讯".to_string())?;
 
         let target_msg = &locked.store.group_chats[g_idx].messages[msg_idx];
         if matches!(
           target_msg.status,
           GroupReplyStatus::Queued | GroupReplyStatus::Sending | GroupReplyStatus::Streaming
         ) {
-          return Err("该消息仍在生成中，请稍候".to_string());
+          return Err("该传讯仍在生成中，请稍候".to_string());
         }
         let member_key = target_msg
           .sender
           .clone()
-          .ok_or_else(|| "找不到该消息对应的成员".to_string())?;
+          .ok_or_else(|| "找不到该传讯对应的成员".to_string())?;
         if member_key.provider_id.is_external() {
-          return Err("API/CLI 成员不支持从页面同步，请使用重试".to_string());
+          return Err("API/CLI 成员不支持从页面同契，请使用再试".to_string());
         }
         if member_key.provider_id.is_cue() {
-          return Err("Cue 使用原生协议通道，请直接点击「重试」".to_string());
+          return Err("Cue 使用本源法门通道，请直接点击「再试」".to_string());
         }
         let member_available = Self::find_group_member_account_locked(&locked, &member_key).is_some_and(|acc| {
           acc.auth_state != AuthState::LoggedOut
             && resolve_provider(&acc.provider_id).is_some_and(|s| s.info.enabled)
         });
         if !member_available {
-          return Err("该成员当前未登录或配置不可用，请先检查成员状态".to_string());
+          return Err("该成员当前未入阁或配置不可用，请先检查成员状态".to_string());
         }
         let match_original = target_msg.task.as_ref().is_some_and(|task| task.submission_unconfirmed);
         let prompt = if match_original {
           target_msg.task.as_ref().and_then(|task| task.submitted_prompt.clone())
-            .ok_or_else(|| "原请求可能已提交，请先在原会话确认执行结果".to_string())?
+            .ok_or_else(|| "原请求可能已提交，请先在原会话核准执行结果".to_string())?
         } else if let Some(task) = target_msg.task.as_ref() {
           task.prompt.clone()
         } else if member_key.provider_id.is_muse() {
-          return Err("未能确认原请求，请前往原会话查看".to_string());
+          return Err("未能核准原请求，请前往原会话查看".to_string());
         } else {
           locked.store.group_chats[g_idx].messages[..msg_idx].iter().rev()
             .find(|m| m.role == "user" && !m.content.trim().is_empty())
@@ -3407,7 +3407,7 @@ impl SessionManager {
       };
 
       let _member_guard = member_lock.try_lock()
-        .map_err(|_| "该成员正在处理其他任务，请稍后再同步".to_string())?;
+        .map_err(|_| "该成员正在处理其他任务，请稍后再同契".to_string())?;
       let (wv, _) = self
         .ensure_group_member_webview_ready(app, &member_key)
         .await?;
@@ -3424,7 +3424,7 @@ impl SessionManager {
       let sync_js = build_group_sync_latest_js(&adapter, &prompt, match_original || member_key.provider_id.is_muse());
       let res = Self::eval_json_callback(&wv, &sync_js)
         .await
-        .ok_or_else(|| "读取该账号页面内容超时，请前往原生页面确认后重试".to_string())?;
+        .ok_or_else(|| "读取该令牌页面内容超时，请前往原生页面核准后再试".to_string())?;
       let raw_text = res
         .get("text")
         .and_then(|v| v.as_str())
@@ -3442,7 +3442,7 @@ impl SessionManager {
           .get("error")
           .and_then(|v| v.as_str())
           .filter(|s| !s.trim().is_empty())
-          .unwrap_or("暂未从该账号原生页面读取到有效回复，请前往页面确认后再同步");
+          .unwrap_or("暂未从该令牌原生页面读取到有效回复，请前往页面核准后再同契");
         return Err(err_hint.to_string());
       }
 
@@ -3453,17 +3453,17 @@ impl SessionManager {
           .group_chats
           .iter_mut()
           .find(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "未找到对应的会盟".to_string())?;
         let m = g
           .messages
           .iter_mut()
           .find(|m| m.id == msg_id && m.role == "assistant")
-          .ok_or_else(|| "未找到可同步的回复消息".to_string())?;
+          .ok_or_else(|| "未找到可同契的回复传讯".to_string())?;
         if m.status != previous_status || m.sender.as_ref() != Some(&member_key)
           || (match_original && m.task.as_ref().and_then(|task| task.submitted_prompt.as_deref()) != Some(&prompt))
           || (!match_original && member_key.provider_id.is_muse() && m.task.as_ref().map(|task| &task.prompt) != Some(&prompt))
         {
-          return Err("任务状态已更新，请刷新后再同步".to_string());
+          return Err("任务状态已更新，请重展后再同契".to_string());
         }
         if previous_status != GroupReplyStatus::Done {
           m.status = GroupReplyStatus::Streaming;
@@ -3590,11 +3590,11 @@ impl SessionManager {
           .filter(|s| !s.trim().is_empty())
           .unwrap_or_else(|| {
             self.notification_text(
-              "需要授权或输入确认信息以继续",
+              "需要授权或输入核准信息以继续",
               "Approval or additional information is required.",
             ).to_string()
           });
-        let status = self.notification_text("（待确认）", " (approval required)");
+        let status = self.notification_text("（待核准）", " (approval required)");
         Some((format!("{group_name} · {}{status}", m.sender_name), body))
       } else if prev_status != GroupReplyStatus::Done
         && status == GroupReplyStatus::Done
@@ -3706,9 +3706,9 @@ impl SessionManager {
     let (account, pending_view) = {
       let locked = self.inner.lock().await;
       let account = Self::find_group_member_account_locked(&locked, key)
-        .ok_or_else(|| "账号不存在或已被移除".to_string())?;
+        .ok_or_else(|| "令牌不存在或已被移除".to_string())?;
       if account.auth_state == AuthState::LoggedOut {
-        return Err("该账号当前处于未登录状态，请先前往登录".to_string());
+        return Err("该令牌当前处于未入阁状态，请先前往入阁".to_string());
       }
       let pending_view = locked.warm_pool.get(key).map(|entry| {
         (entry.view_instance_id, entry.readiness.subscribe())
@@ -3719,7 +3719,7 @@ impl SessionManager {
     let (view_id, mut readiness) = match pending_view {
       Some(view) => view,
       None => self.prewarm_desktop_account_with_limit(app, account, true).await?
-        .ok_or_else(|| "未能启动该成员页面，请前往该账号页确认状态".to_string())?,
+        .ok_or_else(|| "未能启动该成员页面，请前往该令牌页核准状态".to_string())?,
     };
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(50);
     loop {
@@ -3727,21 +3727,21 @@ impl SessionManager {
         break;
       }
       tokio::time::timeout_at(deadline, readiness.changed()).await
-        .map_err(|_| "成员页面加载超时，请切换至该账号页确认状态".to_string())?
-        .map_err(|_| "该账号页面已关闭".to_string())?;
+        .map_err(|_| "成员页面加载超时，请切换至该令牌页核准状态".to_string())?
+        .map_err(|_| "该令牌页面已合上".to_string())?;
     }
 
     let mut locked = self.inner.lock().await;
     if Self::find_group_member_account_locked(&locked, key)
       .is_some_and(|account| account.auth_state == AuthState::LoggedOut)
     {
-      return Err("该账号未登录或会话已失效，请前往原生页面重新登录".to_string());
+      return Err("该令牌未入阁或会话已失效，请前往原生页面重新入阁".to_string());
     }
     let entry = locked.warm_pool.get_mut(key)
       .filter(|entry| entry.view_instance_id == view_id)
-      .ok_or_else(|| "该账号页面已关闭".to_string())?;
+      .ok_or_else(|| "该令牌页面已合上".to_string())?;
     let webview = app.get_webview(&entry.webview_label)
-      .ok_or_else(|| "该账号页面已关闭".to_string())?;
+      .ok_or_else(|| "该令牌页面已合上".to_string())?;
     entry.last_used_ms = now_ms();
     Ok((webview, view_id))
   }
@@ -4012,12 +4012,12 @@ impl SessionManager {
       return None;
     }
     for prefix in [
-      "我不和其他账号的助手一起协作分工，但",
-      "我不和其他账号的助手一起协作分工,",
-      "我不和其他账号的助手一起协作分工。",
-      "群聊里替某个账号发言我做不了，不过",
-      "群聊里替某个账号发言我做不了，",
-      "群聊里替某个账号发言我做不了。",
+      "我不和其他令牌的助手一起协作分工，但",
+      "我不和其他令牌的助手一起协作分工,",
+      "我不和其他令牌的助手一起协作分工。",
+      "会盟里替某个令牌发言我做不了，不过",
+      "会盟里替某个令牌发言我做不了，",
+      "会盟里替某个令牌发言我做不了。",
     ] {
       if let Some(rest) = s.strip_prefix(prefix) {
         s = rest.trim();
@@ -4026,7 +4026,7 @@ impl SessionManager {
     if s.is_empty() {
       return None;
     }
-    if s.contains("不能当别的应用里的群聊指挥官") || s.contains("群聊指挥官或背后的模型") {
+    if s.contains("不能当别的应用里的会盟指挥官") || s.contains("会盟指挥官或背后的模型") {
       return None;
     }
     if s.contains("2项预定任务") && s.contains("查看所有预定任务") {
@@ -4046,17 +4046,17 @@ impl SessionManager {
             | "已连接"
             | "连接中"
             | "正在连接"
-            | "仍在发送中"
-            | "发送中"
+            | "仍在传令中"
+            | "传令中"
             | "努力工作中"
             | "工作中"
             | "努力思考中"
             | "正在思考"
             | "思考中"
-            | "正在搜索"
-            | "正在搜索网页"
-            | "正在联网搜索"
-            | "搜索中"
+            | "正在寻"
+            | "正在寻网页"
+            | "正在联网寻"
+            | "寻觅中"
             | "检索中"
             | "正在检索"
             | "加载中"
@@ -4457,7 +4457,7 @@ impl SessionManager {
       Some(if is_hark {
         format!("引用内容（{speaker}）：\n{text}")
       } else {
-        format!("[引用消息（{speaker}）]\n{text}")
+        format!("[引用传讯（{speaker}）]\n{text}")
       })
     });
 
@@ -4879,7 +4879,7 @@ impl SessionManager {
         .join("、");
       if !other_names.is_empty() {
         let instruction = format!(
-          "如需接力或退回修改给其他成员，请在回答末尾原样附上完整 @标记（可选：{other_names}，同名成员需保留括号后缀）；若完成或交接且有产出文件/截图/链接，请另起一行标注 `交付物: 路径或链接`；重要：若仅为确认收到、等待结果或无新产出/新动作，严禁 @ 对方，也不要写「请回复@我」。"
+          "如需接力或退回修改给其他成员，请在回答末尾原样附上完整 @标记（可选：{other_names}，同名成员需保留括号后缀）；若完成或交接且有产出文件/截图/链接，请另起一行标注 `交付物: 路径或链接`；重要：若仅为核准收到、等待结果或无新产出/新动作，严禁 @ 对方，也不要写「请回复@我」。"
         );
         user_sections.push(if is_hark { instruction } else { format!("[接力标记说明]\n{instruction}") });
       }
@@ -4984,7 +4984,7 @@ impl SessionManager {
           .and_then(|g| g.messages.iter_mut().find(|m| m.id == msg_id))
         {
           if m.status == GroupReplyStatus::Reconciling {
-            if m.stage_label.as_deref() == Some("断连自动同步中…") {
+            if m.stage_label.as_deref() == Some("断连自动同契中…") {
               m.stage_label = None;
             }
             true
@@ -5157,10 +5157,10 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "未找到对应的会盟".to_string())?;
       let prev = locked.store.group_chats[g_idx].messages.clone();
       let Some(target_msg) = prev.iter().find(|m| m.id == msg_id) else {
-        return Err("未找到要删除的消息".to_string());
+        return Err("未找到要抹去的传讯".to_string());
       };
       if matches!(
         target_msg.status,
@@ -5170,7 +5170,7 @@ impl SessionManager {
           | GroupReplyStatus::Reconciling
           | GroupReplyStatus::WaitingApproval
       ) {
-        return Err("该消息仍在生成或同步中，请先停止后再删除".to_string());
+        return Err("该传讯仍在生成或同契中，请先停止后再抹去".to_string());
       }
       locked.store.group_chats[g_idx]
         .messages
@@ -5195,7 +5195,7 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let trimmed = new_content.trim().to_string();
     if trimmed.is_empty() {
-      return Err("编辑后的消息不能为空".to_string());
+      return Err("修撰后的传讯不能为空".to_string());
     }
     let (targets_opt, reply_to_id, prev_messages) = {
       let mut locked = self.inner.lock().await;
@@ -5204,12 +5204,12 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "未找到对应的会盟".to_string())?;
       let pos = locked.store.group_chats[g_idx]
         .messages
         .iter()
         .position(|m| m.id == msg_id && m.role == "user")
-        .ok_or_else(|| "未找到要编辑的用户消息".to_string())?;
+        .ok_or_else(|| "未找到要修撰的用户传讯".to_string())?;
       let has_running_turn = locked.store.group_chats[g_idx].messages.iter().any(|m| {
         m.role == "assistant"
           && m.task.as_ref().is_some_and(|t| t.user_msg_id == msg_id)
@@ -5223,7 +5223,7 @@ impl SessionManager {
           )
       });
       if has_running_turn {
-        return Err("该轮回复仍在生成中，请先停止后再编辑重发".to_string());
+        return Err("该轮回复仍在生成中，请先停止后再修撰重发".to_string());
       }
       let targets = locked.store.group_chats[g_idx].messages[pos].targets.clone();
       let reply_to = locked.store.group_chats[g_idx].messages[pos].reply_to_id.clone();

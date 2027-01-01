@@ -1,5 +1,5 @@
-/* 天枢阁 · 样式入口：按原 styles.css 的级联顺序导入各分层模块。
-   注意：@import 顺序不可调整，后导入的规则覆盖先导入的同优先级规则，
+/* 天枢阁 · 样式入口：按原 styles.css 的级联顺序纳录各分层模块。
+   注意：@import 顺序不可调整，后纳录的规则覆盖先纳录的同优先级规则，
    与拆分前单文件 styles.css 的级联行为完全一致。 */
 
 @import "./base.css";
@@ -13,3 +13,4 @@
 @import "./tianshuge-neutral.css";
 @import "./studio.css";
 @import "./multiscreen.css";
+@import "./guofeng.css";

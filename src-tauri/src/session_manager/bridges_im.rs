@@ -89,7 +89,7 @@ impl SessionManager {
       }
       trimmed.to_string()
     } else {
-      normalize_uuid(raw_uuid).ok_or_else(|| "无效的账号 UUID".to_string())?
+      normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?
     };
     let key = AccountKey {
       provider_id: provider_id.clone(),
@@ -115,10 +115,10 @@ impl SessionManager {
           .accounts
           .iter()
           .find(|a| a.provider_id == key.provider_id && a.uuid == key.uuid)
-          .ok_or_else(|| format!("未找到对应的 {} 账号", spec.info.short_name))?
+          .ok_or_else(|| format!("未找到对应的 {} 令牌", spec.info.short_name))?
           .clone();
         if acc.auth_state != AuthState::Authenticated {
-          return Err(format!("请先完成该 {} 账号的登录授权", spec.info.short_name));
+          return Err(format!("请先完成该 {} 令牌的入阁授权", spec.info.short_name));
         }
         let proxy_url = Self::resolve_account_effective_proxy(&locked.store, &acc)?;
         let timezone = acc.timezone.clone().or_else(|| {
@@ -196,7 +196,7 @@ impl SessionManager {
           && !crate::protocol_gemini::has_gemini_auth_cookie(&cookie_header))
     };
     if missing_auth {
-      return Err("该账号登录态缺失或已过期，请先在多AI协同中重新登录".to_string());
+      return Err("该令牌入阁态缺失或已过期，请先在多AI协同中重新入阁".to_string());
     }
 
     let outcome = tokio::select! {
@@ -330,7 +330,7 @@ impl SessionManager {
       }
       crate::protocol_client::ProtocolOutcome::FallbackWebView(msg) => Err(msg),
       crate::protocol_client::ProtocolOutcome::NeedsApproval { approval, .. } => {
-        Err(format!("服务端需要高危操作确认：{}", approval.summary))
+        Err(format!("服务端需要高危操作核准：{}", approval.summary))
       }
     }
   }
@@ -395,7 +395,7 @@ impl SessionManager {
         .spawn()
         .is_err()
       {
-        open::that_detached(&dir).map_err(|e| format!("打开扩展目录失败: {e}"))?;
+        open::that_detached(&dir).map_err(|e| format!("展开扩展目录未成: {e}"))?;
       }
     }
     #[cfg(target_os = "windows")]
@@ -405,12 +405,12 @@ impl SessionManager {
         .spawn()
         .is_err()
       {
-        open::that_detached(&dir).map_err(|e| format!("打开扩展目录失败: {e}"))?;
+        open::that_detached(&dir).map_err(|e| format!("展开扩展目录未成: {e}"))?;
       }
     }
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
-      open::that_detached(&dir).map_err(|e| format!("打开扩展目录失败: {e}"))?;
+      open::that_detached(&dir).map_err(|e| format!("展开扩展目录未成: {e}"))?;
     }
     Ok(dir.to_string_lossy().to_string())
   }
@@ -504,14 +504,14 @@ impl SessionManager {
             .find(|g| g.name.to_ascii_lowercase().contains(&needle))
         })
         .map(|g| (g.id.clone(), g.name.clone()))
-        .ok_or_else(|| format!("未找到包含「{}」的群聊", keyword.trim()))?;
+        .ok_or_else(|| format!("未找到包含「{}」的会盟", keyword.trim()))?;
       let ch = locked
         .store
         .settings
         .im_channels
         .iter_mut()
         .find(|c| c.id == channel_id)
-        .ok_or_else(|| "未找到对应的消息通道".to_string())?;
+        .ok_or_else(|| "未找到对应的传讯通道".to_string())?;
       ch.target_kind = crate::storage::ImChannelTargetKind::Group;
       ch.target_group_id = Some(matched.0.clone());
       locked.persist_metadata()?;
@@ -562,7 +562,7 @@ impl SessionManager {
     let raw_kw = keyword.trim();
     let needle = raw_kw.to_ascii_lowercase();
     if needle.is_empty() {
-      return Err("请指定账号别名或平台名".to_string());
+      return Err("请指定令牌别名或平台名".to_string());
     }
     let (acc_key, display, snap) = {
       let mut locked = self.inner.lock().await;
@@ -607,7 +607,7 @@ impl SessionManager {
       let (key, display, _, _) = candidates
         .into_iter()
         .next()
-        .ok_or_else(|| format!("未找到包含「{raw_kw}」的账号"))?;
+        .ok_or_else(|| format!("未找到包含「{raw_kw}」的令牌"))?;
 
       let ch = locked
         .store
@@ -615,7 +615,7 @@ impl SessionManager {
         .im_channels
         .iter_mut()
         .find(|c| c.id == channel_id)
-        .ok_or_else(|| "未找到对应的消息通道".to_string())?;
+        .ok_or_else(|| "未找到对应的传讯通道".to_string())?;
       ch.target_kind = crate::storage::ImChannelTargetKind::Direct;
       ch.target_account = Some(key.clone());
       locked.persist_metadata()?;
@@ -637,7 +637,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .find(|g| g.id == group_id)
-      .ok_or_else(|| "目标群聊不存在".to_string())?;
+      .ok_or_else(|| "目标会盟不存在".to_string())?;
     let mut rows = Vec::with_capacity(grp.members.len());
     for (idx, mk) in grp.members.iter().enumerate() {
       let pname = if mk.provider_id.as_str() == "api" {
@@ -681,7 +681,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .find(|g| g.id == group_id)
-        .ok_or_else(|| "目标群聊不存在".to_string())?;
+        .ok_or_else(|| "目标会盟不存在".to_string())?;
       (grp.name.clone(), grp.max_relay_hops)
     };
     let snap = self
@@ -715,7 +715,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .find(|g| g.id == group_id)
-        .ok_or_else(|| "目标群聊不存在".to_string())?;
+        .ok_or_else(|| "目标会盟不存在".to_string())?;
       let mut list = Vec::with_capacity(grp.members.len());
       for (idx, mk) in grp.members.iter().enumerate() {
         let pname = resolve_provider(&mk.provider_id)
@@ -742,7 +742,7 @@ impl SessionManager {
           })
         })
     }
-    .ok_or_else(|| format!("群聊中未找到成员「{trimmed}」，发送 `/m` 可查看编号"))?
+    .ok_or_else(|| format!("会盟中未找到成员「{trimmed}」，传令 `/m` 可查看编号"))?
     .clone();
 
     let snap = self
@@ -792,17 +792,17 @@ impl SessionManager {
 
     loop {
       tokio::select! {
-        _ = &mut cancel_rx => return Err("任务已取消".to_string()),
+        _ = &mut cancel_rx => return Err("任务已作罢".to_string()),
         _ = tokio::time::sleep(std::time::Duration::from_millis(400)) => {}
       }
 
       let (has_active, any_replies, finished_replies, first_err) = {
         let locked = self.inner.lock().await;
         let Some(grp) = locked.store.group_chats.iter().find(|g| g.id == group_id) else {
-          return Err("目标群聊已被删除".to_string());
+          return Err("目标会盟已被抹去".to_string());
         };
         let Some(u_pos) = grp.messages.iter().position(|m| m.id == user_msg_id) else {
-          return Err("未找到已派发的群聊消息".to_string());
+          return Err("未找到已派发的会盟传讯".to_string());
         };
         let tail = &grp.messages[u_pos + 1..];
         let end_idx = tail
@@ -852,7 +852,7 @@ impl SessionManager {
           if let Some(err) = first_err {
             return Err(err);
           }
-          return Err("群聊成员暂未返回有效回复".to_string());
+          return Err("会盟成员暂未回身有效回复".to_string());
         }
 
         if reply_mode == crate::storage::ImChannelReplyMode::Summary {
@@ -927,7 +927,7 @@ impl SessionManager {
     if channel.enabled {
       match channel.kind {
         crate::storage::ImChannelKind::WechatIlink if channel.wechat_bot_token.is_empty() => {
-          return Err("启用微信 iLink 前请先扫码绑定登录".to_string());
+          return Err("启用微信 iLink 前请先扫码绑定入阁".to_string());
         }
         crate::storage::ImChannelKind::QqBot
           if channel.qq_app_id.is_empty() || channel.qq_client_secret.is_empty() =>
@@ -989,7 +989,7 @@ impl SessionManager {
       let before = locked.store.settings.im_channels.len();
       locked.store.settings.im_channels.retain(|c| c.id != trimmed);
       if locked.store.settings.im_channels.len() == before {
-        return Err("未找到对应的外部消息通道".to_string());
+        return Err("未找到对应的外部传讯通道".to_string());
       }
       locked.persist_metadata()?;
       self.mark_store_dirty();

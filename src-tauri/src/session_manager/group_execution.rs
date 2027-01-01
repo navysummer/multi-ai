@@ -52,7 +52,7 @@ impl SessionManager {
       let locked = self.inner.lock().await;
       match Self::find_group_member_account_locked(&locked, member_key) {
         None => Err(if cfg!(not(desktop)) {
-          SetupAbort::MobileError("未找到群聊成员账号".to_string())
+          SetupAbort::MobileError("未找到会盟成员令牌".to_string())
         } else {
           SetupAbort::Fallback
         }),
@@ -67,7 +67,7 @@ impl SessionManager {
           {
             Err(if cfg!(not(desktop)) {
               SetupAbort::MobileError(
-                "请先在设置中开启「协议直连」，移动端群聊仅支持协议直连".to_string(),
+                "请先在规制中开启「协议直连」，移动端会盟仅支持协议直连".to_string(),
               )
             } else {
               SetupAbort::Fallback
@@ -247,7 +247,7 @@ impl SessionManager {
             GroupReplyStatus::Error,
             None,
             Some(Some(
-              "消息内容为空或附件未能读取，请重新选择附件后发送".to_string(),
+              "传讯内容为空或附件未能读取，请重新选择附件后传令".to_string(),
             )),
             true,
           )
@@ -298,7 +298,7 @@ impl SessionManager {
               GroupReplyStatus::Error,
               None,
               Some(Some(format!(
-                "读取账号登录态失败（{read_err}），请点击重试"
+                "读取令牌入阁态未成（{read_err}），请点击再试"
               ))),
               true,
             )
@@ -332,21 +332,21 @@ impl SessionManager {
         || crate::agent_backend::is_plugin_protocol_capable(&member_key.provider_id)
       {
         let msg = if member_key.provider_id.is_cue() {
-          "未读取到 Cue 登录凭据，请重新授权"
+          "未读取到 Cue 入阁凭据，请重新授权"
         } else if member_key.provider_id.is_dot() {
-          "请先在 Dot 账号页完成系统浏览器 OpenAI 授权"
+          "请先在 Dot 令牌页完成系统浏览器 OpenAI 授权"
         } else if member_key.provider_id.is_plugin() {
-          "插件账号凭据缺失或不可用，请在账号页完成配置后重试"
+          "法器令牌凭据缺失或不可用，请在令牌页完成配置后再试"
         } else if member_key.provider_id.is_gemini() {
-          "缺少 Gemini 登录 Cookie（需包含 __Secure-1PSID），请在账号页导入 Cookie"
+          "缺少 Gemini 入阁 Cookie（需包含 __Secure-1PSID），请在令牌页纳录 Cookie"
         } else if member_key.provider_id.is_xiaodou() {
-          "未读取到小豆登录 Cookie，请重新登录或导入 Cookie"
+          "未读取到小豆入阁 Cookie，请重新入阁或纳录 Cookie"
         } else if member_key.provider_id.is_muse() {
-          "未读取到 Muse 登录 Cookie，请重新登录或同步登录态"
+          "未读取到 Muse 入阁 Cookie，请重新入阁或同契入阁态"
         } else if member_key.provider_id.is_hark() {
-          "未读取到 Hark 登录 Cookie，请重新登录或同步登录态"
+          "未读取到 Hark 入阁 Cookie，请重新入阁或同契入阁态"
         } else {
-          "未读取到账号登录 Cookie，请重新登录或同步登录态"
+          "未读取到令牌入阁 Cookie，请重新入阁或同契入阁态"
         };
         self
           .update_group_message_state(
@@ -458,7 +458,7 @@ impl SessionManager {
             };
             switch_count = switch_count.saturating_add(1);
             let _ = prog_tx.send(format!(
-              "当前账号{reason}，按实时额度自动切换至 {next_alias} 发送..."
+              "当前令牌{reason}，按实时灵力自动切换至 {next_alias} 传令..."
             ));
             active_muse_key = next_key;
             active_proxy_url = next_proxy;
@@ -630,7 +630,7 @@ impl SessionManager {
             ))
             .await
           } else {
-            let muse_group_title = format!("多AI协同群聊 · {group_name}");
+            let muse_group_title = format!("多AI协同会盟 · {group_name}");
             let (res, resolved_turl) = Box::pin(self.send_muse_group_protocol_with_tracking(
               &active_muse_key,
               &muse_group_title,
@@ -763,12 +763,12 @@ impl SessionManager {
         switch_count = switch_count.saturating_add(1);
         let switch_msg = match limit_kind {
           Some(crate::protocol_muse::MuseVideoLimitKind::Region) => {
-            format!("当前账号/代理地区不支持视频生成，自动切换至 {next_alias} 重试...")
+            format!("当前令牌/代理地区不支持视频生成，自动切换至 {next_alias} 再试...")
           }
           Some(crate::protocol_muse::MuseVideoLimitKind::Daily) => {
-            format!("当前账号 24h 视频额度已达上限，自动切换至 {next_alias} 重试...")
+            format!("当前令牌 24h 视频灵力已达上限，自动切换至 {next_alias} 再试...")
           }
-          _ => format!("当前账号本周视频额度已达上限，自动切换至 {next_alias} 重试..."),
+          _ => format!("当前令牌本周视频灵力已达上限，自动切换至 {next_alias} 再试..."),
         };
         let _ = prog_tx.send(switch_msg);
         active_muse_key = next_key.clone();
@@ -777,7 +777,7 @@ impl SessionManager {
         switched_from_alias = Some(orig_member_alias.clone());
         switched_to_alias = Some(next_alias);
         let _switch_channel_guard = self.acquire_account_protocol_channel(&active_muse_key).await;
-        let muse_group_title = format!("多AI协同群聊 · {group_name}");
+        let muse_group_title = format!("多AI协同会盟 · {group_name}");
         let (next_initial, next_resolved_turl) = Box::pin(self.send_muse_group_protocol_with_tracking(
           &active_muse_key,
           &muse_group_title,
@@ -836,9 +836,9 @@ impl SessionManager {
           self.update_group_message_state(
             app, group_id, msg_id, GroupReplyStatus::Error, Some(reply.text),
             Some(Some(if await_dispatch {
-              "派单超时，重试时会先同步原请求"
+              "派单超时，再试时会先同契原请求"
             } else {
-              "原请求尚未返回回复，重试时会先同步原请求"
+              "原请求尚未回身回复，再试时会先同契原请求"
             }.to_string())), true,
           ).await;
           return Some(None);
@@ -1063,7 +1063,7 @@ impl SessionManager {
               msg_id,
               GroupReplyStatus::Error,
               partial_opt,
-              Some(Some("切换后的备用账号需要网页端授权确认，请先打开该账号完成确认后重试".to_string())),
+              Some(Some("切换后的备用令牌需要网页端授权核准，请先展开该令牌完成核准后再试".to_string())),
               true,
             )
             .await;
@@ -1137,7 +1137,7 @@ impl SessionManager {
             || reason.contains("HTTP 5")
             || reason.contains("风控")
             || reason.contains("未能定位")
-            || reason.contains("流式订阅失败"));
+            || reason.contains("流式订阅未成"));
         if definite_dot_unsubmitted {
           let _ = self.store_group_submission(group_id, msg_id, None, false, None).await;
           submission_unconfirmed = false;
@@ -1534,7 +1534,7 @@ impl SessionManager {
               msg_id,
               GroupReplyStatus::Error,
               None,
-              Some(Some("Agent 群聊成员需要桌面 Pro 指纹浏览器环境".to_string())),
+              Some(Some("Agent 会盟成员需要桌面 Pro 指纹浏览器环境".to_string())),
               true,
             )
             .await;
@@ -1569,13 +1569,13 @@ impl SessionManager {
               || crate::agent_backend::is_plugin_protocol_capable(&member_key.provider_id))
           {
             let msg = if member_key.provider_id.is_cue() {
-              "Cue 原生协议调用未能启动，请检查账号凭据后重试"
+              "Cue 本源法门调用未能启动，请检查令牌凭据后再试"
             } else if member_key.provider_id.is_plugin() {
-              "插件原生协议调用未能启动，请检查插件状态与凭据后重试"
+              "法器本源法门调用未能启动，请检查法器状态与凭据后再试"
             } else if member_key.provider_id.is_gemini() {
-              "Gemini 原生协议调用未能启动，请检查 Cookie 后重试"
+              "Gemini 本源法门调用未能启动，请检查 Cookie 后再试"
             } else {
-              "小豆原生协议调用未能启动，请检查账号 Cookie 后重试"
+              "小豆本源法门调用未能启动，请检查令牌 Cookie 后再试"
             };
             self
               .update_group_message_state(
@@ -1607,7 +1607,7 @@ impl SessionManager {
                   GroupReplyStatus::Error,
                   None,
                   Some(Some(
-                    "该账号需要桌面 Pro 指纹浏览器内核才能参与群聊，请先安装并授权指纹浏览器内核"
+                    "该令牌需要桌面 Pro 指纹浏览器内核才能参与会盟，请先安装并授权指纹浏览器内核"
                       .to_string(),
                   )),
                   true,
@@ -1682,7 +1682,7 @@ impl SessionManager {
                 msg_id,
                 GroupReplyStatus::Error,
                 None,
-                Some(Some("移动端群聊仅支持协议直连成员（Muse / Hark / Cue / 小豆 / Dot）或 OpenAI API 成员，当前账号暂不支持移动端后台网页发送".to_string())),
+                Some(Some("移动端会盟仅支持协议直连成员（Muse / Hark / Cue / 小豆 / Dot）或 OpenAI API 成员，当前令牌暂不支持移动端后台网页传令".to_string())),
                 true,
               )
               .await;
@@ -2131,7 +2131,7 @@ impl SessionManager {
         document.dispatchEvent(new Event('visibilitychange'));
         window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
         const txt = (document.body && document.body.innerText) || '';
-        const connecting = /(?:正在连接|连接中|正在预热|预热中|正在启动|初始化中|Connecting|Reconnecting|Warming up|Starting|离线|重连中)/i.test(txt.slice(0, 900));
+        const connecting = /(?:正在连接|连接中|正在预热|预热中|正在启动|初始化中|Connecting|Reconnecting|Warming up|Starting|离阁|重连中)/i.test(txt.slice(0, 900));
         return JSON.stringify({ connecting });
       } catch (_) {
         return JSON.stringify({ connecting: false });
@@ -2563,7 +2563,7 @@ impl SessionManager {
           .get("error")
           .and_then(|v| v.as_str())
           .filter(|error| !error.trim().is_empty())
-          .unwrap_or("向该账号发送消息失败")
+          .unwrap_or("向该令牌传讯未成")
           .to_string();
         let final_status = if status_str == "logged_out" || status_str == "needs_auth" {
           self
@@ -2643,7 +2643,7 @@ impl SessionManager {
                 } else {
                   last_pushed_text
                 }),
-                Some(Some("页面视图已关闭或刷新，连接中断".to_string())),
+                Some(Some("页面视图已合上或重展，连接中断".to_string())),
                 true,
               )
               .await;
@@ -2686,7 +2686,7 @@ impl SessionManager {
                 msg_id,
                 GroupReplyStatus::Error,
                 Some(String::new()),
-                Some(Some("发送后页面仍在发送中未发出，请切换至该账号页面检查网络后重试".to_string())),
+                Some(Some("传令后页面仍在传令中未发出，请切换至该令牌页面检查网络后再试".to_string())),
                 true,
               )
               .await;
@@ -2817,7 +2817,7 @@ impl SessionManager {
               .and_then(|v| v.as_str())
               .map(|s| s.trim().to_string())
               .filter(|s| !s.is_empty())
-              .unwrap_or_else(|| "页面需要授权或输入确认信息以继续".to_string());
+              .unwrap_or_else(|| "页面需要授权或输入核准信息以继续".to_string());
             let mut options: Vec<DirectApprovalOption> = ap_val
               .get("options")
               .and_then(|v| v.as_array())
@@ -2897,7 +2897,7 @@ impl SessionManager {
                       msg_id,
                       GroupReplyStatus::Error,
                       None,
-                      Some(Some("已取消交互输入".to_string())),
+                      Some(Some("已作罢交互输入".to_string())),
                       true,
                     )
                     .await;
@@ -2927,7 +2927,7 @@ impl SessionManager {
                     msg_id,
                     GroupReplyStatus::Error,
                     None,
-                    Some(Some("等待交互确认超时，请重试或前往网页端处理".to_string())),
+                    Some(Some("等待交互核准超时，请再试或前往网页端处理".to_string())),
                     true,
                   )
                   .await;
@@ -2951,7 +2951,7 @@ impl SessionManager {
                 GroupReplyStatus::NeedsAuth,
                 Some(final_text),
                 Some(Some(
-                  err_opt.unwrap_or_else(|| "检测到授权确认弹窗，请前往该账号页面点击允许".to_string()),
+                  err_opt.unwrap_or_else(|| "检测到授权核准弹窗，请前往该令牌页面点击允许".to_string()),
                 )),
                 true,
               )
@@ -3001,7 +3001,7 @@ impl SessionManager {
                 return None;
               }
             }
-            let fallback_err = err_opt.unwrap_or_else(|| "发送后暂未检测到回复，正在自动同步…".to_string());
+            let fallback_err = err_opt.unwrap_or_else(|| "传令后暂未检测到回复，正在自动同契…".to_string());
             let _ = self
               .store_group_submission(group_id, msg_id, None, true, Some(&effective_prompt_text))
               .await;
@@ -3051,7 +3051,7 @@ impl SessionManager {
                 msg_id,
                 GroupReplyStatus::Error,
                 Some(final_text),
-                Some(Some(err_opt.unwrap_or_else(|| "生成回复失败".to_string()))),
+                Some(Some(err_opt.unwrap_or_else(|| "生成回复未成".to_string()))),
                 true,
               )
               .await;
@@ -3088,7 +3088,7 @@ impl SessionManager {
             msg_id,
             GroupReplyStatus::Error,
             Some(last_pushed_text),
-            Some(Some("回复尚未完成，请同步原请求".to_string())),
+            Some(Some("回复尚未完成，请同契原请求".to_string())),
             true,
           )
           .await;
@@ -3103,7 +3103,7 @@ impl SessionManager {
         msg_id,
         GroupReplyStatus::Error,
         Some(String::new()),
-        Some(Some("等待回复超时，请切换至该账号页面查看详情".to_string())),
+        Some(Some("等待回复超时，请切换至该令牌页面查看详情".to_string())),
         true,
       )
       .await;
@@ -3331,7 +3331,7 @@ impl SessionManager {
             msg_id,
             GroupReplyStatus::Error,
             Some(String::new()),
-            Some(Some(format!("启动指纹浏览器失败：{err}"))),
+            Some(Some(format!("启动指纹浏览器未成：{err}"))),
             true,
           )
           .await;
@@ -3359,7 +3359,7 @@ impl SessionManager {
               msg_id,
               GroupReplyStatus::Error,
               Some(String::new()),
-              Some(Some(format!("指纹浏览器跳转群聊会话失败：{err}"))),
+              Some(Some(format!("指纹浏览器跳转会盟会话未成：{err}"))),
               true,
             )
             .await;
@@ -3435,7 +3435,7 @@ impl SessionManager {
           msg_id,
           GroupReplyStatus::Error,
           Some(String::new()),
-          Some(Some("构建群聊上下文提示词失败，请重试".to_string())),
+          Some(Some("构建会盟上下文笺注词未成，请再试".to_string())),
           true,
         )
         .await;
@@ -3558,7 +3558,7 @@ impl SessionManager {
           msg_id,
           GroupReplyStatus::Error,
           Some(String::new()),
-          Some(Some("指纹浏览器页面未能响应发送指令，请检查容器状态后重试".to_string())),
+          Some(Some("指纹浏览器页面未能响应传令指令，请检查容器状态后再试".to_string())),
           true,
         )
         .await;
@@ -3573,7 +3573,7 @@ impl SessionManager {
       let (final_status, err_msg) = if status_str == "logged_out" || status_str == "needs_auth" {
         (
           GroupReplyStatus::NeedsAuth,
-          "请在指纹浏览器中完成该账号登录后重试".to_string(),
+          "请在指纹浏览器中完成该令牌入阁后再试".to_string(),
         )
       } else {
         (
@@ -3582,7 +3582,7 @@ impl SessionManager {
             .get("error")
             .and_then(|v| v.as_str())
             .filter(|e| !e.trim().is_empty())
-            .unwrap_or("向指纹浏览器发送消息失败")
+            .unwrap_or("向指纹浏览器传讯未成")
             .to_string(),
         )
       };
@@ -3656,7 +3656,7 @@ impl SessionManager {
               } else {
                 last_pushed_text
               }),
-              Some(Some("指纹浏览器标签页已关闭或连接中断".to_string())),
+              Some(Some("指纹浏览器标签页已合上或连接中断".to_string())),
               true,
             )
             .await;
@@ -3707,7 +3707,7 @@ impl SessionManager {
               msg_id,
               GroupReplyStatus::Error,
               Some(String::new()),
-              Some(Some("发送后页面仍在发送中未发出，请检查指纹浏览器网络后重试".to_string())),
+              Some(Some("传令后页面仍在传令中未发出，请检查指纹浏览器网络后再试".to_string())),
               true,
             )
             .await;
@@ -3848,7 +3848,7 @@ impl SessionManager {
               GroupReplyStatus::NeedsAuth,
               Some(final_text),
               Some(Some(
-                err_opt.unwrap_or_else(|| "请在指纹浏览器中完成该账号登录后重试".to_string()),
+                err_opt.unwrap_or_else(|| "请在指纹浏览器中完成该令牌入阁后再试".to_string()),
               )),
               true,
             )
@@ -3870,7 +3870,7 @@ impl SessionManager {
               msg_id,
               GroupReplyStatus::Error,
               Some(final_text),
-              Some(Some(err_opt.unwrap_or_else(|| "生成回复失败".to_string()))),
+              Some(Some(err_opt.unwrap_or_else(|| "生成回复未成".to_string()))),
               true,
             )
             .await;
@@ -4049,7 +4049,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "未找到对应的会盟".to_string())?;
       let prev_messages = locked.store.group_chats[g_idx].messages.clone();
       let prev_cards = locked.store.group_chats[g_idx].task_cards.clone();
       let ts = now_ms();
@@ -4164,7 +4164,7 @@ impl SessionManager {
     }
     let has_work_action = [
       "已完成", "已生成", "已修复", "已修改", "重做", "修改", "退回",
-      "不对", "有误", "错误", "重新", "改成", "调整", "新增", "补充",
+      "不对", "有误", "谬误", "重新", "改成", "调整", "新增", "补充",
       "问题", "缺陷", "建议", "通过", "不合格",
     ]
     .iter()
@@ -4183,7 +4183,7 @@ impl SessionManager {
     if Self::is_low_entropy_ack_reply(current_reply, current_deliverables, members)
       && chain_done_msgs.last().is_some_and(|(sender, _, _)| *sender == next_target)
     {
-      return Some("已拦截空转：双方仅确认收到，自动结束接力".to_string());
+      return Some("已拦截空转：双方仅核准收到，自动结束接力".to_string());
     }
     if current_deliverables.is_empty()
       && Self::strip_routing_mentions(current_reply, members).chars().count() <= 80
@@ -4454,9 +4454,9 @@ impl SessionManager {
               if let Some(c_idx) = card_idx {
                 let prev_card = g.task_cards[c_idx].clone();
                 let err_reason = if msg_status == GroupReplyStatus::WaitingApproval {
-                  "等待人工审批确认".to_string()
+                  "等待人工审批核准".to_string()
                 } else {
-                  msg_err.unwrap_or_else(|| "成员执行失败".to_string())
+                  msg_err.unwrap_or_else(|| "成员执行未成".to_string())
                 };
                 if has_other_active_branch {
                   if g.task_cards[c_idx].last_error.is_none() {
@@ -4724,7 +4724,7 @@ impl SessionManager {
               next_template_step = Some(Self::build_template_step_context(tpl, next_idx, false));
             } else {
               blocked_reason = Some(format!(
-                "接力模板第 {}/{} 步成员当前不可用或已离开群聊",
+                "接力模板第 {}/{} 步成员当前不可用或已离开会盟",
                 next_idx + 1,
                 tpl.steps.len()
               ));
@@ -4777,7 +4777,7 @@ impl SessionManager {
             } else if has_other_unresolved_err {
               card.status = GroupTaskCardStatus::Blocked;
               if card.last_error.is_none() {
-                card.last_error = Some("并行分支存在失败或待审批消息".to_string());
+                card.last_error = Some("并行分支存在未成或待审批传讯".to_string());
               }
             } else if is_nudge_turn {
               let explicit_done = ["已完成", "已全部完成", "任务完成", "交付完成"]

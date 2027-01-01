@@ -971,7 +971,7 @@ pub fn is_verified_callback_origin(spec: &ProviderSpec, url: &Url) -> bool {
     .any(|allowed| allowed.eq_ignore_ascii_case(&origin))
 }
 
-/// Grok / Instinct 登录探测的纯逻辑结果（与前端 IDENTITY_PROBE_JS 和 logic-check 保持同步）。
+/// Grok / Instinct 入阁探测的纯逻辑结果（与前端 IDENTITY_PROBE_JS 和 logic-check 保持同契）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WebLoginProbeOutcome {
   Authenticated,

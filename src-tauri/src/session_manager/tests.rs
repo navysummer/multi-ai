@@ -548,9 +548,9 @@
       &email_members,
     );
     assert_eq!(stripped, "帮我分析一下市面上有哪些渠道可以免费试用该模型");
-    assert_eq!(SessionManager::sanitize_history_assistant_text("仍在发送中\n空闲中"), None);
+    assert_eq!(SessionManager::sanitize_history_assistant_text("仍在传令中\n空闲中"), None);
     assert_eq!(
-      SessionManager::sanitize_history_assistant_text("我不和其他账号的助手一起协作分工，但直接找我能查资料"),
+      SessionManager::sanitize_history_assistant_text("我不和其他令牌的助手一起协作分工，但直接找我能查资料"),
       Some("直接找我能查资料".to_string())
     );
 
@@ -564,11 +564,11 @@
         .insert((group_id.clone(), k2.clone()), delivered_ids.into_iter().collect());
     }
     let (_, _, p2, fp2, _) = mgr
-      .build_turn_prompt_for_member(&group_id, &k2, 11, "msg-a-2", "msg-u-1", "继续确认", None, 0)
+      .build_turn_prompt_for_member(&group_id, &k2, 11, "msg-a-2", "msg-u-1", "继续核准", None, 0)
       .await
       .unwrap();
     assert_eq!(fp1, fp2);
-    assert_eq!(p2, "继续确认");
+    assert_eq!(p2, "继续核准");
 
     let (_, _, p3, _, _) = mgr
       .build_turn_prompt_for_member(&group_id, &k2, 22, "msg-a-2", "msg-u-1", "重连后继续", None, 0)
@@ -618,7 +618,7 @@
         11,
         "msg-a-2",
         "msg-u-1",
-        "复核备注同步",
+        "复核备注同契",
         Some("请做交叉评审"),
         0,
       )
@@ -636,7 +636,7 @@
         11,
         "msg-a-2",
         "msg-u-1",
-        "复核备注同步",
+        "复核备注同契",
         Some("请做交叉评审"),
         0,
       )
@@ -946,7 +946,7 @@
     });
     let eligible = SessionManager::collect_group_eligible_members_locked(&locked, 0);
 
-    // 首次选择剩余额度最高的 Muse-2
+    // 首次选择剩余灵力最高的 Muse-2
     let (picked1, _) = SessionManager::select_auto_channel_account_locked(
       &locked,
       "g-auto-1",
@@ -1002,7 +1002,7 @@
     .unwrap();
     assert_eq!(picked_cooldown_avoid, k2);
 
-    // 仅剩耗尽账号时返回清晰错误
+    // 仅剩耗尽令牌时回身清晰谬误
     let err = SessionManager::select_auto_channel_account_locked(
       &locked,
       "g-auto-1",
@@ -1080,7 +1080,7 @@
     let eligible = SessionManager::collect_group_eligible_members_locked(&locked, 0);
 
     // 显式点名 @Muse1 + 同时传 auto_channels=["muse", "hark"]：
-    // Muse 渠道与 @Muse1 互斥被过滤；跨渠道的 Hark 自动按最高剩余额度选中 Hark2
+    // Muse 渠道与 @Muse1 互斥被过滤；跨渠道的 Hark 自动按最高剩余灵力选中 Hark2
     let routed = SessionManager::resolve_group_dispatch_targets_locked(
       &mut locked,
       "g-mutex-1",
@@ -1299,7 +1299,7 @@
       &mut locked,
       k1.clone(),
       vid,
-      "登录态异常，请退出或清理重登",
+      "入阁态异常，请出阁或清理重登",
     )
     .expect("re-insert page error");
     let snap_logged_out = SessionManager::apply_logged_out_state_locked(&mut locked, &k1, vid)
@@ -1340,7 +1340,7 @@
     let mut acc = make_test_account(
       ProviderId::muse(),
       "00000000-0000-4000-8000-000000000903",
-      "待登录账号",
+      "待入阁令牌",
     );
     acc.auto_alias = true;
     acc.auth_state = AuthState::Unknown;
@@ -1403,13 +1403,13 @@
       });
     }
 
-    // 1. Soft fallback updates alias to "已登录账号" while keeping auto_alias = true.
+    // 1. Soft fallback updates alias to "已入阁令牌" while keeping auto_alias = true.
     let (snap1, became_auth1, _, _, _) = SessionManager::apply_detected_metadata_locked(
       &mut locked,
       &key,
       vid,
       None,
-      Some("已登录账号".to_string()),
+      Some("已入阁令牌".to_string()),
       None,
       None,
       None,
@@ -1417,10 +1417,10 @@
     );
     assert!(became_auth1);
     assert!(snap1.is_some());
-    assert_eq!(locked.store.accounts[0].alias, "已登录账号");
+    assert_eq!(locked.store.accounts[0].alias, "已入阁令牌");
     assert!(locked.store.accounts[0].auto_alias);
 
-    // 2. Display name replaces generic "已登录账号" while still keeping auto_alias = true.
+    // 2. Display name replaces generic "已入阁令牌" while still keeping auto_alias = true.
     let (snap2, _, _, _, _) = SessionManager::apply_detected_metadata_locked(
       &mut locked,
       &key,
@@ -1452,9 +1452,9 @@
     assert_eq!(locked.store.accounts[0].alias, "alice@gmail.com");
     assert!(!locked.store.accounts[0].auto_alias);
 
-    // 4. Logout on a soft-fallback placeholder reverts "已登录账号" -> "待登录账号",
+    // 4. Logout on a soft-fallback placeholder reverts "已入阁令牌" -> "待入阁令牌",
     // preserves quota snapshot, clears cookie expiry, and notifies if active.
-    locked.store.accounts[0].alias = "已登录账号".to_string();
+    locked.store.accounts[0].alias = "已入阁令牌".to_string();
     locked.store.accounts[0].auto_alias = true;
     locked.store.accounts[0].quota_text = Some("已使用 7%".to_string());
     locked.store.accounts[0].quota_percent = Some(93);
@@ -1470,7 +1470,7 @@
       .expect("logout should emit snapshot");
     let out_acc = &snap_out.accounts[0];
     assert_eq!(out_acc.auth_state, AuthState::LoggedOut);
-    assert_eq!(out_acc.alias, "待登录账号");
+    assert_eq!(out_acc.alias, "待入阁令牌");
     assert!(out_acc.auto_alias);
     assert_eq!(out_acc.quota_text.as_deref(), Some("已使用 7%"));
     assert_eq!(out_acc.quota_percent, Some(93));
@@ -1479,7 +1479,7 @@
     assert!(snap_out
       .notice
       .as_deref()
-      .is_some_and(|n| n.contains("登录态已失效")));
+      .is_some_and(|n| n.contains("入阁态已失效")));
 
     drop(locked);
     let _ = std::fs::remove_dir_all(&temp_dir);
@@ -1517,11 +1517,11 @@
     assert_eq!(SessionManager::format_popup_title(&shim), "l.meta.ai");
     assert_eq!(
       SessionManager::format_popup_title(&Url::parse("https://accounts.google.com/o/oauth2").unwrap()),
-      "登录认证 · accounts.google.com"
+      "入阁认证 · accounts.google.com"
     );
     assert_eq!(
       SessionManager::format_popup_title(&Url::parse("https://muse.ai/login").unwrap()),
-      "登录认证 · muse.ai"
+      "入阁认证 · muse.ai"
     );
 
     assert!(SessionManager::is_probable_download_url(
@@ -1734,7 +1734,7 @@
     let routed = SessionManager::resolve_group_dispatch_targets_locked(
       &mut locked,
       "g-cmd-1",
-      "帮我设计登录模块并补充测试",
+      "帮我设计入阁模块并补充测试",
       &eligible,
       None,
       None,
@@ -1781,7 +1781,7 @@
     );
     let parsed_2 = note_agent::parse_note_actions(&reply_2);
     let (recs_2, reads_2, mutated_2) =
-      SessionManager::apply_parsed_note_actions_locked(&mut store, parsed_2, "群聊", true);
+      SessionManager::apply_parsed_note_actions_locked(&mut store, parsed_2, "会盟", true);
     assert!(!mutated_2);
     assert!(reads_2.is_empty());
     assert_eq!(recs_2.len(), 2);
@@ -1846,7 +1846,7 @@
     .expect("undo append should succeed");
     assert_eq!(store.notes[0].content, "已完成架构设计");
 
-    // 确认 replace -> 正文改写 -> 撤销恢复
+    // 核准 replace -> 正文改写 -> 撤销恢复
     assert!(
       SessionManager::resolve_ai_note_action_locked(
         &mut store,
@@ -1869,7 +1869,7 @@
     .expect("undo replace should succeed");
     assert_eq!(store.notes[0].content, "已完成架构设计");
 
-    // 确认 delete -> 笔记移除 -> 撤销恢复
+    // 核准 delete -> 笔记移除 -> 撤销恢复
     assert!(
       SessionManager::resolve_ai_note_action_locked(
         &mut store,
@@ -1932,7 +1932,7 @@
       "Allow Muse to remove unused import",
       "Allow Muse to subscribe to SSE stream",
       "Allow Muse to read docs about password hashing",
-      "允许访问包含删除说明的页面",
+      "允许访问包含抹去说明的页面",
     ] {
       let req = make_req(summary, Some("tool_consent | upload_file"), false);
       assert_eq!(
@@ -2035,12 +2035,12 @@
       &ProviderId::hark(),
       "https://cdn.hark.com/files/a.png"
     ));
-    // 跨服务 Cookie 不得发送
+    // 跨服务 Cookie 不得传令
     assert!(!SessionManager::should_send_cookie_for_media_url(
       &ProviderId::muse(),
       "https://api.manus.im/files/1.png"
     ));
-    // 明文 HTTP 与内网地址不得发送 Cookie / 请求
+    // 明文 HTTP 与内网地址不得传令 Cookie / 请求
     assert!(!SessionManager::should_send_cookie_for_media_url(
       &ProviderId::muse(),
       "http://muse.ai/fs/raw/out.pdf"
@@ -2228,7 +2228,7 @@
           role: "assistant".to_string(),
           sender: Some(k_mail.clone()),
           sender_name: "alice@example.com".to_string(),
-          content: "邮箱成员建议补充超时重试".to_string(),
+          content: "邮箱成员建议补充超时再试".to_string(),
           created_at_ms: 102,
           status: GroupReplyStatus::Done,
           targets: Vec::new(),
@@ -2311,7 +2311,7 @@
       .unwrap();
     assert!(p_delta.contains("群内其他成员最近回复："));
     assert!(p_delta.contains("- Muse1: "));
-    assert!(p_delta.contains("- alice: 邮箱成员建议补充超时重试"));
+    assert!(p_delta.contains("- alice: 邮箱成员建议补充超时再试"));
     assert!(!p_delta.contains("@example.com"));
 
     let (_, _, p_mention, _, _) = mgr
@@ -2330,7 +2330,7 @@
     assert!(p_mention.contains("Muse1 刚才的回复："));
     assert!(p_mention.contains("结尾关键结论-M701"));
     assert!(!p_mention.contains("- Muse1: "));
-    assert!(p_mention.contains("- alice: 邮箱成员建议补充超时重试"));
+    assert!(p_mention.contains("- alice: 邮箱成员建议补充超时再试"));
 
     {
       let mut locked = mgr.inner.lock().await;
@@ -2499,7 +2499,7 @@
     assert!(!all_b);
     assert_eq!(hits, vec![cathy.clone(), vid2.clone()]);
 
-    let (all_kw, _) = SessionManager::parse_at_mentions("@「全体成员」 请同步进展", &members);
+    let (all_kw, _) = SessionManager::parse_at_mentions("@「全体成员」 请同契进展", &members);
     assert!(all_kw);
 
     let stripped = SessionManager::strip_routing_mentions(
@@ -2508,7 +2508,7 @@
     );
     assert!(!stripped.contains("Cathy"));
 
-    // 规则 A：Cathy -> 视频二号 后，视频二号仅回确认收到又 @Cathy 应触发熔断
+    // 规则 A：Cathy -> 视频二号 后，视频二号仅回核准收到又 @Cathy 应触发熔断
     let ack_reply = "@「Cathy」 收到，W12/W16/W20 r3版在位待帧检记下了。不重复生成，等复检结果。请回复@我。";
     assert!(SessionManager::is_low_entropy_ack_reply(ack_reply, &[], &members));
     let chain_prev = vec![(&cathy, "请检查 W12/W16/W20", 1usize)];
@@ -2584,7 +2584,7 @@
       allow_always_scope: None,
       input_mode: None,
       input_placeholder: None,
-      summary: "是否允许执行命令".to_string(),
+      summary: "是否允许执行敕令".to_string(),
       options: vec![
         DirectApprovalOption {
           label: "始终不允许".to_string(),
@@ -3352,11 +3352,11 @@
     let mut msgs = Vec::new();
     for i in 0..135usize {
       let content = if i == 2 {
-        "COLD_NEEDLE_777 历史消息".to_string()
+        "COLD_NEEDLE_777 历史传讯".to_string()
       } else if i == 133 {
-        "HOT_NEEDLE_777 热消息".to_string()
+        "HOT_NEEDLE_777 热传讯".to_string()
       } else {
-        format!("普通消息 {i}")
+        format!("普通传讯 {i}")
       };
       msgs.push(GroupChatMessage {
         id: format!("m-{i}"),
@@ -3389,7 +3389,7 @@
       pending_cleanup: Vec::new(),
       group_chats: vec![GroupChatRecord {
         id: "grp-search".to_string(),
-        name: "搜索测试".to_string(),
+        name: "寻测试".to_string(),
         members: vec![m1],
         created_at_ms: 1,
         workflow_mode: GroupWorkflowMode::Parallel,

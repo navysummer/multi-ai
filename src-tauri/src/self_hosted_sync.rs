@@ -295,8 +295,8 @@ fn migrate_legacy_official_server_urls_to(
 }
 
 pub fn normalize_self_hosted_url(raw_url: &str) -> Result<String, String> {
-  let clean = normalize_http_sync_url(raw_url, "自建同步服务")?;
-  let mut parsed = Url::parse(&clean).map_err(|_| "自建同步服务地址格式无效".to_string())?;
+  let clean = normalize_http_sync_url(raw_url, "自建同契服务")?;
+  let mut parsed = Url::parse(&clean).map_err(|_| "自建同契服务地址格式无效".to_string())?;
   parsed.set_query(None);
   parsed.set_fragment(None);
   Ok(parsed.as_str().trim_end_matches('/').to_string())
@@ -304,11 +304,11 @@ pub fn normalize_self_hosted_url(raw_url: &str) -> Result<String, String> {
 
 pub fn build_ws_url(base_http_url: &str) -> Result<String, String> {
   let clean_base = normalize_self_hosted_url(base_http_url)?;
-  let mut parsed = Url::parse(&clean_base).map_err(|_| "自建同步服务地址格式无效".to_string())?;
+  let mut parsed = Url::parse(&clean_base).map_err(|_| "自建同契服务地址格式无效".to_string())?;
   let ws_scheme = match parsed.scheme().to_ascii_lowercase().as_str() {
     "https" => "wss",
     "http" => "ws",
-    _ => return Err("自建同步服务协议无效".to_string()),
+    _ => return Err("自建同契服务协议无效".to_string()),
   };
   let _ = parsed.set_scheme(ws_scheme);
   let base_path = parsed.path().trim_end_matches('/');
@@ -319,7 +319,7 @@ pub fn build_ws_url(base_http_url: &str) -> Result<String, String> {
 fn bearer_headers(token: &str, json_body: bool) -> Result<HashMap<String, String>, String> {
   let tok = token.trim();
   if tok.is_empty() {
-    return Err("请先登录或注册自建同步账号".to_string());
+    return Err("请先入阁或注册自建同契令牌".to_string());
   }
   if tok.contains('\r') || tok.contains('\n') {
     return Err("访问令牌包含非法换行符".to_string());
@@ -588,7 +588,7 @@ pub async fn auth_register_or_login(
     });
   }
   if password.chars().count() < 6 || password.len() > 256 {
-    return Err("登录密码长度需为 6~256 个字符".to_string());
+    return Err("入阁密码长度需为 6~256 个字符".to_string());
   }
   let endpoint = if is_register {
     format!("{clean_base}/v1/auth/register")
@@ -632,13 +632,13 @@ pub async fn auth_register_or_login(
     return Err(parse_error_message(
       &resp_body,
       format!(
-        "{}失败（HTTP {status}）",
-        if is_register { "注册" } else { "登录" }
+        "{}未成（HTTP {status}）",
+        if is_register { "注册" } else { "入阁" }
       ),
     ));
   }
   let parsed: SelfHostedAuthResult = serde_json::from_str(&resp_body)
-    .map_err(|_| "解析自建同步登录响应失败".to_string())?;
+    .map_err(|_| "解析自建同契入阁响应未成".to_string())?;
   Ok((clean_base, parsed))
 }
 
@@ -652,16 +652,16 @@ pub async fn list_devices_with_profile(
   let url = format!("{clean_base}/v1/auth/devices");
   let (status, body) = cloud_http_request(app, "GET", &url, headers, None, false).await?;
   if status == 401 {
-    return Err("登录状态已失效，请重新登录".to_string());
+    return Err("入阁状态已失效，请重新入阁".to_string());
   }
   if status == 403 {
-    return Err(parse_error_message(&body, "当前账号操作未获授权（HTTP 403）".to_string()));
+    return Err(parse_error_message(&body, "当前令牌操作未获授权（HTTP 403）".to_string()));
   }
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&body, format!("获取设备列表失败（HTTP {status}）")));
+    return Err(parse_error_message(&body, format!("获取设备列表未成（HTTP {status}）")));
   }
   serde_json::from_str::<SelfHostedDevicesResponse>(&body)
-    .map_err(|_| "解析账号与设备列表响应失败".to_string())
+    .map_err(|_| "解析令牌与设备列表响应未成".to_string())
 }
 
 pub async fn list_devices(
@@ -691,7 +691,7 @@ pub async fn revoke_device(
   let url = format!("{clean_base}/v1/auth/devices/{clean_id}");
   let (status, body) = cloud_http_request(app, "DELETE", &url, headers, None, false).await?;
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&body, format!("下线设备失败（HTTP {status}）")));
+    return Err(parse_error_message(&body, format!("下线设备未成（HTTP {status}）")));
   }
   Ok(())
 }
@@ -729,7 +729,7 @@ pub async fn change_password(
   let (status, resp_body) =
     cloud_http_request(app, "POST", &url, headers, Some(body), false).await?;
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&resp_body, format!("修改密码失败（HTTP {status}）")));
+    return Err(parse_error_message(&resp_body, format!("修改密码未成（HTTP {status}）")));
   }
   Ok(())
 }
@@ -759,7 +759,7 @@ pub async fn send_password_reset_code(
   let (status, resp_body) =
     cloud_http_request(app, "POST", &url, headers, Some(body.to_string()), false).await?;
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&resp_body, format!("发送验证码失败（HTTP {status}）")));
+    return Err(parse_error_message(&resp_body, format!("传令验证码未成（HTTP {status}）")));
   }
   let cooldown = serde_json::from_str::<Value>(&resp_body)
     .ok()
@@ -803,7 +803,7 @@ pub async fn confirm_password_reset(
   let (status, resp_body) =
     cloud_http_request(app, "POST", &url, headers, Some(body), false).await?;
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&resp_body, format!("重置密码失败（HTTP {status}）")));
+    return Err(parse_error_message(&resp_body, format!("重置密码未成（HTTP {status}）")));
   }
   let username = serde_json::from_str::<Value>(&resp_body)
     .ok()
@@ -823,10 +823,10 @@ pub async fn reset_cloud_e2ee(
   let (status, resp_body) =
     cloud_http_request(app, "POST", &url, headers, None, false).await?;
   if status == 401 {
-    return Err("登录状态已失效，请重新登录".to_string());
+    return Err("入阁状态已失效，请重新入阁".to_string());
   }
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&resp_body, format!("重置云端密文失败（HTTP {status}）")));
+    return Err(parse_error_message(&resp_body, format!("重置云端密文未成（HTTP {status}）")));
   }
   Ok(())
 }
@@ -841,7 +841,7 @@ pub async fn test_connection(
   let (h_status, h_body) =
     cloud_http_request(app, "GET", &health_url, HashMap::new(), None, false).await?;
   if !(200..300).contains(&h_status) {
-    return Err(format!("自建同步服务不可达（HTTP {h_status}）"));
+    return Err(format!("自建同契服务不可达（HTTP {h_status}）"));
   }
   let health_val = serde_json::from_str::<Value>(&h_body).ok();
   if token.trim().is_empty() {
@@ -850,9 +850,9 @@ pub async fn test_connection(
       .and_then(|v| v.get("registrationOpen").and_then(|b| b.as_bool()))
       .unwrap_or(false);
     let hint = if reg_open {
-      "自建同步服务连通，尚未登录（当前开放注册，请先注册或登录账号）"
+      "自建同契服务连通，尚未入阁（当前开放注册，请先注册或入阁令牌）"
     } else {
-      "自建同步服务连通，尚未登录（请用已有账号密码登录）"
+      "自建同契服务连通，尚未入阁（请用已有令牌密码入阁）"
     };
     return Ok(CloudSyncTestResult {
       ok: true,
@@ -867,13 +867,13 @@ pub async fn test_connection(
   let snap_url = format!("{clean_base}/v1/snapshot?metaOnly=1");
   let (status, body) = cloud_http_request(app, "GET", &snap_url, headers, None, false).await?;
   if status == 401 {
-    return Err("自建同步登录已失效或被下线，请重新登录".to_string());
+    return Err("自建同契入阁已失效或被下线，请重新入阁".to_string());
   }
   if status == 403 {
-    return Err(parse_error_message(&body, "当前账号无权访问云端同步服务（HTTP 403）".to_string()));
+    return Err(parse_error_message(&body, "当前令牌无权访问云端同契服务（HTTP 403）".to_string()));
   }
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&body, format!("测试自建同步失败（HTTP {status}）")));
+    return Err(parse_error_message(&body, format!("测试自建同契未成（HTTP {status}）")));
   }
   let val = serde_json::from_str::<Value>(&body).ok();
   let exists = val
@@ -890,9 +890,9 @@ pub async fn test_connection(
     file_exists: exists,
     resolved_gist_id: None,
     message: if exists {
-      format!("自建同步连接成功，云端已有快照（版本 #{rev}）")
+      format!("自建同契连接成功，云端已有快照（版本 #{rev}）")
     } else {
-      "自建同步账号已就绪（尚无快照，上传后将自动同步）".to_string()
+      "自建同契令牌已就绪（尚无快照，上传后将自动同契）".to_string()
     },
   })
 }
@@ -910,7 +910,7 @@ pub fn sanitize_sync_error_message(raw: &str) -> String {
   let mut out = trimmed.to_string();
   while let Some(idx) = out.to_ascii_lowercase().find("error sending request for url (") {
     let end_rel = out[idx..].find(')').map(|p| p + 1).unwrap_or(out.len() - idx);
-    out.replace_range(idx..idx + end_rel, "请求对象存储失败（网络不可达或超时）");
+    out.replace_range(idx..idx + end_rel, "请求对象存储未成（网络不可达或超时）");
   }
   let mut cursor = 0usize;
   while let Some(rel) = out[cursor..]
@@ -941,10 +941,10 @@ fn describe_r2_transport_error(action: &str, err: reqwest::Error) -> String {
   if err.is_timeout() {
     format!("{action}超时")
   } else if err.is_connect() {
-    format!("{action}失败（无法连接对象存储）")
+    format!("{action}未成（无法连接对象存储）")
   } else {
     let detail = sanitize_sync_error_message(&err.without_url().to_string());
-    format!("{action}失败（{detail}）")
+    format!("{action}未成（{detail}）")
   }
 }
 
@@ -954,7 +954,7 @@ fn presign_http_client(timeout_secs: u64) -> Result<reqwest::Client, String> {
     .connect_timeout(std::time::Duration::from_secs(8))
     .timeout(std::time::Duration::from_secs(timeout_secs))
     .build()
-    .map_err(|e| format!("初始化对象存储客户端失败: {}", sanitize_sync_error_message(&e.to_string())))
+    .map_err(|e| format!("初始化对象存储客户端未成: {}", sanitize_sync_error_message(&e.to_string())))
 }
 
 async fn r2_presigned_put(upload_url: &str, bytes: &[u8]) -> Result<(), String> {
@@ -972,7 +972,7 @@ async fn r2_presigned_put(upload_url: &str, bytes: &[u8]) -> Result<(), String> 
     .map_err(|e| describe_r2_transport_error("直传对象存储", e))?;
   let status = resp.status();
   if !status.is_success() {
-    return Err(format!("直传对象存储失败（HTTP {}）", status.as_u16()));
+    return Err(format!("直传对象存储未成（HTTP {}）", status.as_u16()));
   }
   Ok(())
 }
@@ -990,7 +990,7 @@ async fn r2_presigned_get(download_url: &str, max_bytes: usize) -> Result<Vec<u8
     .map_err(|e| describe_r2_transport_error("直连下载对象存储", e))?;
   let status = resp.status();
   if !status.is_success() {
-    return Err(format!("直连下载对象存储失败（HTTP {}）", status.as_u16()));
+    return Err(format!("直连下载对象存储未成（HTTP {}）", status.as_u16()));
   }
   if resp.content_length().is_some_and(|len| len > max_bytes as u64) {
     return Err("云端对象体积超出限制".to_string());
@@ -1037,7 +1037,7 @@ pub async fn push_snapshot_with_revision(
     .await
     {
       if p_status == 401 {
-        return Err("自建同步登录已失效，请重新登录".to_string());
+        return Err("自建同契入阁已失效，请重新入阁".to_string());
       }
       if p_status == 409 {
         return Err("云端快照已被其他设备更新，请先拉取一次再上传".to_string());
@@ -1083,7 +1083,7 @@ pub async fn push_snapshot_with_revision(
                 )
                 .await?;
                 if c_status == 401 {
-                  return Err("自建同步登录已失效，请重新登录".to_string());
+                  return Err("自建同契入阁已失效，请重新入阁".to_string());
                 }
                 if c_status == 409 {
                   return Err("云端快照已被其他设备更新，请先拉取一次再上传".to_string());
@@ -1091,7 +1091,7 @@ pub async fn push_snapshot_with_revision(
                 if !(200..300).contains(&c_status) {
                   return Err(parse_error_message(
                     &c_body,
-                    format!("提交云端快照失败（HTTP {c_status}）"),
+                    format!("提交云端快照未成（HTTP {c_status}）"),
                   ));
                 }
                 let rev = serde_json::from_str::<Value>(&c_body)
@@ -1119,7 +1119,7 @@ pub async fn push_snapshot_with_revision(
   let (status, body) =
     cloud_http_request(app, "PUT", &url, headers, Some(req_body.to_string()), false).await?;
   if status == 401 {
-    return Err("自建同步登录已失效，请重新登录".to_string());
+    return Err("自建同契入阁已失效，请重新入阁".to_string());
   }
   if status == 403 {
     return Err(parse_error_message(&body, "上传快照未获授权（HTTP 403）".to_string()));
@@ -1128,7 +1128,7 @@ pub async fn push_snapshot_with_revision(
     return Err("云端快照已被其他设备更新，请先拉取一次再上传".to_string());
   }
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&body, format!("上传快照到自建服务失败（HTTP {status}）")));
+    return Err(parse_error_message(&body, format!("上传快照到自建服务未成（HTTP {status}）")));
   }
   let rev = serde_json::from_str::<Value>(&body)
     .ok()
@@ -1166,13 +1166,13 @@ pub async fn pull_snapshot_with_revision(
     return Ok(SnapshotPullOutcome::NotModified);
   }
   if status == 401 {
-    return Err("自建同步登录已失效，请重新登录".to_string());
+    return Err("自建同契入阁已失效，请重新入阁".to_string());
   }
   if status == 403 {
     return Err(parse_error_message(&body, "拉取快照未获授权（HTTP 403）".to_string()));
   }
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&body, format!("从自建服务拉取快照失败（HTTP {status}）")));
+    return Err(parse_error_message(&body, format!("从自建服务拉取快照未成（HTTP {status}）")));
   }
   #[derive(Deserialize)]
   #[serde(rename_all = "camelCase")]
@@ -1187,16 +1187,16 @@ pub async fn pull_snapshot_with_revision(
     download_url: String,
   }
   let parsed: SnapResp =
-    serde_json::from_str(&body).map_err(|_| "解析自建服务快照失败".to_string())?;
+    serde_json::from_str(&body).map_err(|_| "解析自建服务快照未成".to_string())?;
   if !parsed.exists {
-    return Err("自建同步服务尚无云端快照".to_string());
+    return Err("自建同契服务尚无云端快照".to_string());
   }
   let (final_rev, trimmed) = if !parsed.download_url.trim().is_empty() {
     match r2_presigned_get(&parsed.download_url, MAX_SYNC_BODY_BYTES).await {
       Ok(bytes) => (
         parsed.revision,
         String::from_utf8(bytes)
-          .map_err(|_| "解析 R2 快照密文失败".to_string())?
+          .map_err(|_| "解析 R2 快照密文未成".to_string())?
           .trim()
           .to_string(),
       ),
@@ -1213,7 +1213,7 @@ pub async fn pull_snapshot_with_revision(
           return Ok(SnapshotPullOutcome::NotModified);
         }
         if fb_status == 401 {
-          return Err("自建同步登录已失效，请重新登录".to_string());
+          return Err("自建同契入阁已失效，请重新入阁".to_string());
         }
         if fb_status == 403 {
           return Err(parse_error_message(&fb_body, "拉取快照未获授权（HTTP 403）".to_string()));
@@ -1221,13 +1221,13 @@ pub async fn pull_snapshot_with_revision(
         if !(200..300).contains(&fb_status) {
           return Err(parse_error_message(
             &fb_body,
-            format!("从自建服务拉取快照失败（HTTP {fb_status}）"),
+            format!("从自建服务拉取快照未成（HTTP {fb_status}）"),
           ));
         }
         let fb_parsed: SnapResp =
-          serde_json::from_str(&fb_body).map_err(|_| "解析自建服务快照失败".to_string())?;
+          serde_json::from_str(&fb_body).map_err(|_| "解析自建服务快照未成".to_string())?;
         if !fb_parsed.exists {
-          return Err("自建同步服务尚无云端快照".to_string());
+          return Err("自建同契服务尚无云端快照".to_string());
         }
         (fb_parsed.revision, fb_parsed.payload.trim().to_string())
       }
@@ -1236,10 +1236,10 @@ pub async fn pull_snapshot_with_revision(
     (parsed.revision, parsed.payload.trim().to_string())
   };
   if trimmed.is_empty() {
-    return Err("自建同步服务尚无云端快照".to_string());
+    return Err("自建同契服务尚无云端快照".to_string());
   }
   if trimmed.len() > MAX_SYNC_BODY_BYTES {
-    return Err("自建同步快照体积超出限制".to_string());
+    return Err("自建同契快照体积超出限制".to_string());
   }
   Ok(SnapshotPullOutcome::Downloaded {
     payload: trimmed,
@@ -1254,7 +1254,7 @@ pub async fn pull_snapshot(
 ) -> Result<String, String> {
   match pull_snapshot_with_revision(app, base_url, token, None).await? {
     SnapshotPullOutcome::Downloaded { payload, .. } => Ok(payload),
-    SnapshotPullOutcome::NotModified => Err("自建同步服务尚无新快照".to_string()),
+    SnapshotPullOutcome::NotModified => Err("自建同契服务尚无新快照".to_string()),
   }
 }
 
@@ -1285,13 +1285,13 @@ pub async fn push_single_event(
   let (status, resp_body) =
     cloud_http_request(app, "POST", &url, headers, Some(body), false).await?;
   if status == 401 {
-    return Err("自建同步登录已失效".to_string());
+    return Err("自建同契入阁已失效".to_string());
   }
   if status == 403 {
     return Err(parse_error_message(&resp_body, "当前增量事件未获服务端授权（HTTP 403）".to_string()));
   }
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&resp_body, format!("推送增量事件失败（HTTP {status}）")));
+    return Err(parse_error_message(&resp_body, format!("推送增量事件未成（HTTP {status}）")));
   }
   let latest_seq = serde_json::from_str::<Value>(&resp_body)
     .ok()
@@ -1326,16 +1326,16 @@ pub async fn pull_events(
   );
   let (status, body) = cloud_http_request(app, "GET", &url, headers, None, false).await?;
   if status == 401 {
-    return Err("自建同步登录已失效，请重新登录".to_string());
+    return Err("自建同契入阁已失效，请重新入阁".to_string());
   }
   if status == 403 {
     return Err(parse_error_message(&body, "拉取增量事件未获授权（HTTP 403）".to_string()));
   }
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&body, format!("拉取增量事件失败（HTTP {status}）")));
+    return Err(parse_error_message(&body, format!("拉取增量事件未成（HTTP {status}）")));
   }
   serde_json::from_str::<PullEventsResult>(&body)
-    .map_err(|_| "解析自建服务增量事件失败".to_string())
+    .map_err(|_| "解析自建服务增量事件未成".to_string())
 }
 
 pub fn decrypt_event_payload(
@@ -1348,7 +1348,7 @@ pub fn decrypt_event_payload(
 fn validate_blob_sha256_hex(raw: &str) -> Result<String, String> {
   let clean = raw.trim().to_ascii_lowercase();
   if clean.len() != 64 || !clean.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-    return Err("同步附件 SHA-256 标识无效".to_string());
+    return Err("同契附件 SHA-256 标识无效".to_string());
   }
   Ok(clean)
 }
@@ -1379,7 +1379,7 @@ pub async fn upload_encrypted_blob(
     .await
     {
       if p_status == 401 {
-        return Err("自建同步登录已失效，请重新登录".to_string());
+        return Err("自建同契入阁已失效，请重新入阁".to_string());
       }
       if matches!(p_status, 403 | 413 | 426 | 429) {
         return Err(parse_error_message(
@@ -1421,12 +1421,12 @@ pub async fn upload_encrypted_blob(
                 )
                 .await?;
                 if c_status == 401 {
-                  return Err("自建同步登录已失效，请重新登录".to_string());
+                  return Err("自建同契入阁已失效，请重新入阁".to_string());
                 }
                 if !(200..300).contains(&c_status) {
                   return Err(parse_error_message(
                     &c_body,
-                    format!("提交加密附件失败（HTTP {c_status}）"),
+                    format!("提交加密附件未成（HTTP {c_status}）"),
                   ));
                 }
                 return Ok(sha256);
@@ -1456,13 +1456,13 @@ pub async fn upload_encrypted_blob(
   let (status, resp_body) =
     cloud_http_request(app, "PUT", &url, put_headers, Some(envelope_json), false).await?;
   if status == 401 {
-    return Err("自建同步登录已失效，请重新登录".to_string());
+    return Err("自建同契入阁已失效，请重新入阁".to_string());
   }
   if status == 403 {
     return Err(parse_error_message(&resp_body, "上传加密附件未获授权（HTTP 403）".to_string()));
   }
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&resp_body, format!("上传加密附件失败（HTTP {status}）")));
+    return Err(parse_error_message(&resp_body, format!("上传加密附件未成（HTTP {status}）")));
   }
   Ok(sha256)
 }
@@ -1481,16 +1481,16 @@ pub async fn download_encrypted_blob(
   let (status, resp_body) =
     cloud_http_request(app, "GET", &url, headers, None, false).await?;
   if status == 401 {
-    return Err("自建同步登录已失效，请重新登录".to_string());
+    return Err("自建同契入阁已失效，请重新入阁".to_string());
   }
   if status == 403 {
     return Err(parse_error_message(&resp_body, "下载加密附件未获授权（HTTP 403）".to_string()));
   }
   if status == 404 {
-    return Err("云端暂未同步该附件（请先在原设备上传同步）".to_string());
+    return Err("云端暂未同契该附件（请先在原设备上传同契）".to_string());
   }
   if !(200..300).contains(&status) {
-    return Err(parse_error_message(&resp_body, format!("下载加密附件失败（HTTP {status}）")));
+    return Err(parse_error_message(&resp_body, format!("下载加密附件未成（HTTP {status}）")));
   }
   let raw_envelope = if let Ok(val) = serde_json::from_str::<Value>(&resp_body) {
     if let Some(dl_url) = val
@@ -1500,7 +1500,7 @@ pub async fn download_encrypted_blob(
       .filter(|s| s.starts_with("https://"))
     {
       match r2_presigned_get(dl_url, MAX_SYNC_BODY_BYTES).await {
-        Ok(bytes) => String::from_utf8(bytes).map_err(|_| "解析 R2 加密附件失败".to_string())?,
+        Ok(bytes) => String::from_utf8(bytes).map_err(|_| "解析 R2 加密附件未成".to_string())?,
         Err(err) => {
           eprintln!("[self_hosted_sync] presigned blob GET failed, falling back to server proxy: {err}");
           let fb_headers = bearer_headers(token, false)?;
@@ -1508,18 +1508,18 @@ pub async fn download_encrypted_blob(
           let (fb_status, fb_body) =
             cloud_http_request(app, "GET", &fb_url, fb_headers, None, false).await?;
           if fb_status == 401 {
-            return Err("自建同步登录已失效，请重新登录".to_string());
+            return Err("自建同契入阁已失效，请重新入阁".to_string());
           }
           if fb_status == 403 {
             return Err(parse_error_message(&fb_body, "下载加密附件未获授权（HTTP 403）".to_string()));
           }
           if fb_status == 404 {
-            return Err("云端暂未同步该附件（请先在原设备上传同步）".to_string());
+            return Err("云端暂未同契该附件（请先在原设备上传同契）".to_string());
           }
           if !(200..300).contains(&fb_status) {
             return Err(parse_error_message(
               &fb_body,
-              format!("下载加密附件失败（HTTP {fb_status}）"),
+              format!("下载加密附件未成（HTTP {fb_status}）"),
             ));
           }
           fb_body
@@ -1533,7 +1533,7 @@ pub async fn download_encrypted_blob(
   };
   let actual = crate::sync_bundle::sha256_hex_bytes(raw_envelope.as_bytes());
   if actual != clean_hash {
-    return Err("同步附件哈希校验失败".to_string());
+    return Err("同契附件哈希校验未成".to_string());
   }
   crate::sync_bundle::decrypt_sync_blob_envelope(&raw_envelope, passphrase, EVENT_SCOPE_DEFAULT)
 }
@@ -1620,7 +1620,7 @@ impl SelfHostedRealtimeRuntime {
         connected: false,
         connecting: false,
         latest_seq: cfg.sync_events_cursor,
-        last_error: Some("自建同步地址格式无效".to_string()),
+        last_error: Some("自建同契地址格式无效".to_string()),
       });
       return;
     };
@@ -1676,7 +1676,7 @@ impl SelfHostedRealtimeRuntime {
             rt.update_status(next_gen, |st| {
               st.connecting = false;
               st.connected = false;
-              st.last_error = Some(format!("构造 WS 请求失败: {err}"));
+              st.last_error = Some(format!("构造 WS 请求未成: {err}"));
             });
             emit_if_changed(&rt, &mgr, &app, &mut last_emitted).await;
             break;
@@ -1703,7 +1703,7 @@ impl SelfHostedRealtimeRuntime {
                 if resp.status() == StatusCode::UNAUTHORIZED =>
               {
                 fatal_auth_or_policy = true;
-                "自建同步登录已失效，请重新登录".to_string()
+                "自建同契入阁已失效，请重新入阁".to_string()
               }
               tokio_tungstenite::tungstenite::Error::Http(resp)
                 if resp.status() == StatusCode::FORBIDDEN =>
@@ -1716,7 +1716,7 @@ impl SelfHostedRealtimeRuntime {
                   .unwrap_or_default();
                 parse_error_message(
                   &body_str,
-                  "当前同步服务未授权该账号".to_string(),
+                  "当前同契服务未授权该令牌".to_string(),
                 )
               }
               tokio_tungstenite::tungstenite::Error::Http(resp)
@@ -1730,10 +1730,10 @@ impl SelfHostedRealtimeRuntime {
                   .unwrap_or_default();
                 parse_error_message(
                   &body_str,
-                  "当前客户端版本过低，请升级至最新版本后继续使用云同步".to_string(),
+                  "当前客户端版本过低，请升级至最新版本后继续使用云同契".to_string(),
                 )
               }
-              _ => format!("连接实时同步通道失败: {err}"),
+              _ => format!("连接实时同契通道未成: {err}"),
             };
             rt.update_status(next_gen, |st| {
               st.connecting = false;
@@ -2036,7 +2036,7 @@ mod tests {
         account_uuid: "00000000-0000-4000-8000-000000000b01".to_string(),
         user_msg_id: "u-1".to_string(),
         assistant_msg_id: "a-1".to_string(),
-        content: "打开Safari查天气".to_string(),
+        content: "展开Safari查天气".to_string(),
         attachments: vec![crate::protocol_client::DirectUploadAttachment {
           name: "a.png".to_string(),
           mime_type: "image/png".to_string(),
@@ -2131,11 +2131,11 @@ mod tests {
 
   #[test]
   fn sanitize_sync_error_message_strips_presigned_r2_url() {
-    let raw = "自动同步前检查云端失败：直连下载对象存储失败: error sending request for url (https://25f84198cfb9d7a1aae229b9f28c846d.r2.cloudflarestorage.com/multi-ai-sync/put-abc.enc?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=1e40%2F20261229%2Fauto%2Fs3%2Faws4_request&X-Amz-Signature=deadbeef)";
+    let raw = "自动同契前检查云端未成：直连下载对象存储未成: error sending request for url (https://25f84198cfb9d7a1aae229b9f28c846d.r2.cloudflarestorage.com/multi-ai-sync/put-abc.enc?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=1e40%2F20261229%2Fauto%2Fs3%2Faws4_request&X-Amz-Signature=deadbeef)";
     let clean = sanitize_sync_error_message(raw);
     assert!(!clean.contains("r2.cloudflarestorage.com"));
     assert!(!clean.contains("X-Amz-Signature"));
     assert!(!clean.contains("deadbeef"));
-    assert!(clean.contains("请求对象存储失败"));
+    assert!(clean.contains("请求对象存储未成"));
   }
 }

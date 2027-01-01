@@ -1,4 +1,4 @@
-// 本地 API 网关纯工具函数（自包含，无 UI 状态依赖）。
+// 本地 关隘纯工具函数（自包含，无 UI 状态依赖）。
 // 从 main.ts 抽离：成功率格式化等。
 
 export function formatGwRate(success: number | undefined | null, total: number | undefined | null): string {

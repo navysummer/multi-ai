@@ -77,7 +77,7 @@
 
 
 
-/* 古风 checkbox 定制（设置 / 插件弹窗 / 全站原生 checkbox） */
+/* 古风 checkbox 定制（规制 / 法器弹窗 / 全站原生 checkbox） */
 :root[data-theme="guofeng"] input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;

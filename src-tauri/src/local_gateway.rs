@@ -1,10 +1,10 @@
-// 本地 API 网关开源实现（去 Pro 版）。
+// 本地 关隘开源实现（去 Pro 版）。
 //
 // 提供 OpenAI 兼容本地 HTTP 服务：
 //   - GET  /v1/models
 //   - POST /v1/chat/completions（流式 + 非流式）
 //   - 媒体开关对应 /v1/images/*、/v1/videos、/v1/media/* 的合理实现或明确 501
-// 账号池轮询/故障转移、最小间隔与错误冷却、LAN 开关、API Key 鉴权、请求计数。
+// 令牌匣轮询/故障转移、最小间隔与谬误冷却、LAN 开关、API Key 鉴权、请求计数。
 //
 // 仅使用现有依赖（tokio / serde / serde_json / base64 / uuid），不引入新依赖。
 // 复用 SessionManager 现有公开方法：send_direct_message。
@@ -22,7 +22,7 @@ use crate::session_manager::SessionManager;
 
 pub const DEFAULT_GATEWAY_PORT: u16 = 19735;
 
-// 账号选择策略纯逻辑（与 /tmp/gateway-logic 一致，便于独立测试验证）。
+// 令牌选择策略纯逻辑（与 /tmp/gateway-logic 一致，便于独立测试验证）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Strategy {
   RoundRobin,
@@ -64,12 +64,12 @@ pub fn select_account(
   let mut avail: Vec<usize> =
     candidates.iter().enumerate().filter(|(_, c)| c.present).map(|(i, _)| i).collect();
   if avail.is_empty() {
-    return Err("账号池内没有可用的协议账号".to_string());
+    return Err("令牌匣内没有可用的协议令牌".to_string());
   }
   let not_cooling: Vec<usize> =
     avail.iter().copied().filter(|&i| params.now_ms >= candidates[i].cooling_until_ms).collect();
   if not_cooling.is_empty() {
-    return Err("账号池内全部账号处于错误冷却中".to_string());
+    return Err("令牌匣内全部令牌处于谬误冷却中".to_string());
   }
   avail = not_cooling;
 
@@ -88,7 +88,7 @@ pub fn select_account(
       }
     }
     if quota_ok.is_empty() && quota_low.is_empty() {
-      return Err("账号池内全部账号额度已耗尽".to_string());
+      return Err("令牌匣内全部令牌灵力已耗尽".to_string());
     }
     quota_ok.extend(quota_low);
     avail = quota_ok;
@@ -166,9 +166,9 @@ pub struct LocalGatewayConfig {
   pub request_timeout_secs: Option<u64>,
   /// 并发处理上限；0/缺省表示默认 8。
   pub max_concurrency: Option<usize>,
-  /// 额度感知路由开关（E5）。
+  /// 灵力感知路由开关（E5）。
   pub quota_routing_enabled: Option<bool>,
-  /// 低额度降权阈值（已用百分比 >= 该值视为低额度）。
+  /// 低灵力降权阈值（已用百分比 >= 该值视为低灵力）。
   pub quota_low_threshold_pct: Option<u8>,
   pub pools: Vec<LocalGatewayPool>,
 }
@@ -411,7 +411,7 @@ fn build_status(state: &GatewayState) -> LocalGatewayStatus {
   }
 }
 
-// ---- 池内账号选择（轮询/故障转移） ----
+// ---- 池内令牌选择（轮询/故障转移） ----
 
 fn parse_account_key(key: &str) -> Option<(String, String)> {
   let idx = key.find("::")?;
@@ -437,7 +437,7 @@ async fn pick_account_for_pool(
     _ => Strategy::RoundRobin,
   };
 
-  // 构建候选账号（含额度信息）
+  // 构建候选令牌（含灵力信息）
   let mut candidates: Vec<AccountCandidate> = Vec::new();
   for key in &pool.account_keys {
     let Some((pid, uid)) = parse_account_key(key) else {
@@ -473,7 +473,7 @@ async fn pick_account_for_pool(
   }
 
   if candidates.is_empty() {
-    return Err("账号池内没有可用的协议账号".to_string());
+    return Err("令牌匣内没有可用的协议令牌".to_string());
   }
 
   let params = SelectParams {
@@ -488,7 +488,7 @@ async fn pick_account_for_pool(
   *usage.entry(result.key.clone()).or_insert(0) += 1;
   last_at.insert(result.key.clone(), now);
   cooling.remove(&result.key);
-  parse_account_key(&result.key).ok_or_else(|| "账号键格式错误".to_string())
+  parse_account_key(&result.key).ok_or_else(|| "令牌键格式谬误".to_string())
 }
 
 // ---- HTTP 处理 ----
@@ -501,7 +501,7 @@ async fn read_http_request(
   let mut header_end = None;
   // 先读头部
   loop {
-    let n = stream.read(&mut buf).await.map_err(|e| format!("读取请求失败: {e}"))?;
+    let n = stream.read(&mut buf).await.map_err(|e| format!("读取请求未成: {e}"))?;
     if n == 0 {
       break;
     }
@@ -540,7 +540,7 @@ async fn read_http_request(
     headers.get("content-length").and_then(|v| v.parse().ok()).unwrap_or(0);
   let mut body = data[header_end..].to_vec();
   while body.len() < content_length {
-    let n = stream.read(&mut buf).await.map_err(|e| format!("读取请求体失败: {e}"))?;
+    let n = stream.read(&mut buf).await.map_err(|e| format!("读取请求体未成: {e}"))?;
     if n == 0 {
       break;
     }
@@ -693,7 +693,7 @@ async fn handle_chat_completions(
   drop(last_at_guard);
   drop(usage_guard);
 
-  // 转发到账号（带超时）
+  // 转发到令牌（带超时）
   let timeout_secs = cfg.request_timeout_secs.unwrap_or(90).clamp(1, 3600);
   let timeout = std::time::Duration::from_secs(timeout_secs);
   let result =
@@ -846,7 +846,7 @@ async fn run_server(app: AppHandle, mgr: Arc<SessionManager>, state: Arc<Gateway
   let listener = match TcpListener::bind(addr).await {
     Ok(l) => l,
     Err(e) => {
-      *state.last_error.lock().await = Some(format!("监听失败: {e}"));
+      *state.last_error.lock().await = Some(format!("监听未成: {e}"));
       state.running.store(false, Ordering::Relaxed);
       return;
     }
@@ -880,7 +880,7 @@ async fn run_server(app: AppHandle, mgr: Arc<SessionManager>, state: Arc<Gateway
   state.running.store(false, Ordering::Relaxed);
 }
 
-// ---- Tauri 命令 ----
+// ---- Tauri 敕令 ----
 
 #[tauri::command]
 pub async fn get_local_gateway_status(
@@ -889,7 +889,7 @@ pub async fn get_local_gateway_status(
   webview: tauri::Webview,
 ) -> Result<LocalGatewayStatus, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以查看 API 网关状态".to_string());
+    return Err("仅令牌管理页可以查看 关隘状态".to_string());
   }
   let cfg = load_config(&app);
   if let Some(state) = global_state() {
@@ -913,7 +913,7 @@ pub async fn update_local_gateway_config(
   regenerate_key: Option<bool>,
 ) -> Result<LocalGatewayStatus, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以配置 API 网关".to_string());
+    return Err("仅令牌管理页可以配置 关隘".to_string());
   }
   let mut cfg = config;
   if cfg.port < 1024 {
@@ -957,7 +957,7 @@ pub async fn test_local_gateway_pool(
   pool_id: String,
 ) -> Result<LocalGatewayPoolTestResult, String> {
   if webview.label() != "manager" {
-    return Err("仅账号管理页可以测试 API 网关账号池".to_string());
+    return Err("仅令牌管理页可以测试 关隘令牌匣".to_string());
   }
   let cfg = load_config(&app);
   let pool = cfg
@@ -965,7 +965,7 @@ pub async fn test_local_gateway_pool(
     .iter()
     .find(|p| p.id == pool_id)
     .cloned()
-    .ok_or_else(|| "未找到账号池".to_string())?;
+    .ok_or_else(|| "未找到令牌匣".to_string())?;
   let start = now_ms();
   let mut cursor = 0usize;
   let mut cooling = HashMap::new();
@@ -1025,7 +1025,7 @@ pub async fn test_local_gateway_pool(
   })
 }
 
-// 启动时按配置自启（失败不阻断启动）
+// 启动时按配置自启（未成不阻断启动）
 pub async fn start_if_enabled(app: AppHandle, mgr: Arc<SessionManager>) {
   let cfg = load_config(&app);
   if !cfg.enabled {
@@ -1035,7 +1035,7 @@ pub async fn start_if_enabled(app: AppHandle, mgr: Arc<SessionManager>) {
   tauri::async_runtime::spawn(run_server(app, mgr, state));
 }
 
-// 供扩展层 / 退出时停止
+// 供扩展层 / 出阁时停止
 #[allow(dead_code)]
 pub fn stop_global() {
   if let Some(old) = global_state() {

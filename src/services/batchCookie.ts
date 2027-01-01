@@ -1,4 +1,4 @@
-// 批量账号导入 Cookie 解析纯工具（自包含，无 UI 状态依赖）。
+// 批量令牌纳录 Cookie 解析纯工具（自包含，无 UI 状态依赖）。
 // 从 main.ts 抽离：多格式 Cookie 文本（JSON/Netscape/分块/带别名行）解析。
 
 export type BatchCookieItemDraft = {

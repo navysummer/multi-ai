@@ -2204,13 +2204,13 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
     for item in arr {
       let item_obj = item
         .as_object()
-        .ok_or_else(|| "账号条目格式错误".to_string())?;
+        .ok_or_else(|| "令牌条目格式谬误".to_string())?;
       let raw_uuid = item_obj
         .get("uuid")
         .or_else(|| item_obj.get("id"))
         .and_then(|v| v.as_str())
-        .ok_or_else(|| "账号缺少 UUID".to_string())?;
-      let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "账号 UUID 非法".to_string())?;
+        .ok_or_else(|| "令牌缺少 UUID".to_string())?;
+      let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "令牌 UUID 非法".to_string())?;
       let provider_id = match item_obj.get("providerId").or_else(|| item_obj.get("provider_id")) {
         Some(v) => {
           let s = v.as_str().ok_or_else(|| "providerId 非法".to_string())?;
@@ -2224,7 +2224,7 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
           }
         }
         None if is_legacy => ProviderId::muse(),
-        None => return Err("新版配置账号缺少 providerId".to_string()),
+        None => return Err("新版配置令牌缺少 providerId".to_string()),
       };
       if !provider_id.is_builtin() && !provider_id.is_plugin() && !valid_custom_ids.contains(provider_id.as_str()) {
         dirty = true;
@@ -2236,7 +2236,7 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
         .and_then(|v| v.as_str())
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| format!("账号 {}", uuid.chars().take(8).collect::<String>()));
+        .unwrap_or_else(|| format!("令牌 {}", uuid.chars().take(8).collect::<String>()));
       let created_at_ms = item_obj
         .get("createdAtMs")
         .or_else(|| item_obj.get("created_at_ms"))
@@ -2287,7 +2287,7 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
         .or_else(|| item_obj.get("quota_percent"))
         .and_then(|v| v.as_u64())
         .map(|n| n.min(100) as u8);
-      if quota_detail.is_none() && quota_text.as_deref() == Some("剩余额度 100%") {
+      if quota_detail.is_none() && quota_text.as_deref() == Some("剩余灵力 100%") {
         quota_text = None;
         quota_percent = None;
       }
@@ -3339,10 +3339,10 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
               if let Some(task) = task.as_mut() {
                 task.submission_unconfirmed |=
                   matches!(raw_status, GroupReplyStatus::Streaming | GroupReplyStatus::Reconciling);
-                error.get_or_insert_with(|| "上次应用退出时未完成生成".to_string());
+                error.get_or_insert_with(|| "上次应用出阁时未完成生成".to_string());
                 GroupReplyStatus::Error
               } else if content.trim().is_empty() {
-                error.get_or_insert_with(|| "上次应用退出时未完成生成".to_string());
+                error.get_or_insert_with(|| "上次应用出阁时未完成生成".to_string());
                 GroupReplyStatus::Error
               } else {
                 GroupReplyStatus::Done
@@ -3769,7 +3769,7 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
       ) {
         dirty = true;
         if msg.content.trim().is_empty() {
-          msg.error.get_or_insert_with(|| "上次应用退出时未完成生成".to_string());
+          msg.error.get_or_insert_with(|| "上次应用出阁时未完成生成".to_string());
           msg.status = GroupReplyStatus::Error;
         } else {
           msg.status = GroupReplyStatus::Done;
@@ -3788,7 +3788,7 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
         ) {
           dirty = true;
           if msg.content.trim().is_empty() {
-            msg.error.get_or_insert_with(|| "上次应用退出时未完成生成".to_string());
+            msg.error.get_or_insert_with(|| "上次应用出阁时未完成生成".to_string());
             msg.status = GroupReplyStatus::Error;
           } else {
             msg.status = GroupReplyStatus::Done;
@@ -3857,9 +3857,9 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
 
 pub fn save_store_atomic(path: &Path, store: &AccountsStoreFile) -> Result<(), String> {
   if let Some(parent) = path.parent() {
-    fs::create_dir_all(parent).map_err(|e| format!("创建配置目录失败: {e}"))?;
+    fs::create_dir_all(parent).map_err(|e| format!("创建配置目录未成: {e}"))?;
   }
-  let bytes = serde_json::to_vec_pretty(store).map_err(|e| format!("序列化配置失败: {e}"))?;
+  let bytes = serde_json::to_vec_pretty(store).map_err(|e| format!("序列化配置未成: {e}"))?;
   let tmp_name = format!(
     ".accounts.json.tmp.{}",
     Uuid::new_v4().simple()
@@ -3867,29 +3867,29 @@ pub fn save_store_atomic(path: &Path, store: &AccountsStoreFile) -> Result<(), S
   let tmp_path = path.with_file_name(tmp_name);
 
   {
-    let mut file = File::create(&tmp_path).map_err(|e| format!("创建临时配置文件失败: {e}"))?;
+    let mut file = File::create(&tmp_path).map_err(|e| format!("创建临时配置文件未成: {e}"))?;
     file
       .write_all(&bytes)
-      .map_err(|e| format!("写入临时配置文件失败: {e}"))?;
+      .map_err(|e| format!("写入临时配置文件未成: {e}"))?;
     file
       .sync_all()
-      .map_err(|e| format!("同步临时配置文件失败: {e}"))?;
+      .map_err(|e| format!("同契临时配置文件未成: {e}"))?;
   }
 
   fs::rename(&tmp_path, path).map_err(|e| {
     let _ = fs::remove_file(&tmp_path);
-    format!("原子替换 accounts.json 失败: {e}")
+    format!("原子替换 accounts.json 未成: {e}")
   })
 }
 
 fn read_legacy(path: &Path) -> Result<AccountsStoreFile, String> {
-  let bytes = fs::read(path).map_err(|error| format!("读取旧账号文件失败：{error}"))?;
-  let raw: Value = serde_json::from_slice(&bytes).map_err(|error| format!("旧账号文件格式错误：{error}"))?;
+  let bytes = fs::read(path).map_err(|error| format!("读取旧令牌文件未成：{error}"))?;
+  let raw: Value = serde_json::from_slice(&bytes).map_err(|error| format!("旧令牌文件格式谬误：{error}"))?;
   drop(bytes);
   let version = raw.get("version").map_or(Some(1), Value::as_u64)
-    .ok_or_else(|| "旧账号文件版本无效".to_string())?;
+    .ok_or_else(|| "旧令牌文件版本无效".to_string())?;
   if version > u64::from(STORE_VERSION) || !raw.get("accounts").is_some_and(Value::is_array) {
-    return Err("旧账号文件版本或账号列表无效".to_string());
+    return Err("旧令牌文件版本或令牌列表无效".to_string());
   }
   let uses_legacy_keys = |value: &Value| value.as_object().is_some_and(|obj| {
     obj.keys().any(|name| name.contains('_'))
@@ -3920,7 +3920,7 @@ fn validate_legacy_counts(raw: &Value, store: &AccountsStoreFile) -> Result<(), 
       return Ok(&[]);
     };
     records.as_array().filter(|items| items.len() == count).map(Vec::as_slice)
-      .ok_or_else(|| format!("旧数据 {field} 条数校验失败"))
+      .ok_or_else(|| format!("旧数据 {field} 条数校验未成"))
   }
 
   for (field, alias, count) in [
@@ -3937,7 +3937,7 @@ fn validate_legacy_counts(raw: &Value, store: &AccountsStoreFile) -> Result<(), 
     let messages = checked(item, "messages", "messages", group.messages.len())?;
     for (entry, message) in messages.iter().zip(&group.messages) {
       if entry.get("task").is_some_and(|task| !task.is_null()) && message.task.is_none() {
-        return Err("旧数据群聊任务校验失败".to_string());
+        return Err("旧数据会盟任务校验未成".to_string());
       }
     }
   }
@@ -3969,7 +3969,7 @@ pub fn load_or_migrate_store(path: &Path) -> LoadedAccountsStore {
   let conflicts = detect_conflicts(&store.accounts);
   if !conflicts.is_empty() {
     store.last_committed = None;
-    startup_notice = Some("检测到账号 UUID 归属冲突，已停留在管理页等待处理".to_string());
+    startup_notice = Some("检测到令牌 UUID 归属冲突，已停留在管理页等待处理".to_string());
   }
   LoadedAccountsStore { storage, store, conflicts, startup_notice }
 }
@@ -4831,7 +4831,7 @@ mod tests {
           "name": "测试群",
           "members": [{ "providerId": "muse", "uuid": uid }],
           "taskCards": [
-            { "id": "c-ok", "title": "正常任务卡", "status": "in_progress" },
+            { "id": "c-ok", "title": "正常军令状", "status": "in_progress" },
             { "corrupt": true }
           ],
           "relayTemplates": [

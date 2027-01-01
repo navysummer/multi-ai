@@ -461,7 +461,7 @@ pub async fn rotate_cookies_detailed(
   }
   if status == 401 || status == 403 {
     return GeminiRotateOutcome::AuthFailed(
-      "Gemini 登录态已失效，请在外部浏览器重新登录后导入最新 Cookie".to_string(),
+      "Gemini 入阁态已失效，请在外部浏览器重新入阁后纳录最新 Cookie".to_string(),
     );
   }
   if status == 429 {
@@ -550,7 +550,7 @@ pub async fn resolve_session_info(
 ) -> ProtocolOutcome<GeminiSessionInfo> {
   if !has_gemini_auth_cookie(cookie_header) {
     return ProtocolOutcome::NeedsAuth(
-      "缺少 Gemini 登录 Cookie（需包含 __Secure-1PSID），请在外部浏览器登录 gemini.google.com 后导入 Cookie".to_string(),
+      "缺少 Gemini 入阁 Cookie（需包含 __Secure-1PSID），请在外部浏览器入阁 gemini.google.com 后纳录 Cookie".to_string(),
     );
   }
   if force_refresh {
@@ -649,7 +649,7 @@ pub async fn resolve_session_info(
     Ok(r) => r,
     Err(err) => {
       return ProtocolOutcome::FallbackWebView(format!(
-        "连接 Gemini 失败: {}",
+        "连接 Gemini 未成: {}",
         format_reqwest_error(&err)
       ));
     }
@@ -665,7 +665,7 @@ pub async fn resolve_session_info(
   if status == 401 || status == 403 || final_host.contains("accounts.google.com") {
     invalidate_account_caches(account_uuid);
     return ProtocolOutcome::NeedsAuth(
-      "Gemini 登录态已失效或触发 Google 安全验证，请在外部浏览器重新登录后导入最新 Cookie"
+      "Gemini 入阁态已失效或触发 Google 安全验证，请在外部浏览器重新入阁后纳录最新 Cookie"
         .to_string(),
     );
   }
@@ -675,20 +675,20 @@ pub async fn resolve_session_info(
     );
   }
   if !(200..300).contains(&status) {
-    return ProtocolOutcome::FallbackWebView(format!("访问 Gemini 页面失败 (HTTP {status})"));
+    return ProtocolOutcome::FallbackWebView(format!("访问 Gemini 页面未成 (HTTP {status})"));
   }
 
   let html = match resp.text().await {
     Ok(t) => t,
     Err(err) => {
-      return ProtocolOutcome::FallbackWebView(format!("读取 Gemini 页面响应失败: {err}"));
+      return ProtocolOutcome::FallbackWebView(format!("读取 Gemini 页面响应未成: {err}"));
     }
   };
 
   let Some(snlm0e) = extract_str_token(&html, "SNlM0e") else {
     invalidate_account_caches(account_uuid);
     return ProtocolOutcome::NeedsAuth(
-      "未能提取 Gemini 会话令牌 (SNlM0e)，Cookie 可能已过期，请从外部浏览器重新导入".to_string(),
+      "未能提取 Gemini 会话令牌 (SNlM0e)，Cookie 可能已过期，请从外部浏览器重新纳录".to_string(),
     );
   };
 
@@ -767,14 +767,14 @@ fn read_attachment_bytes(att: &DirectUploadAttachment) -> Result<Vec<u8>, String
       .unwrap_or(att.data_base64.trim());
     let bytes = base64::engine::general_purpose::STANDARD
       .decode(raw_b64)
-      .map_err(|e| format!("解码附件「{}」失败: {e}", att.name))?;
+      .map_err(|e| format!("解码附件「{}」未成: {e}", att.name))?;
     if bytes.len() > GEMINI_MAX_UPLOAD_BYTES {
       return Err(format!("附件「{}」超过 25MB 上传限制", att.name));
     }
     return Ok(bytes);
   }
   if let Some(ref lp) = att.local_path {
-    let bytes = std::fs::read(lp).map_err(|e| format!("读取附件「{}」失败: {e}", att.name))?;
+    let bytes = std::fs::read(lp).map_err(|e| format!("读取附件「{}」未成: {e}", att.name))?;
     if bytes.len() > GEMINI_MAX_UPLOAD_BYTES {
       return Err(format!("附件「{}」超过 25MB 上传限制", att.name));
     }
@@ -829,18 +829,18 @@ async fn upload_attachment(
     .body(body)
     .send()
     .await
-    .map_err(|e| format!("上传附件「{}」到 Gemini 失败: {}", att.name, format_reqwest_error(&e)))?;
+    .map_err(|e| format!("上传附件「{}」到 Gemini 未成: {}", att.name, format_reqwest_error(&e)))?;
   let status = resp.status().as_u16();
   let txt = resp
     .text()
     .await
-    .map_err(|e| format!("读取 Gemini 上传回执失败: {e}"))?;
+    .map_err(|e| format!("读取 Gemini 上传回执未成: {e}"))?;
   if !(200..300).contains(&status) {
-    return Err(format!("Gemini 附件上传失败 (HTTP {status})"));
+    return Err(format!("Gemini 附件上传未成 (HTTP {status})"));
   }
   let file_id = txt.trim().to_string();
   if file_id.is_empty() {
-    return Err(format!("Gemini 未返回附件「{}」的文件凭证", att.name));
+    return Err(format!("Gemini 未回身附件「{}」的文件凭证", att.name));
   }
   Ok((file_id, att.name.clone()))
 }
@@ -1132,7 +1132,7 @@ pub async fn send_and_stream_reply(
     Ok(r) => r,
     Err(err) => {
       return ProtocolOutcome::FallbackWebView(format!(
-        "发送 Gemini 请求失败: {}",
+        "传令 Gemini 请求未成: {}",
         format_reqwest_error(&err)
       ));
     }
@@ -1147,16 +1147,16 @@ pub async fn send_and_stream_reply(
   if status == 401 || status == 403 || final_host.contains("accounts.google.com") {
     invalidate_account_caches(account_uuid);
     return ProtocolOutcome::NeedsAuth(
-      "Gemini 登录态已失效，请在外部浏览器重新登录并导入最新 Cookie".to_string(),
+      "Gemini 入阁态已失效，请在外部浏览器重新入阁并纳录最新 Cookie".to_string(),
     );
   }
   if status == 429 {
     return ProtocolOutcome::FallbackWebView(
-      "Gemini 触发限流 (HTTP 429)，已自动停止重试，请稍后再试".to_string(),
+      "Gemini 触发限流 (HTTP 429)，已自动停止再试，请稍后再试".to_string(),
     );
   }
   if !(200..300).contains(&status) {
-    return ProtocolOutcome::FallbackWebView(format!("Gemini 接口返回异常状态 HTTP {status}"));
+    return ProtocolOutcome::FallbackWebView(format!("Gemini 接口回身异常状态 HTTP {status}"));
   }
 
   let mut full_raw = String::new();
@@ -1177,12 +1177,12 @@ pub async fn send_and_stream_reply(
     if cur.auth_error {
       invalidate_account_caches(account_uuid);
       return ProtocolOutcome::NeedsAuth(
-        "Gemini 返回认证异常（会话已过期），请从外部浏览器重新导入 Cookie".to_string(),
+        "Gemini 回身认证异常（会话已过期），请从外部浏览器重新纳录 Cookie".to_string(),
       );
     }
     if cur.rate_limited {
       return ProtocolOutcome::FallbackWebView(
-        "Gemini 触发账号或 IP 限流，已熔断停止，请稍后再试".to_string(),
+        "Gemini 触发令牌或 IP 限流，已熔断停止，请稍后再试".to_string(),
       );
     }
     if let Some(ref txt) = cur.text {
@@ -1199,7 +1199,7 @@ pub async fn send_and_stream_reply(
   if final_parsed.auth_error {
     invalidate_account_caches(account_uuid);
     return ProtocolOutcome::NeedsAuth(
-      "Gemini 返回认证失效，请重新导入 Cookie".to_string(),
+      "Gemini 回身认证失效，请重新纳录 Cookie".to_string(),
     );
   }
   if final_parsed.rate_limited {
@@ -1213,10 +1213,10 @@ pub async fn send_and_stream_reply(
     .unwrap_or_default();
   if final_text.trim().is_empty() && final_parsed.media.is_empty() {
     if let Some(code) = final_parsed.rpc_error_code {
-      return ProtocolOutcome::FallbackWebView(format!("Gemini 返回服务错误码 {code}"));
+      return ProtocolOutcome::FallbackWebView(format!("Gemini 回身服务谬误码 {code}"));
     }
     return ProtocolOutcome::FallbackWebView(
-      "Gemini 未返回有效内容，请检查代理或重新导入 Cookie".to_string(),
+      "Gemini 未回身有效内容，请检查代理或重新纳录 Cookie".to_string(),
     );
   }
 
@@ -1427,13 +1427,13 @@ pub mod desktop_browser_login {
       return Err("SQLite 文件不存在".to_string());
     }
     let dir = std::env::temp_dir().join(format!("multi_ai_gemini_db_{}", Uuid::new_v4().simple()));
-    std::fs::create_dir_all(&dir).map_err(|e| format!("创建临时目录失败: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建临时目录未成: {e}"))?;
     let file_name = src
       .file_name()
       .and_then(|s| s.to_str())
       .unwrap_or("db.sqlite");
     let dst = dir.join(file_name);
-    std::fs::copy(src, &dst).map_err(|e| format!("复制浏览器数据库失败: {e}"))?;
+    std::fs::copy(src, &dst).map_err(|e| format!("誊录浏览器数据库未成: {e}"))?;
     for suffix in ["-wal", "-shm"] {
       let mut sidecar_os = src.as_os_str().to_os_string();
       sidecar_os.push(suffix);
@@ -1453,7 +1453,7 @@ pub mod desktop_browser_login {
       &copy_path,
       OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
-    .map_err(|e| format!("打开浏览器数据库失败: {e}"))?;
+    .map_err(|e| format!("展开浏览器数据库未成: {e}"))?;
     Ok((guard, conn))
   }
 
@@ -1925,7 +1925,7 @@ pub mod desktop_browser_login {
         )
       };
       if rc != K_CC_SUCCESS {
-        return Err(format!("派生浏览器密钥失败 (rc={rc})"));
+        return Err(format!("派生浏览器密钥未成 (rc={rc})"));
       }
       Ok(key)
     }
@@ -1950,7 +1950,7 @@ pub mod desktop_browser_login {
         )
       };
       if rc != K_CC_SUCCESS {
-        return Err(format!("解密浏览器 Cookie 失败 (rc={rc})"));
+        return Err(format!("解密浏览器 Cookie 未成 (rc={rc})"));
       }
       out.truncate(out_len);
       Ok(out)
@@ -1960,16 +1960,16 @@ pub mod desktop_browser_login {
       let out = std::process::Command::new("/usr/bin/security")
         .args(["find-generic-password", "-w", "-s", service, "-a", account])
         .output()
-        .map_err(|e| format!("调用 macOS 钥匙串失败: {e}"))?;
+        .map_err(|e| format!("调用 macOS 钥匙串未成: {e}"))?;
       if !out.status.success() {
         let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
         if stderr.contains("User interaction is not allowed") || stderr.contains("canceled") || stderr.contains("denied") {
           return Err(format!(
-            "未获得 {display_name} 钥匙串访问权限，请在系统弹窗点击「允许」后重试，或点击下方「手动粘贴 Cookie」"
+            "未获得 {display_name} 钥匙串访问权限，请在系统弹窗点击「允许」后再试，或点击下方「手动粘贴 Cookie」"
           ));
         }
         return Err(format!(
-          "读取 {display_name} 钥匙串密钥失败，请允许访问「{service}」后重试，或点击下方「手动粘贴 Cookie」"
+          "读取 {display_name} 钥匙串密钥未成，请允许访问「{service}」后再试，或点击下方「手动粘贴 Cookie」"
         ));
       }
       let secret = String::from_utf8_lossy(&out.stdout)
@@ -2017,9 +2017,9 @@ pub mod desktop_browser_login {
     pub fn load_chromium_master_key(user_data_dir: &Path, display_name: &str) -> Result<[u8; 32], String> {
       let local_state = user_data_dir.join("Local State");
       let raw = std::fs::read_to_string(&local_state)
-        .map_err(|e| format!("读取 {display_name} Local State 失败: {e}"))?;
+        .map_err(|e| format!("读取 {display_name} Local State 未成: {e}"))?;
       let json_val: Value = serde_json::from_str(&raw)
-        .map_err(|e| format!("解析 {display_name} Local State 失败: {e}"))?;
+        .map_err(|e| format!("解析 {display_name} Local State 未成: {e}"))?;
       let enc_b64 = json_val
         .get("os_crypt")
         .and_then(|o| o.get("encrypted_key"))
@@ -2027,7 +2027,7 @@ pub mod desktop_browser_login {
         .ok_or_else(|| format!("未在 {display_name} 配置中找到 Cookie 加密密钥"))?;
       let decoded = base64::engine::general_purpose::STANDARD
         .decode(enc_b64)
-        .map_err(|e| format!("解码 {display_name} 密钥失败: {e}"))?;
+        .map_err(|e| format!("解码 {display_name} 密钥未成: {e}"))?;
       if decoded.len() <= 5 || &decoded[..5] != b"DPAPI" {
         return Err(format!("{display_name} 密钥格式不受支持，请使用手动粘贴 Cookie"));
       }
@@ -2052,7 +2052,7 @@ pub mod desktop_browser_login {
         )
       };
       if ok == 0 || out_blob.pb_data.is_null() {
-        return Err(format!("解密 {display_name} DPAPI 密钥失败，请使用手动粘贴 Cookie"));
+        return Err(format!("解密 {display_name} DPAPI 密钥未成，请使用手动粘贴 Cookie"));
       }
       let slice = unsafe { std::slice::from_raw_parts(out_blob.pb_data, out_blob.cb_data as usize) };
       let res = if slice.len() == 32 {
@@ -2072,11 +2072,11 @@ pub mod desktop_browser_login {
       if encrypted.len() < 3 + 12 + 16 {
         return Err("密文长度不足".to_string());
       }
-      let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| "初始化解密器失败".to_string())?;
+      let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| "初始化解密器未成".to_string())?;
       let nonce = Nonce::from_slice(&encrypted[3..15]);
       cipher
         .decrypt(nonce, &encrypted[15..])
-        .map_err(|_| "解密 Cookie 密文失败".to_string())
+        .map_err(|_| "解密 Cookie 密文未成".to_string())
     }
   }
 
@@ -2163,7 +2163,7 @@ pub mod desktop_browser_login {
       .collect();
 
     let cookies_json =
-      serde_json::to_string(&out).map_err(|e| format!("序列化 Gemini Cookie 失败: {e}"))?;
+      serde_json::to_string(&out).map_err(|e| format!("序列化 Gemini Cookie 未成: {e}"))?;
     Ok(Some(CapturedGeminiBrowserCookies {
       cookies_json,
       psid,
@@ -2212,31 +2212,31 @@ pub mod desktop_browser_login {
     )
     .await
     .map_err(|_| "连接浏览器 CDP 超时".to_string())?
-    .map_err(|e| format!("连接浏览器 CDP 失败: {e}"))?;
+    .map_err(|e| format!("连接浏览器 CDP 未成: {e}"))?;
 
     let req = json!({ "id": 1, "method": method, "params": params });
     ws.send(Message::Text(req.to_string().into()))
       .await
-      .map_err(|e| format!("发送 CDP 指令失败: {e}"))?;
+      .map_err(|e| format!("传令 CDP 指令未成: {e}"))?;
 
     let result = tokio::time::timeout(Duration::from_secs(4), async {
       while let Some(msg) = ws.next().await {
-        let msg = msg.map_err(|e| format!("读取 CDP 响应失败: {e}"))?;
+        let msg = msg.map_err(|e| format!("读取 CDP 响应未成: {e}"))?;
         let text = match msg {
           Message::Text(t) => t.to_string(),
           Message::Binary(b) => String::from_utf8_lossy(&b).to_string(),
-          Message::Close(_) => return Err("CDP 连接已关闭".to_string()),
+          Message::Close(_) => return Err("CDP 连接已合上".to_string()),
           _ => continue,
         };
         let parsed: Value = serde_json::from_str(&text)
-          .map_err(|e| format!("解析 CDP 响应失败: {e}"))?;
+          .map_err(|e| format!("解析 CDP 响应未成: {e}"))?;
         if parsed.get("id").and_then(Value::as_i64) == Some(1) {
           if let Some(err) = parsed.get("error") {
             let msg = err
               .get("message")
               .and_then(Value::as_str)
-              .unwrap_or("未知 CDP 错误");
-            return Err(format!("CDP 错误: {msg}"));
+              .unwrap_or("未知 CDP 谬误");
+            return Err(format!("CDP 谬误: {msg}"));
           }
           return Ok(parsed.get("result").cloned().unwrap_or(Value::Null));
         }
@@ -2356,7 +2356,7 @@ pub mod desktop_browser_login {
         .no_proxy()
         .timeout(Duration::from_millis(500))
         .build()
-        .map_err(|e| format!("初始化本地调试客户端失败: {e}"))?;
+        .map_err(|e| format!("初始化本地调试客户端未成: {e}"))?;
       let list_resp = match client
         .get(format!("http://127.0.0.1:{DEFAULT_CDP_PORT}/json/list"))
         .send()
@@ -2428,7 +2428,7 @@ pub mod desktop_browser_login {
             .prepare(
               "SELECT host, name, value, path, expiry, isHttpOnly, isSecure, sameSite FROM moz_cookies WHERE host LIKE '%google.com'",
             )
-            .map_err(|e| format!("查询 Firefox Cookie 失败: {e}"))?;
+            .map_err(|e| format!("查询 Firefox Cookie 未成: {e}"))?;
           let rows = stmt
             .query_map([], |row| {
               let host: String = row.get(0)?;
@@ -2450,7 +2450,7 @@ pub mod desktop_browser_login {
                 same_site: chromium_samesite_str(same_site),
               })
             })
-            .map_err(|e| format!("读取 Firefox Cookie 失败: {e}"))?;
+            .map_err(|e| format!("读取 Firefox Cookie 未成: {e}"))?;
           let mut list = Vec::new();
           for item in rows.flatten() {
             list.push(item);
@@ -2470,7 +2470,7 @@ pub mod desktop_browser_login {
             .prepare(
               "SELECT host_key, name, value, encrypted_value, path, expires_utc, is_httponly, is_secure, samesite FROM cookies WHERE host_key LIKE '%google.com'",
             )
-            .map_err(|e| format!("查询 {} Cookie 失败: {e}", browser.display_name))?;
+            .map_err(|e| format!("查询 {} Cookie 未成: {e}", browser.display_name))?;
 
           struct RawRow {
             host_key: String,
@@ -2498,7 +2498,7 @@ pub mod desktop_browser_login {
                 samesite: row.get(8).unwrap_or(-1),
               })
             })
-            .map_err(|e| format!("读取 {} Cookie 失败: {e}", browser.display_name))?
+            .map_err(|e| format!("读取 {} Cookie 未成: {e}", browser.display_name))?
             .flatten()
             .collect();
 
@@ -2618,14 +2618,14 @@ pub mod desktop_browser_login {
 
           if saw_v20_app_bound && list.iter().all(|c| c.name != "__Secure-1PSID") {
             return Err(format!(
-              "{} 启用了系统应用绑定加密 (v20)，无法直接从磁盘解密 Cookie，请点击下方「手动粘贴 Cookie」导入",
+              "{} 启用了系统应用绑定加密 (v20)，无法直接从磁盘解密 Cookie，请点击下方「手动粘贴 Cookie」纳录",
               browser.display_name
             ));
           }
           #[cfg(all(not(target_os = "macos"), not(windows)))]
           if needs_decrypt && list.iter().all(|c| c.name != "__Secure-1PSID") {
             return Err(format!(
-              "当前 Linux 环境暂不支持自动解密 {} 加密 Cookie，请使用 Firefox 或点击下方「手动粘贴 Cookie」导入",
+              "当前 Linux 环境暂不支持自动解密 {} 加密 Cookie，请使用 Firefox 或点击下方「手动粘贴 Cookie」纳录",
               browser.display_name
             ));
           }

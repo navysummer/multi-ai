@@ -8,10 +8,10 @@ import type {
 
 /**
  * 本地持久化层（去 Pro 后）：以 groupId 为键，localStorage 持久化
- * 群聊任务卡、接力模板、群自动化配置。
+ * 会盟军令状、接力模板、群自动化配置。
  *
  * - 带版本号，损坏时回退为空。
- * - 启动时接受 snapshot 数据首次导入合并（snapshot 有数据且本地为空时采用）。
+ * - 启动时接受 snapshot 数据首次纳录合并（snapshot 有数据且本地为空时采用）。
  */
 
 const STORAGE_KEY = "mai.openPro.v1";
@@ -83,7 +83,7 @@ function nextId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/** 启动时把 snapshot 中的 groupChats 内嵌数据首次导入本地层。 */
+/** 启动时把 snapshot 中的 groupChats 内嵌数据首次纳录本地层。 */
 export function importOpenProSnapshot(
   groups: Array<{
     id: string;
@@ -121,7 +121,7 @@ export function getOpenProGroupData(groupId: string): OpenProGroupData {
   };
 }
 
-/* ---------------- 任务卡 ---------------- */
+/* ---------------- 军令状 ---------------- */
 
 export function upsertGroupTaskCard(
   groupId: string,

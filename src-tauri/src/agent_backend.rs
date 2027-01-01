@@ -108,7 +108,7 @@ impl AgentBackend for MuseBackend {
     _ctx: BackendAuthContext<'a>,
   ) -> BoxFuture<'a, ProtocolOutcome<BackendAuthStatus>> {
     Box::pin(async {
-      ProtocolOutcome::FallbackWebView("请使用内置 Muse 状态刷新流程".to_string())
+      ProtocolOutcome::FallbackWebView("请使用内置 Muse 状态重展流程".to_string())
     })
   }
 
@@ -156,7 +156,7 @@ impl AgentBackend for HarkBackend {
     _ctx: BackendAuthContext<'a>,
   ) -> BoxFuture<'a, ProtocolOutcome<BackendAuthStatus>> {
     Box::pin(async {
-      ProtocolOutcome::FallbackWebView("请使用内置 Hark 状态刷新流程".to_string())
+      ProtocolOutcome::FallbackWebView("请使用内置 Hark 状态重展流程".to_string())
     })
   }
 
@@ -207,7 +207,7 @@ impl AgentBackend for CueBackend {
     _ctx: BackendAuthContext<'a>,
   ) -> BoxFuture<'a, ProtocolOutcome<BackendAuthStatus>> {
     Box::pin(async {
-      ProtocolOutcome::FallbackWebView("请使用内置 Cue 状态刷新流程".to_string())
+      ProtocolOutcome::FallbackWebView("请使用内置 Cue 状态重展流程".to_string())
     })
   }
 
@@ -257,7 +257,7 @@ impl AgentBackend for XiaodouBackend {
     _ctx: BackendAuthContext<'a>,
   ) -> BoxFuture<'a, ProtocolOutcome<BackendAuthStatus>> {
     Box::pin(async {
-      ProtocolOutcome::FallbackWebView("请使用内置小豆状态刷新流程".to_string())
+      ProtocolOutcome::FallbackWebView("请使用内置小豆状态重展流程".to_string())
     })
   }
 
@@ -309,7 +309,7 @@ impl AgentBackend for DotBackend {
     _ctx: BackendAuthContext<'a>,
   ) -> BoxFuture<'a, ProtocolOutcome<BackendAuthStatus>> {
     Box::pin(async {
-      ProtocolOutcome::FallbackWebView("请使用内置 Dot 状态刷新流程".to_string())
+      ProtocolOutcome::FallbackWebView("请使用内置 Dot 状态重展流程".to_string())
     })
   }
 
@@ -378,7 +378,7 @@ impl AgentBackend for GeminiBackend {
     _ctx: BackendAuthContext<'a>,
   ) -> BoxFuture<'a, ProtocolOutcome<BackendAuthStatus>> {
     Box::pin(async {
-      ProtocolOutcome::FallbackWebView("请使用内置 Gemini 状态刷新流程".to_string())
+      ProtocolOutcome::FallbackWebView("请使用内置 Gemini 状态重展流程".to_string())
     })
   }
 

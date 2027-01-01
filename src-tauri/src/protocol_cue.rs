@@ -107,7 +107,7 @@ pub fn extract_cue_callback_credential(
     .map(|(_, v)| v.trim().to_string())
     .filter(|s| !s.is_empty())
   {
-    return Err(format!("Cue 登录未完成: {err}"));
+    return Err(format!("Cue 入阁未完成: {err}"));
   }
   if let Some(expected) = expected_nonce.filter(|s| !s.is_empty()) {
     if let Some(actual) = parsed
@@ -117,7 +117,7 @@ pub fn extract_cue_callback_credential(
       .filter(|s| !s.is_empty())
     {
       if actual != expected {
-        return Err("Cue 登录回调 nonce 校验失败".to_string());
+        return Err("Cue 入阁回调 nonce 校验未成".to_string());
       }
     }
   }
@@ -154,7 +154,7 @@ pub fn extract_cue_callback_credential(
       }
     }
   }
-  Err("Cue 登录回调缺少 token".to_string())
+  Err("Cue 入阁回调缺少 token".to_string())
 }
 
 #[allow(dead_code)]
@@ -171,7 +171,7 @@ pub async fn exchange_login_code_for_token(
 ) -> Result<String, String> {
   let clean_code = login_code.trim();
   if clean_code.is_empty() {
-    return Err("Cue 登录授权码为空".to_string());
+    return Err("Cue 入阁授权码为空".to_string());
   }
   let client = build_protocol_http_client(proxy_url, 20)?;
   let data = match cue_rpc_post(
@@ -187,7 +187,7 @@ pub async fn exchange_login_code_for_token(
   {
     ProtocolOutcome::Ok(v) => v,
     ProtocolOutcome::NeedsAuth(m) | ProtocolOutcome::FallbackWebView(m) => {
-      return Err(format!("Cue 授权码换取登录态失败: {m}"));
+      return Err(format!("Cue 授权码换取入阁态未成: {m}"));
     }
     ProtocolOutcome::NeedsApproval { approval, .. } => {
       return Err(approval.summary);
@@ -438,7 +438,7 @@ async fn cue_rpc_post(
       };
       if !should_retry {
         return ProtocolOutcome::FallbackWebView(format!(
-          "Cue RPC 请求失败: {}",
+          "Cue RPC 请求未成: {}",
           crate::protocol_client::format_reqwest_error(&first_err)
         ));
       }
@@ -447,7 +447,7 @@ async fn cue_rpc_post(
         Ok(c) => c,
         Err(_) => {
           return ProtocolOutcome::FallbackWebView(format!(
-            "Cue RPC 请求失败: {}",
+            "Cue RPC 请求未成: {}",
             crate::protocol_client::format_reqwest_error(&first_err)
           ));
         }
@@ -462,7 +462,7 @@ async fn cue_rpc_post(
         Ok(r) => r,
         Err(retry_err) => {
           return ProtocolOutcome::FallbackWebView(format!(
-            "Cue RPC 请求失败: {}",
+            "Cue RPC 请求未成: {}",
             crate::protocol_client::format_reqwest_error(&retry_err)
           ));
         }
@@ -479,7 +479,7 @@ async fn cue_rpc_post(
     ));
   }
   if code == 401 || code == 403 {
-    return ProtocolOutcome::NeedsAuth(format!("Cue 登录已失效 (HTTP {code})"));
+    return ProtocolOutcome::NeedsAuth(format!("Cue 入阁已失效 (HTTP {code})"));
   }
 
   let parsed: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
@@ -500,7 +500,7 @@ async fn cue_rpc_post(
       });
     }
     return ProtocolOutcome::FallbackWebView(if msg.is_empty() {
-      format!("Cue RPC {service_method} 返回 HTTP {}", status.as_u16())
+      format!("Cue RPC {service_method} 回身 HTTP {}", status.as_u16())
     } else {
       format!("Cue RPC {service_method}: {msg}")
     });
@@ -515,7 +515,7 @@ pub async fn check_session(
   cookie_header: &str,
 ) -> ProtocolOutcome<CueIdentity> {
   if cookie_header.trim().is_empty() {
-    return ProtocolOutcome::NeedsAuth("缺少 Cue 登录 Cookie".to_string());
+    return ProtocolOutcome::NeedsAuth("缺少 Cue 入阁 Cookie".to_string());
   }
   let token = extract_cue_token(cookie_header);
   let client = match build_protocol_http_client(proxy_url, 20) {
@@ -546,7 +546,7 @@ pub async fn check_session(
     .map(|s| s.trim().to_string())
     .filter(|s| !s.is_empty());
   let Some(user_id) = user_id else {
-    return ProtocolOutcome::NeedsAuth("Cue 用户登录态无效".to_string());
+    return ProtocolOutcome::NeedsAuth("Cue 用户入阁态无效".to_string());
   };
 
   let email = data
@@ -656,7 +656,7 @@ fn build_cue_quota(
           format!("余 {left_i} 积分")
         };
         let detail = QuotaDetail {
-          plan_label: "免费额度".to_string(),
+          plan_label: "免费灵力".to_string(),
           plan_value: plan_value.clone(),
           plan_subtext: Some(format!("剩余 {left_i}")),
           plan_used_percent: used_pct,
@@ -877,7 +877,7 @@ pub async fn list_cue_agents(
 ) -> ProtocolOutcome<Vec<crate::storage::CueAgentProfile>> {
   let token = extract_cue_token(cookie_header);
   if token.is_none() && cookie_header.trim().is_empty() {
-    return ProtocolOutcome::NeedsAuth("未找到有效的 Cue 登录凭据".to_string());
+    return ProtocolOutcome::NeedsAuth("未找到有效的 Cue 入阁凭据".to_string());
   }
   let client = match build_protocol_http_client(proxy_url, 20) {
     Ok(c) => c,
@@ -1310,7 +1310,7 @@ impl CueStreamAccumulator {
       let msg = obj
         .get("message")
         .and_then(|v| v.as_str())
-        .unwrap_or("Cue Agent 返回错误")
+        .unwrap_or("Cue Agent 回身谬误")
         .trim()
         .to_string();
       if !msg.is_empty() {
@@ -1502,14 +1502,14 @@ fn format_ws_handshake_error(
       };
       let msg = if status_code == 409 {
         format!(
-          "Cue WS 握手失败: {detail}（该 Cue 账号可能在其他设备/浏览器中存在冲突连接，或旧连接尚未释放，请稍后重试）"
+          "Cue WS 握手未成: {detail}（该 Cue 令牌可能在其他设备/浏览器中存在冲突连接，或旧连接尚未释放，请稍后再试）"
         )
       } else {
-        format!("Cue WS 握手失败: {detail}")
+        format!("Cue WS 握手未成: {detail}")
       };
       (Some(status_code), msg)
     }
-    _ => (None, format!("Cue WS 握手失败: {err}")),
+    _ => (None, format!("Cue WS 握手未成: {err}")),
   }
 }
 
@@ -1544,7 +1544,7 @@ async fn open_cue_socketio_ws(
   for attempt in 0..=retry_delays_ms.len() {
     let mut req = match ws_url.as_str().into_client_request() {
       Ok(r) => r,
-      Err(e) => return ProtocolOutcome::FallbackWebView(format!("Cue WS 请求构造失败: {e}")),
+      Err(e) => return ProtocolOutcome::FallbackWebView(format!("Cue WS 请求构造未成: {e}")),
     };
     {
       let headers = req.headers_mut();
@@ -1566,7 +1566,7 @@ async fn open_cue_socketio_ws(
           tokio::time::sleep(Duration::from_millis(retry_delays_ms[attempt])).await;
           continue;
         }
-        return ProtocolOutcome::FallbackWebView(format!("Cue WS 代理连接失败: {e}"));
+        return ProtocolOutcome::FallbackWebView(format!("Cue WS 代理连接未成: {e}"));
       }
     };
 
@@ -1609,7 +1609,7 @@ async fn open_cue_socketio_ws(
   }
   let mut ws = match ws_opt {
     Some(s) => s,
-    None => return ProtocolOutcome::FallbackWebView("Cue WS 握手失败".to_string()),
+    None => return ProtocolOutcome::FallbackWebView("Cue WS 握手未成".to_string()),
   };
 
   let open_deadline = Instant::now() + Duration::from_secs(10);
@@ -1631,7 +1631,7 @@ async fn open_cue_socketio_ws(
         let _ = ws.send(Message::Pong(p)).await;
       }
       Ok(Some(Ok(_))) => continue,
-      _ => return ProtocolOutcome::FallbackWebView("Cue Engine.IO open 读取失败".to_string()),
+      _ => return ProtocolOutcome::FallbackWebView("Cue Engine.IO open 读取未成".to_string()),
     }
   }
 
@@ -1641,14 +1641,14 @@ async fn open_cue_socketio_ws(
     "40".to_string()
   };
   if ws.send(Message::Text(connect_pkt.into())).await.is_err() {
-    return ProtocolOutcome::FallbackWebView("Cue Socket.IO CONNECT 发送失败".to_string());
+    return ProtocolOutcome::FallbackWebView("Cue Socket.IO CONNECT 传令未成".to_string());
   }
 
   let ack_deadline = Instant::now() + Duration::from_secs(10);
   loop {
     let rem = ack_deadline.saturating_duration_since(Instant::now());
     if rem.is_zero() {
-      return ProtocolOutcome::FallbackWebView("Cue Socket.IO CONNECT 确认超时".to_string());
+      return ProtocolOutcome::FallbackWebView("Cue Socket.IO CONNECT 核准超时".to_string());
     }
     match tokio::time::timeout(rem, ws.next()).await {
       Ok(Some(Ok(Message::Text(t)))) => {
@@ -1660,14 +1660,14 @@ async fn open_cue_socketio_ws(
           break;
         }
         if t.starts_with("44") {
-          return ProtocolOutcome::NeedsAuth(format!("Cue Socket.IO 鉴权失败: {t}"));
+          return ProtocolOutcome::NeedsAuth(format!("Cue Socket.IO 鉴权未成: {t}"));
         }
       }
       Ok(Some(Ok(Message::Ping(p)))) => {
         let _ = ws.send(Message::Pong(p)).await;
       }
       Ok(Some(Ok(_))) => continue,
-      _ => return ProtocolOutcome::FallbackWebView("Cue Socket.IO CONNECT Ack 失败".to_string()),
+      _ => return ProtocolOutcome::FallbackWebView("Cue Socket.IO CONNECT Ack 未成".to_string()),
     }
   }
 
@@ -1691,7 +1691,7 @@ async fn open_cue_socketio_ws(
     .await
     .is_err()
   {
-    return ProtocolOutcome::FallbackWebView("Cue join_session 发送失败".to_string());
+    return ProtocolOutcome::FallbackWebView("Cue join_session 传令未成".to_string());
   }
 
   ProtocolOutcome::Ok(ws)
@@ -1723,12 +1723,12 @@ fn cue_attachment_bytes(
       .unwrap_or(b64_raw);
     return base64::engine::general_purpose::STANDARD
       .decode(clean_b64)
-      .map_err(|e| format!("解析附件 {} 失败: {e}", att.name));
+      .map_err(|e| format!("解析附件 {} 未成: {e}", att.name));
   }
   if let Some(ref path) = att.local_path {
     let trimmed = path.trim();
     if !trimmed.is_empty() {
-      return std::fs::read(trimmed).map_err(|e| format!("读取附件 {} 失败: {e}", att.name));
+      return std::fs::read(trimmed).map_err(|e| format!("读取附件 {} 未成: {e}", att.name));
     }
   }
   Err(format!("附件 {} 内容为空", att.name))
@@ -1799,7 +1799,7 @@ async fn upload_cue_attachments(
       Ok(r) => r,
       Err(e) => {
         return ProtocolOutcome::FallbackWebView(format!(
-          "Cue 获取上传地址失败: {}",
+          "Cue 获取上传地址未成: {}",
           crate::protocol_client::format_reqwest_error(&e)
         ));
       }
@@ -1812,7 +1812,7 @@ async fn upload_cue_attachments(
       ));
     }
     if presign_status == 401 || presign_status == 403 {
-      return ProtocolOutcome::NeedsAuth(format!("Cue 登录已失效 (HTTP {presign_status})"));
+      return ProtocolOutcome::NeedsAuth(format!("Cue 入阁已失效 (HTTP {presign_status})"));
     }
     let presign_val: Value = match serde_json::from_str(&presign_text) {
       Ok(v) => v,
@@ -1852,7 +1852,7 @@ async fn upload_cue_attachments(
       Ok(r) => r,
       Err(e) => {
         return ProtocolOutcome::FallbackWebView(format!(
-          "Cue 上传附件 {} 失败: {}",
+          "Cue 上传附件 {} 未成: {}",
           filename,
           crate::protocol_client::format_reqwest_error(&e)
         ));
@@ -1860,7 +1860,7 @@ async fn upload_cue_attachments(
     };
     if !put_resp.status().is_success() {
       let code = put_resp.status().as_u16();
-      return ProtocolOutcome::FallbackWebView(format!("Cue 上传附件 {filename} 返回 HTTP {code}"));
+      return ProtocolOutcome::FallbackWebView(format!("Cue 上传附件 {filename} 回身 HTTP {code}"));
     }
 
     let complete_resp = match client
@@ -1877,7 +1877,7 @@ async fn upload_cue_attachments(
       Ok(r) => r,
       Err(e) => {
         return ProtocolOutcome::FallbackWebView(format!(
-          "Cue 完成附件上传失败: {}",
+          "Cue 完成附件上传未成: {}",
           crate::protocol_client::format_reqwest_error(&e)
         ));
       }
@@ -1890,7 +1890,7 @@ async fn upload_cue_attachments(
       ));
     }
     if complete_status == 401 || complete_status == 403 {
-      return ProtocolOutcome::NeedsAuth(format!("Cue 登录已失效 (HTTP {complete_status})"));
+      return ProtocolOutcome::NeedsAuth(format!("Cue 入阁已失效 (HTTP {complete_status})"));
     }
     let complete_val: Value = match serde_json::from_str(&complete_text) {
       Ok(v) => v,
@@ -2022,7 +2022,7 @@ pub async fn send_and_stream_reply_with_meta(
   checkpoint: Option<SubmissionCheckpoint<'_, bool>>,
 ) -> ProtocolOutcome<CueSendResult> {
   if cookie_header.trim().is_empty() {
-    return ProtocolOutcome::NeedsAuth("缺少 Cue 登录 Cookie".to_string());
+    return ProtocolOutcome::NeedsAuth("缺少 Cue 入阁 Cookie".to_string());
   }
   let token = extract_cue_token(cookie_header);
   let client = match build_protocol_http_client(proxy_url, 25) {
@@ -2104,7 +2104,7 @@ pub async fn send_and_stream_reply_with_meta(
     if let Some(cp) = checkpoint {
       let _ = cp(false).await;
     }
-    return ProtocolOutcome::FallbackWebView("Cue user_message 发送失败".to_string());
+    return ProtocolOutcome::FallbackWebView("Cue user_message 传令未成".to_string());
   }
 
   let mut acc = CueStreamAccumulator {
@@ -2200,7 +2200,7 @@ pub async fn send_and_stream_reply_with_meta(
       "[cue-ws] empty reply for session={} user_acked={} seen_running={} settled={}",
       session_uid, acc.user_msg_acked, acc.seen_running, acc.settled
     );
-    return ProtocolOutcome::FallbackWebView("Cue 未返回有效回复".to_string());
+    return ProtocolOutcome::FallbackWebView("Cue 未回身有效回复".to_string());
   }
 
   let last_event_id = acc.last_event_id.clone();
@@ -2328,7 +2328,7 @@ pub async fn fetch_session_messages(
   bound_thread_url: Option<&str>,
 ) -> ProtocolOutcome<(String, String, Vec<CueRemoteMessage>, Option<String>)> {
   if cookie_header.trim().is_empty() {
-    return ProtocolOutcome::NeedsAuth("缺少 Cue 登录 Cookie".to_string());
+    return ProtocolOutcome::NeedsAuth("缺少 Cue 入阁 Cookie".to_string());
   }
   let token = extract_cue_token(cookie_header);
   let client = match build_protocol_http_client(proxy_url, 20) {
@@ -2357,13 +2357,13 @@ pub async fn fetch_session_messages(
     {
       Ok(r) => r,
       Err(e) => {
-        last_err = Some(format!("Cue 会话拉取失败: {e}"));
+        last_err = Some(format!("Cue 会话拉取未成: {e}"));
         continue;
       }
     };
     let status = resp.status();
     if status.as_u16() == 401 || status.as_u16() == 403 {
-      return ProtocolOutcome::NeedsAuth(format!("Cue 登录已失效 (HTTP {})", status.as_u16()));
+      return ProtocolOutcome::NeedsAuth(format!("Cue 入阁已失效 (HTTP {})", status.as_u16()));
     }
     let text = resp.text().await.unwrap_or_default();
     if !status.is_success() {
@@ -2380,7 +2380,7 @@ pub async fn fetch_session_messages(
     }
   }
 
-  ProtocolOutcome::FallbackWebView(last_err.unwrap_or_else(|| "Cue getSessionView 请求失败".to_string()))
+  ProtocolOutcome::FallbackWebView(last_err.unwrap_or_else(|| "Cue getSessionView 请求未成".to_string()))
 }
 
 #[allow(dead_code)]
@@ -2400,7 +2400,7 @@ pub async fn run_cue_session_listener(
   event_tx: tokio::sync::mpsc::UnboundedSender<(String, Option<String>, Vec<CueRemoteMessage>)>,
 ) -> CueListenerOutcome {
   if cookie_header.trim().is_empty() {
-    return CueListenerOutcome::NeedsAuth("缺少 Cue 登录 Cookie".to_string());
+    return CueListenerOutcome::NeedsAuth("缺少 Cue 入阁 Cookie".to_string());
   }
   let token = extract_cue_token(cookie_header);
   let client = match build_protocol_http_client(proxy_url, 20) {
@@ -2532,7 +2532,7 @@ pub async fn run_cue_session_listener(
             last_activity = Instant::now();
           }
           Ok(Some(Ok(Message::Close(_)))) | Ok(None) => {
-            return CueListenerOutcome::Disconnected("Cue WS 已关闭".to_string());
+            return CueListenerOutcome::Disconnected("Cue WS 已合上".to_string());
           }
           Ok(Some(Ok(_))) => {}
           Ok(Some(Err(e))) => {

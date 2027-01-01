@@ -271,17 +271,17 @@ pub struct LanServerStarted {
 pub fn validate_sync_passphrase(raw: &str) -> Result<String, String> {
   let trimmed = raw.trim();
   if trimmed.chars().count() < 4 {
-    return Err("同步口令至少需要 4 个字符".to_string());
+    return Err("同契口令至少需要 4 个字符".to_string());
   }
   if trimmed.len() > 256 {
-    return Err("同步口令长度不能超过 256 字节".to_string());
+    return Err("同契口令长度不能超过 256 字节".to_string());
   }
   Ok(trimmed.to_string())
 }
 
 pub fn encrypt_sync_bundle(payload: &SyncBundlePayload, passphrase: &str) -> Result<String, String> {
   let pass = validate_sync_passphrase(passphrase)?;
-  let raw_json = serde_json::to_vec(payload).map_err(|e| format!("序列化同步数据失败: {e}"))?;
+  let raw_json = serde_json::to_vec(payload).map_err(|e| format!("序列化同契数据未成: {e}"))?;
   let (plaintext, bundle_version) = if raw_json.len() > SYNC_BUNDLE_GZIP_THRESHOLD_BYTES {
     use std::io::Write as _;
     let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
@@ -305,11 +305,11 @@ pub fn encrypt_sync_bundle(payload: &SyncBundlePayload, passphrase: &str) -> Res
   let mut key = [0u8; 32];
   pbkdf2_hmac::<Sha256>(pass.as_bytes(), &salt, PBKDF2_ITERATIONS, &mut key);
 
-  let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "初始化加密器失败".to_string())?;
+  let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "初始化加密器未成".to_string())?;
   let nonce = Nonce::from_slice(&nonce_bytes);
   let ciphertext = cipher
     .encrypt(nonce, plaintext.as_ref())
-    .map_err(|_| "加密同步数据失败".to_string())?;
+    .map_err(|_| "加密同契数据未成".to_string())?;
 
   let env = EncryptedSyncEnvelope {
     magic: SYNC_BUNDLE_MAGIC.to_string(),
@@ -325,52 +325,52 @@ pub fn encrypt_sync_bundle(payload: &SyncBundlePayload, passphrase: &str) -> Res
     account_count: payload.accounts.len(),
   };
 
-  serde_json::to_string(&env).map_err(|e| format!("生成加密包失败: {e}"))
+  serde_json::to_string(&env).map_err(|e| format!("生成加密包未成: {e}"))
 }
 
 pub fn decrypt_sync_bundle(bundle_json: &str, passphrase: &str) -> Result<SyncBundlePayload, String> {
   let pass = validate_sync_passphrase(passphrase)?;
   let trimmed = bundle_json.trim();
   if trimmed.is_empty() {
-    return Err("同步备份内容不能为空".to_string());
+    return Err("同契副本内容不能为空".to_string());
   }
   if trimmed.len() > MAX_SYNC_BODY_BYTES {
-    return Err("同步备份文件过大".to_string());
+    return Err("同契副本文件过大".to_string());
   }
   let env: EncryptedSyncEnvelope =
-    serde_json::from_str(trimmed).map_err(|_| "同步备份格式无效，请确认使用 .mai 加密文件".to_string())?;
+    serde_json::from_str(trimmed).map_err(|_| "同契副本格式无效，请核准使用 .mai 加密文件".to_string())?;
   if env.magic != SYNC_BUNDLE_MAGIC
     || (env.version != SYNC_BUNDLE_VERSION && env.version != SYNC_BUNDLE_GZIP_VERSION)
   {
-    return Err("不支持的同步备份版本".to_string());
+    return Err("不支持的同契副本版本".to_string());
   }
   if env.cipher != "aes-256-gcm" || env.kdf != "pbkdf2-sha256" {
     return Err("不支持的加密算法".to_string());
   }
   if !(10_000..=1_000_000).contains(&env.iterations) {
-    return Err("同步备份加密参数无效".to_string());
+    return Err("同契副本加密参数无效".to_string());
   }
 
   let salt = B64
     .decode(env.salt_b64.trim())
-    .map_err(|_| "同步备份数据损坏（salt）".to_string())?;
+    .map_err(|_| "同契副本数据损坏（salt）".to_string())?;
   let nonce_bytes = B64
     .decode(env.nonce_b64.trim())
-    .map_err(|_| "同步备份数据损坏（nonce）".to_string())?;
+    .map_err(|_| "同契副本数据损坏（nonce）".to_string())?;
   let ciphertext = B64
     .decode(env.ciphertext_b64.trim())
-    .map_err(|_| "同步备份数据损坏（ciphertext）".to_string())?;
+    .map_err(|_| "同契副本数据损坏（ciphertext）".to_string())?;
   if nonce_bytes.len() != 12 {
-    return Err("同步备份 nonce 长度无效".to_string());
+    return Err("同契副本 nonce 长度无效".to_string());
   }
 
   let mut key = [0u8; 32];
   pbkdf2_hmac::<Sha256>(pass.as_bytes(), &salt, env.iterations, &mut key);
-  let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "初始化解密器失败".to_string())?;
+  let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "初始化解密器未成".to_string())?;
   let nonce = Nonce::from_slice(&nonce_bytes);
   let plaintext = cipher
     .decrypt(nonce, ciphertext.as_ref())
-    .map_err(|_| "同步口令错误或备份文件已损坏".to_string())?;
+    .map_err(|_| "同契口令谬误或副本文件已损坏".to_string())?;
 
   let json_bytes = if plaintext.starts_with(&[0x1f, 0x8b]) {
     use std::io::Read as _;
@@ -379,9 +379,9 @@ pub fn decrypt_sync_bundle(bundle_json: &str, passphrase: &str) -> Result<SyncBu
     dec
       .take((MAX_SYNC_DECOMPRESSED_BYTES + 1) as u64)
       .read_to_end(&mut out)
-      .map_err(|_| "同步备份解压失败".to_string())?;
+      .map_err(|_| "同契副本解压未成".to_string())?;
     if out.len() > MAX_SYNC_DECOMPRESSED_BYTES {
-      return Err("同步备份解压后体积过大".to_string());
+      return Err("同契副本解压后体积过大".to_string());
     }
     out
   } else {
@@ -389,7 +389,7 @@ pub fn decrypt_sync_bundle(bundle_json: &str, passphrase: &str) -> Result<SyncBu
   };
 
   serde_json::from_slice::<SyncBundlePayload>(&json_bytes)
-    .map_err(|e| format!("同步备份内容解析失败: {e}"))
+    .map_err(|e| format!("同契副本内容解析未成: {e}"))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -430,7 +430,7 @@ fn cached_event_master_key(passphrase: &str, scope: &str) -> [u8; 32] {
 
 fn derive_event_subkey(master: &[u8; 32], salt: &[u8]) -> Result<[u8; 32], String> {
   let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(master)
-    .map_err(|_| "初始化事件密钥派生失败".to_string())?;
+    .map_err(|_| "初始化事件密钥派生未成".to_string())?;
   mac.update(salt);
   let bytes = mac.finalize().into_bytes();
   let mut out = [0u8; 32];
@@ -445,7 +445,7 @@ pub fn encrypt_sync_event_json<T: Serialize>(
 ) -> Result<String, String> {
   let pass = validate_sync_passphrase(passphrase)?;
   let plaintext =
-    serde_json::to_vec(value).map_err(|e| format!("序列化增量事件失败: {e}"))?;
+    serde_json::to_vec(value).map_err(|e| format!("序列化增量事件未成: {e}"))?;
   let master = cached_event_master_key(&pass, scope);
   let mut salt = [0u8; 16];
   OsRng.fill_bytes(&mut salt);
@@ -453,11 +453,11 @@ pub fn encrypt_sync_event_json<T: Serialize>(
   OsRng.fill_bytes(&mut nonce_bytes);
   let subkey = derive_event_subkey(&master, &salt)?;
   let cipher = Aes256Gcm::new_from_slice(&subkey)
-    .map_err(|_| "初始化事件加密器失败".to_string())?;
+    .map_err(|_| "初始化事件加密器未成".to_string())?;
   let nonce = Nonce::from_slice(&nonce_bytes);
   let ciphertext = cipher
     .encrypt(nonce, plaintext.as_ref())
-    .map_err(|_| "加密增量事件失败".to_string())?;
+    .map_err(|_| "加密增量事件未成".to_string())?;
   let env = EncryptedEventEnvelope {
     v: 1,
     cipher: "aes-256-gcm".to_string(),
@@ -465,7 +465,7 @@ pub fn encrypt_sync_event_json<T: Serialize>(
     nonce_b64: B64.encode(nonce_bytes),
     ciphertext_b64: B64.encode(ciphertext),
   };
-  serde_json::to_string(&env).map_err(|e| format!("编码增量事件失败: {e}"))
+  serde_json::to_string(&env).map_err(|e| format!("编码增量事件未成: {e}"))
 }
 
 pub fn decrypt_sync_event_json<T: DeserializeOwned>(
@@ -494,12 +494,12 @@ pub fn decrypt_sync_event_json<T: DeserializeOwned>(
   let master = cached_event_master_key(&pass, scope);
   let subkey = derive_event_subkey(&master, &salt)?;
   let cipher = Aes256Gcm::new_from_slice(&subkey)
-    .map_err(|_| "初始化事件解密器失败".to_string())?;
+    .map_err(|_| "初始化事件解密器未成".to_string())?;
   let nonce = Nonce::from_slice(&nonce_bytes);
   let plaintext = cipher
     .decrypt(nonce, ciphertext.as_ref())
-    .map_err(|_| "同步口令不匹配或增量事件已损坏".to_string())?;
-  serde_json::from_slice::<T>(&plaintext).map_err(|_| "解析增量事件内容失败".to_string())
+    .map_err(|_| "同契口令不匹配或增量事件已损坏".to_string())?;
+  serde_json::from_slice::<T>(&plaintext).map_err(|_| "解析增量事件内容未成".to_string())
 }
 
 pub const MAX_SYNC_BLOB_RAW_BYTES: usize = 14 * 1024 * 1024;
@@ -518,7 +518,7 @@ pub fn encrypt_sync_blob_envelope(
     return Err("附件内容为空".to_string());
   }
   if plaintext.len() > MAX_SYNC_BLOB_RAW_BYTES {
-    return Err("附件体积超出 14MB 同步上限".to_string());
+    return Err("附件体积超出 14MB 同契上限".to_string());
   }
   let pass = validate_sync_passphrase(passphrase)?;
   let master = cached_event_master_key(&pass, scope);
@@ -531,10 +531,10 @@ pub fn encrypt_sync_blob_envelope(
   let mut nonce_bytes = [0u8; 12];
   nonce_bytes.copy_from_slice(&nonce_full[..12]);
   let cipher = Aes256Gcm::new_from_slice(&subkey)
-    .map_err(|_| "初始化附件加密器失败".to_string())?;
+    .map_err(|_| "初始化附件加密器未成".to_string())?;
   let ciphertext = cipher
     .encrypt(Nonce::from_slice(&nonce_bytes), plaintext)
-    .map_err(|_| "加密附件失败".to_string())?;
+    .map_err(|_| "加密附件未成".to_string())?;
   let env = EncryptedEventEnvelope {
     v: 1,
     cipher: "aes-256-gcm".to_string(),
@@ -543,7 +543,7 @@ pub fn encrypt_sync_blob_envelope(
     ciphertext_b64: B64.encode(ciphertext),
   };
   let envelope_json =
-    serde_json::to_string(&env).map_err(|e| format!("编码加密附件失败: {e}"))?;
+    serde_json::to_string(&env).map_err(|e| format!("编码加密附件未成: {e}"))?;
   let blob_sha256 = sha256_hex_bytes(envelope_json.as_bytes());
   Ok((blob_sha256, envelope_json))
 }
@@ -555,29 +555,29 @@ pub fn decrypt_sync_blob_envelope(
 ) -> Result<Vec<u8>, String> {
   let pass = validate_sync_passphrase(passphrase)?;
   let env: EncryptedEventEnvelope = serde_json::from_str(envelope_json.trim())
-    .map_err(|_| "同步附件密文格式无效".to_string())?;
+    .map_err(|_| "同契附件密文格式无效".to_string())?;
   if env.v != 1 || env.cipher != "aes-256-gcm" {
-    return Err("不支持的同步附件加密版本".to_string());
+    return Err("不支持的同契附件加密版本".to_string());
   }
   let salt = B64
     .decode(env.salt_b64.trim())
-    .map_err(|_| "同步附件 salt 损坏".to_string())?;
+    .map_err(|_| "同契附件 salt 损坏".to_string())?;
   let nonce_bytes = B64
     .decode(env.nonce_b64.trim())
-    .map_err(|_| "同步附件 nonce 损坏".to_string())?;
+    .map_err(|_| "同契附件 nonce 损坏".to_string())?;
   let ciphertext = B64
     .decode(env.ciphertext_b64.trim())
-    .map_err(|_| "同步附件密文损坏".to_string())?;
+    .map_err(|_| "同契附件密文损坏".to_string())?;
   if nonce_bytes.len() != 12 || salt.len() < 8 {
-    return Err("同步附件加密参数长度无效".to_string());
+    return Err("同契附件加密参数长度无效".to_string());
   }
   let master = cached_event_master_key(&pass, scope);
   let subkey = derive_event_subkey(&master, &salt)?;
   let cipher = Aes256Gcm::new_from_slice(&subkey)
-    .map_err(|_| "初始化附件解密器失败".to_string())?;
+    .map_err(|_| "初始化附件解密器未成".to_string())?;
   cipher
     .decrypt(Nonce::from_slice(&nonce_bytes), ciphertext.as_ref())
-    .map_err(|_| "同步口令不匹配或附件密文已损坏".to_string())
+    .map_err(|_| "同契口令不匹配或附件密文已损坏".to_string())
 }
 
 pub fn generate_lan_pin() -> String {
@@ -599,7 +599,7 @@ pub fn derive_lan_token(port: u16, passphrase: &str) -> String {
 
 pub fn render_qr_svg(content: &str) -> Result<String, String> {
   let code =
-    QrCode::new(content.as_bytes()).map_err(|e| format!("生成二维码失败: {e}"))?;
+    QrCode::new(content.as_bytes()).map_err(|e| format!("生成二维码未成: {e}"))?;
   Ok(
     code
       .render::<qr_svg::Color>()
@@ -813,21 +813,21 @@ pub fn parse_lan_target(
   let (host_str, port_str) = addr_str
     .trim()
     .rsplit_once(':')
-    .ok_or_else(|| "请输入有效的局域网同步地址（如 192.168.1.10:52345）".to_string())?;
+    .ok_or_else(|| "请输入有效的局域网同契地址（如 192.168.1.10:52345）".to_string())?;
 
   let ip: Ipv4Addr = host_str
     .trim()
     .parse()
     .map_err(|_| "仅支持局域网 IPv4 地址".to_string())?;
   if !(ip.is_private() || ip.is_loopback() || ip.is_link_local()) {
-    return Err("出于安全考虑，局域网同步仅允许内网或本机 IPv4 地址".to_string());
+    return Err("出于安全考虑，局域网同契仅允许内网或本机 IPv4 地址".to_string());
   }
   let port: u16 = port_str
     .trim()
     .parse()
-    .map_err(|_| "同步端口号无效".to_string())?;
+    .map_err(|_| "同契端口号无效".to_string())?;
   if port == 0 {
-    return Err("同步端口号无效".to_string());
+    return Err("同契端口号无效".to_string());
   }
 
   let pass = validate_sync_passphrase(&pass_str)?;
@@ -842,13 +842,13 @@ pub async fn spawn_lan_sync_server(
 ) -> Result<LanServerStarted, String> {
   let listener = TcpListener::bind("0.0.0.0:0")
     .await
-    .map_err(|e| format!("启动局域网同步服务失败: {e}"))?;
+    .map_err(|e| format!("启动局域网同契服务未成: {e}"))?;
   let port = listener
     .local_addr()
-    .map_err(|e| format!("获取同步端口失败: {e}"))?
+    .map_err(|e| format!("获取同契端口未成: {e}"))?
     .port();
   let ip = detect_lan_ipv4()
-    .ok_or_else(|| "未检测到可用的局域网 IPv4 地址，请确认设备已连接 Wi-Fi 或局域网".to_string())?;
+    .ok_or_else(|| "未检测到可用的局域网 IPv4 地址，请核准设备已连接 Wi-Fi 或局域网".to_string())?;
   let address = format!("{ip}:{port}");
   let sync_uri = format!("mai-sync://{address}#{}", percent_encode_component(&passphrase));
   let qr_svg = render_qr_svg(&sync_uri)?;
@@ -949,14 +949,14 @@ pub async fn fetch_lan_sync_bundle(
   .await
   .map_err(|_| {
     if cfg!(target_os = "android") {
-      "连接发送端超时，请确认两台设备在同一局域网且未关闭共享弹窗，并在系统设置中授予多AI协同“本地网络”权限".to_string()
+      "连接传令端超时，请核准两台设备在同一局域网且未合上共享弹窗，并在系统规制中授予多AI协同“本地网络”权限".to_string()
     } else {
-      "连接发送端超时，请确认两台设备在同一局域网且未关闭共享弹窗".to_string()
+      "连接传令端超时，请核准两台设备在同一局域网且未合上共享弹窗".to_string()
     }
   })?
   .map_err(|e| {
     if cfg!(target_os = "android") && e.kind() == std::io::ErrorKind::PermissionDenied {
-      format!("无法连接到 {ip}:{port}：{e}（请在系统设置中授予多AI协同“本地网络”权限）")
+      format!("无法连接到 {ip}:{port}：{e}（请在系统规制中授予多AI协同“本地网络”权限）")
     } else {
       format!("无法连接到 {ip}:{port}：{e}")
     }
@@ -968,20 +968,20 @@ pub async fn fetch_lan_sync_bundle(
   stream
     .write_all(req.as_bytes())
     .await
-    .map_err(|e| format!("发送同步请求失败: {e}"))?;
+    .map_err(|e| format!("传令同契请求未成: {e}"))?;
 
   let mut raw = Vec::new();
   let mut chunk = [0u8; 8192];
   loop {
     let n = tokio::time::timeout(Duration::from_secs(20), stream.read(&mut chunk))
       .await
-      .map_err(|_| "接收同步数据超时".to_string())?
-      .map_err(|e| format!("读取同步数据失败: {e}"))?;
+      .map_err(|_| "接收同契数据超时".to_string())?
+      .map_err(|e| format!("读取同契数据未成: {e}"))?;
     if n == 0 {
       break;
     }
     if raw.len() + n > MAX_SYNC_BODY_BYTES + 16384 {
-      return Err("同步数据体积超出限制".to_string());
+      return Err("同契数据体积超出限制".to_string());
     }
     raw.extend_from_slice(&chunk[..n]);
   }
@@ -989,21 +989,21 @@ pub async fn fetch_lan_sync_bundle(
   let sep = raw
     .windows(4)
     .position(|w| w == b"\r\n\r\n")
-    .ok_or_else(|| "收到无效的局域网同步响应".to_string())?;
+    .ok_or_else(|| "收到无效的局域网同契响应".to_string())?;
   let head = String::from_utf8_lossy(&raw[..sep]);
   let status_line = head.lines().next().unwrap_or("");
   if status_line.contains(" 403 ") {
-    return Err("同步口令不正确，请核对后重试".to_string());
+    return Err("同契口令不正确，请核对后再试".to_string());
   }
   if !status_line.contains(" 200 ") {
-    return Err(format!("发送端拒绝或已停止共享（{status_line}）"));
+    return Err(format!("传令端拒绝或已停止共享（{status_line}）"));
   }
   let body = std::str::from_utf8(&raw[sep + 4..])
-    .map_err(|_| "同步响应编码无效".to_string())?
+    .map_err(|_| "同契响应编码无效".to_string())?
     .trim()
     .to_string();
   if body.is_empty() {
-    return Err("同步响应为空".to_string());
+    return Err("同契响应为空".to_string());
   }
   Ok(body)
 }
@@ -1089,18 +1089,18 @@ pub fn prepare_relay_drop(
   ttl_secs: u64,
 ) -> Result<PreparedRelayDrop, String> {
   let base_url = normalize_relay_base_url(relay_base_url)?;
-  let plaintext = serde_json::to_vec(payload).map_err(|e| format!("序列化同步数据失败: {e}"))?;
+  let plaintext = serde_json::to_vec(payload).map_err(|e| format!("序列化同契数据未成: {e}"))?;
 
   let mut key = [0u8; 32];
   let mut nonce_bytes = [0u8; 12];
   OsRng.fill_bytes(&mut key);
   OsRng.fill_bytes(&mut nonce_bytes);
 
-  let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "初始化加密器失败".to_string())?;
+  let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "初始化加密器未成".to_string())?;
   let nonce = Nonce::from_slice(&nonce_bytes);
   let ciphertext = cipher
     .encrypt(nonce, plaintext.as_ref())
-    .map_err(|_| "端到端加密同步数据失败".to_string())?;
+    .map_err(|_| "端到端加密同契数据未成".to_string())?;
 
   let channel_id = random_hex(16);
   let claim_token = random_b64url(16);
@@ -1118,9 +1118,9 @@ pub fn prepare_relay_drop(
     max_downloads: max_dl,
   };
   let upload_json =
-    serde_json::to_string(&upload).map_err(|e| format!("生成加密中转负载失败: {e}"))?;
+    serde_json::to_string(&upload).map_err(|e| format!("生成加密中转负载未成: {e}"))?;
   if upload_json.len() > MAX_RELAY_BODY_BYTES {
-    return Err("同步数据加密后超过 2 MB 中转限制，请改用「加密备份文件」导出同步".to_string());
+    return Err("同契数据加密后超过 2 MB 中转限制，请改用「加密副本文件」抄录同契".to_string());
   }
 
   let key_b64 = URL_SAFE_NO_PAD.encode(key);
@@ -1162,7 +1162,7 @@ pub fn parse_relay_target(
 
   let rest = addr_str
     .strip_prefix("mai-sync://relay/")
-    .ok_or_else(|| "中转同步串格式无效".to_string())?;
+    .ok_or_else(|| "中转同契串格式无效".to_string())?;
   let (id_part, query_part) = match rest.split_once('?') {
     Some((id, q)) => (id.trim(), Some(q.trim())),
     None => (rest.trim(), None),
@@ -1223,14 +1223,14 @@ pub fn decrypt_relay_drop(response_json: &str, key: &[u8; 32]) -> Result<SyncBun
     .decode(drop.ciphertext.trim())
     .map_err(|_| "中转密文数据损坏".to_string())?;
 
-  let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| "初始化解密器失败".to_string())?;
+  let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| "初始化解密器未成".to_string())?;
   let nonce = Nonce::from_slice(&nonce_vec);
   let plaintext = cipher
     .decrypt(nonce, ciphertext.as_ref())
-    .map_err(|_| "端到端解密失败：密钥不匹配或密文已被篡改".to_string())?;
+    .map_err(|_| "端到端解密未成：密钥不匹配或密文已被篡改".to_string())?;
 
   serde_json::from_slice::<SyncBundlePayload>(&plaintext)
-    .map_err(|_| "解密后同步数据解析失败".to_string())
+    .map_err(|_| "解密后同契数据解析未成".to_string())
 }
 
 async fn relay_http_request(
@@ -1250,7 +1250,7 @@ async fn relay_http_request(
       .connect_timeout(Duration::from_secs(15))
       .timeout(Duration::from_secs(25))
       .build()
-      .map_err(|e| format!("初始化中转请求失败: {e}"))?;
+      .map_err(|e| format!("初始化中转请求未成: {e}"))?;
     let mut req = match method {
       "POST" => client.post(url),
       "DELETE" => client.delete(url),
@@ -1265,12 +1265,12 @@ async fn relay_http_request(
     let resp = req
       .send()
       .await
-      .map_err(|e| format!("连接加密中转通道失败: {e}"))?;
+      .map_err(|e| format!("连接加密中转通道未成: {e}"))?;
     let status = resp.status().as_u16();
     let text = resp
       .text()
       .await
-      .map_err(|e| format!("读取中转响应失败: {e}"))?;
+      .map_err(|e| format!("读取中转响应未成: {e}"))?;
     Ok((status, text))
   }
   #[cfg(mobile)]
@@ -1290,7 +1290,7 @@ pub async fn upload_relay_drop(
   headers.insert("Content-Type".to_string(), "application/json".to_string());
   let (status, body) = relay_http_request(app, "POST", &url, headers, Some(upload_json)).await?;
   if !(200..300).contains(&status) {
-    return Err(format!("上传加密中转通道失败（HTTP {status}）：{body}"));
+    return Err(format!("上传加密中转通道未成（HTTP {status}）：{body}"));
   }
   Ok(())
 }
@@ -1305,7 +1305,7 @@ pub async fn fetch_relay_drop(
   let (status, body) = relay_http_request(app, "GET", &url, headers, None).await?;
   match status {
     200..=299 => Ok(body),
-    404 => Err("该中转同步码已过期、已被拉取销毁或不存在".to_string()),
+    404 => Err("该中转同契码已过期、已被拉取销毁或不存在".to_string()),
     403 => Err("中转取件凭证无效或已超过尝试次数上限".to_string()),
     _ => Err(format!("中转服务异常（HTTP {status}）")),
   }
@@ -1322,7 +1322,7 @@ pub async fn delete_relay_drop(
   if status == 404 || (200..300).contains(&status) {
     Ok(())
   } else {
-    Err(format!("销毁中转暂存失败（HTTP {status}）"))
+    Err(format!("销毁中转暂存未成（HTTP {status}）"))
   }
 }
 
@@ -1539,7 +1539,7 @@ pub fn normalize_cloudflare_slot_target(
   let slot = normalize_cloud_slot_id(raw_slot)?;
   let tok = raw_token.trim();
   if tok.chars().count() < 8 || tok.len() > 256 {
-    return Err("Cloudflare 同步槽位访问口令至少需要 8 个字符".to_string());
+    return Err("Cloudflare 同契槽位访问口令至少需要 8 个字符".to_string());
   }
   if tok.contains('\r') || tok.contains('\n') {
     return Err("Cloudflare 访问口令包含非法换行符".to_string());
@@ -1586,7 +1586,7 @@ pub fn validate_cloud_sync_request_config(
       Ok(())
     }
     CloudSyncProvider::Http => {
-      let _ = normalize_http_sync_url(&cfg.url, "HTTP 同步端点")?;
+      let _ = normalize_http_sync_url(&cfg.url, "HTTP 同契端点")?;
       let _ = normalize_auth_header_pair(&cfg.auth_header_name, &cfg.auth_token)?;
       Ok(())
     }
@@ -1609,7 +1609,7 @@ pub fn validate_cloud_sync_request_config(
     CloudSyncProvider::SelfHosted => {
       let _ = crate::self_hosted_sync::normalize_self_hosted_url(&cfg.url)?;
       if require_existing_gist_id && cfg.auth_token.trim().is_empty() {
-        return Err("请先登录或注册自建同步账号".to_string());
+        return Err("请先入阁或注册自建同契令牌".to_string());
       }
       Ok(())
     }
@@ -1633,7 +1633,7 @@ pub fn encode_cloud_sync_config_uri(
   };
   validate_cloud_sync_request_config(&req_cfg, true)?;
   let _ = validate_sync_passphrase(&payload.sync_passphrase)?;
-  let json = serde_json::to_vec(payload).map_err(|e| format!("序列化云同步配置失败: {e}"))?;
+  let json = serde_json::to_vec(payload).map_err(|e| format!("序列化云同契配置未成: {e}"))?;
   let encoded = URL_SAFE_NO_PAD.encode(json);
   let config_uri = format!("{CLOUD_SYNC_CFG_PREFIX}{encoded}");
   let qr_svg = render_qr_svg(&config_uri)?;
@@ -1644,17 +1644,17 @@ pub fn decode_cloud_sync_config_uri(raw: &str) -> Result<CloudSyncSharePayload, 
   let trimmed = raw.trim();
   let encoded = trimmed
     .strip_prefix(CLOUD_SYNC_CFG_PREFIX)
-    .ok_or_else(|| "云同步配置码格式无效（应以 mai-cloud-cfg://v1/ 开头）".to_string())?;
+    .ok_or_else(|| "云同契配置码格式无效（应以 mai-cloud-cfg://v1/ 开头）".to_string())?;
   let bytes = URL_SAFE_NO_PAD
     .decode(encoded.trim())
-    .map_err(|_| "云同步配置码编码损坏".to_string())?;
+    .map_err(|_| "云同契配置码编码损坏".to_string())?;
   if bytes.len() > 64 * 1024 {
-    return Err("云同步配置码内容过长".to_string());
+    return Err("云同契配置码内容过长".to_string());
   }
   let mut payload: CloudSyncSharePayload =
-    serde_json::from_slice(&bytes).map_err(|_| "云同步配置码解析失败".to_string())?;
+    serde_json::from_slice(&bytes).map_err(|_| "云同契配置码解析未成".to_string())?;
   if payload.v != 1 {
-    return Err("不支持的云同步配置码版本".to_string());
+    return Err("不支持的云同契配置码版本".to_string());
   }
   payload.auto_push_interval_mins = payload.auto_push_interval_mins.clamp(1, 1440);
   if payload.filename.trim().is_empty() {
@@ -1745,7 +1745,7 @@ fn format_sync_error_chain(chain: &str, is_timeout: bool, is_connect: bool) -> S
     || low.contains("name or service not known")
     || low.contains("nodename nor servname")
   {
-    "域名解析失败，请检查 DNS 或网络设置"
+    "域名解析未成，请检查 DNS 或网络规制"
   } else if low.contains("connection refused") || low.contains("os error 61") || low.contains("os error 10061") {
     "连接被拒绝（请检查本机系统代理端口或目标服务状态）"
   } else if low.contains("connection reset")
@@ -1757,11 +1757,11 @@ fn format_sync_error_chain(chain: &str, is_timeout: bool, is_connect: bool) -> S
     || low.contains("os error 104")
     || low.contains("os error 10054")
   {
-    "连接或 TLS 握手被中断，请稍后重试或切换代理节点"
+    "连接或 TLS 握手被中断，请稍后再试或切换代理节点"
   } else if is_connect || low.contains("proxy") {
-    "建立连接失败，请检查网络或本机系统代理"
+    "建立连接未成，请检查网络或本机系统代理"
   } else {
-    "请求发送失败，请检查网络或代理设置"
+    "请求传令未成，请检查网络或代理规制"
   };
   let short_detail: String = chain.chars().take(180).collect();
   if short_detail.trim().is_empty() {
@@ -1817,7 +1817,7 @@ async fn send_sync_request_with_retry(
       Ok(resp) => return Ok(resp),
       Err(err) => {
         if !is_retryable_sync_transport_error(&err, allow_timeout_retry) {
-          return Err(format!("连接{err_label}服务失败: {}", format_sync_reqwest_error(&err)));
+          return Err(format!("连接{err_label}服务未成: {}", format_sync_reqwest_error(&err)));
         }
         last_err = Some(err);
       }
@@ -1839,8 +1839,8 @@ async fn send_sync_request_with_retry(
   }
 
   match last_err {
-    Some(err) => Err(format!("连接{err_label}服务失败: {}", format_sync_reqwest_error(&err))),
-    None => Err(format!("连接{err_label}服务失败")),
+    Some(err) => Err(format!("连接{err_label}服务未成: {}", format_sync_reqwest_error(&err))),
+    None => Err(format!("连接{err_label}服务未成")),
   }
 }
 
@@ -1864,7 +1864,7 @@ async fn sync_http_request_with_redirects(
     .connect_timeout(Duration::from_secs(15))
     .timeout(Duration::from_secs(timeout_secs))
     .build()
-    .map_err(|e| format!("初始化{err_label}请求失败: {e}"))?;
+    .map_err(|e| format!("初始化{err_label}请求未成: {e}"))?;
   let http_method =
     reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| "不支持的 HTTP 方法".to_string())?;
   let mut current_url =
@@ -1922,16 +1922,16 @@ async fn sync_http_request_with_redirects(
 
     let max_bytes = MAX_SYNC_BODY_BYTES + 1024;
     if resp.content_length().is_some_and(|len| len > max_bytes as u64) {
-      return Err("远端 WebDAV 备份文件体积超出限制".to_string());
+      return Err("远端 WebDAV 副本文件体积超出限制".to_string());
     }
     let mut buf = Vec::new();
     while let Some(chunk) = resp
       .chunk()
       .await
-      .map_err(|e| format!("读取{err_label}响应失败: {e}"))?
+      .map_err(|e| format!("读取{err_label}响应未成: {e}"))?
     {
       if buf.len().saturating_add(chunk.len()) > max_bytes {
-        return Err("远端 WebDAV 备份文件体积超出限制".to_string());
+        return Err("远端 WebDAV 副本文件体积超出限制".to_string());
       }
       buf.extend_from_slice(&chunk);
     }
@@ -1957,7 +1957,7 @@ pub(crate) async fn cloud_http_request(
     body,
     allow_redirect,
     "MultiAgentAccountManager/0.5",
-    "云同步",
+    "云同契",
   )
   .await
 }
@@ -1985,7 +1985,7 @@ pub async fn test_cloud_sync_connection(
       })
     }
     CloudSyncProvider::Http => {
-      let clean_url = normalize_http_sync_url(&cfg.url, "HTTP 同步端点")?;
+      let clean_url = normalize_http_sync_url(&cfg.url, "HTTP 同契端点")?;
       let mut headers = HashMap::new();
       if let Some((k, v)) = normalize_auth_header_pair(&cfg.auth_header_name, &cfg.auth_token)? {
         headers.insert(k, v);
@@ -2003,16 +2003,16 @@ pub async fn test_cloud_sync_connection(
           remote_url: clean_url,
           file_exists: true,
           resolved_gist_id: None,
-          message: "HTTP 同步端点连接成功，已检测到远端加密备份".to_string(),
+          message: "HTTP 同契端点连接成功，已检测到远端加密副本".to_string(),
         }),
         404 => Ok(CloudSyncTestResult {
           ok: true,
           remote_url: clean_url,
           file_exists: false,
           resolved_gist_id: None,
-          message: "HTTP 同步端点连通（远端尚无备份，可点击上传创建）".to_string(),
+          message: "HTTP 同契端点连通（远端尚无副本，可点击上传创建）".to_string(),
         }),
-        401 | 403 => Err("HTTP 端点认证失败（401/403），请检查认证头与令牌".to_string()),
+        401 | 403 => Err("HTTP 端点认证未成（401/403），请检查认证头与令牌".to_string()),
         _ => Err(format!("HTTP 端点测试异常（HTTP {status}）")),
       }
     }
@@ -2028,7 +2028,7 @@ pub async fn test_cloud_sync_connection(
           remote_url: slot_url,
           file_exists: true,
           resolved_gist_id: None,
-          message: format!("Cloudflare 槽位 [{slot}] 连接成功，已检测到云端备份"),
+          message: format!("Cloudflare 槽位 [{slot}] 连接成功，已检测到云端副本"),
         }),
         404 => Ok(CloudSyncTestResult {
           ok: true,
@@ -2039,7 +2039,7 @@ pub async fn test_cloud_sync_connection(
         }),
         401 | 403 => Err("Cloudflare 槽位访问口令不匹配（401/403）".to_string()),
         _ => Err(format!(
-          "Cloudflare Worker 响应异常（HTTP {status}），请确认已部署最新版 relay-worker"
+          "Cloudflare Worker 响应异常（HTTP {status}），请核准已部署最新版 relay-worker"
         )),
       }
     }
@@ -2056,7 +2056,7 @@ pub async fn test_cloud_sync_connection(
         match status {
           200..=299 => {
             let parsed: GithubGistApiResp =
-              serde_json::from_str(&body).map_err(|_| "解析 GitHub Gist 信息失败".to_string())?;
+              serde_json::from_str(&body).map_err(|_| "解析 GitHub Gist 信息未成".to_string())?;
             let exists = parsed
               .files
               .get(&filename)
@@ -2103,7 +2103,7 @@ pub async fn test_cloud_sync_connection(
             })
           }
           401 | 403 => Err("GitHub Token 无效或已过期".to_string()),
-          _ => Err(format!("验证 GitHub Token 失败（HTTP {status}）")),
+          _ => Err(format!("验证 GitHub Token 未成（HTTP {status}）")),
         }
       }
     }
@@ -2132,7 +2132,7 @@ pub async fn upload_cloud_sync_bundle(
       Ok((url, None))
     }
     CloudSyncProvider::Http => {
-      let clean_url = normalize_http_sync_url(&cfg.url, "HTTP 同步端点")?;
+      let clean_url = normalize_http_sync_url(&cfg.url, "HTTP 同契端点")?;
       let mut headers = HashMap::new();
       headers.insert(
         "Content-Type".to_string(),
@@ -2145,8 +2145,8 @@ pub async fn upload_cloud_sync_bundle(
         cloud_http_request(app, "PUT", &clean_url, headers, Some(encrypted_json), false).await?;
       match status {
         200..=299 => Ok((clean_url, None)),
-        401 | 403 => Err("HTTP 端点认证失败（401/403），请检查认证头与令牌".to_string()),
-        _ => Err(format!("上传到 HTTP 端点失败（HTTP {status}）")),
+        401 | 403 => Err("HTTP 端点认证未成（401/403），请检查认证头与令牌".to_string()),
+        _ => Err(format!("上传到 HTTP 端点未成（HTTP {status}）")),
       }
     }
     CloudSyncProvider::Cloudflare => {
@@ -2163,8 +2163,8 @@ pub async fn upload_cloud_sync_bundle(
       match status {
         200..=299 => Ok((slot_url, None)),
         401 | 403 => Err("Cloudflare 槽位访问口令不匹配（401/403）".to_string()),
-        413 => Err("同步包超过 Cloudflare Worker 大小上限".to_string()),
-        _ => Err(format!("上传到 Cloudflare 槽位失败（HTTP {status}）：{body}")),
+        413 => Err("同契包超过 Cloudflare Worker 大小上限".to_string()),
+        _ => Err(format!("上传到 Cloudflare 槽位未成（HTTP {status}）：{body}")),
       }
     }
     CloudSyncProvider::GithubGist => {
@@ -2207,15 +2207,15 @@ pub async fn upload_cloud_sync_bundle(
       match status {
         200..=299 => {
           let parsed: GithubGistApiResp = serde_json::from_str(&resp_body)
-            .map_err(|_| "解析 GitHub Gist 上传结果失败".to_string())?;
+            .map_err(|_| "解析 GitHub Gist 上传结果未成".to_string())?;
           let remote = parsed
             .html_url
             .unwrap_or_else(|| format!("https://gist.github.com/{}", parsed.id));
           Ok((remote, Some(parsed.id)))
         }
-        401 | 403 => Err("GitHub 认证失败或缺少 gist 权限（401/403）".to_string()),
+        401 | 403 => Err("GitHub 认证未成或缺少 gist 权限（401/403）".to_string()),
         404 => Err("找不到指定的 Gist ID（404），请清空 Gist ID 以重新自动创建私有 Gist".to_string()),
-        _ => Err(format!("上传到 GitHub Gist 失败（HTTP {status}）")),
+        _ => Err(format!("上传到 GitHub Gist 未成（HTTP {status}）")),
       }
     }
     CloudSyncProvider::SelfHosted => {
@@ -2237,7 +2237,7 @@ fn extract_github_gist_raw_or_content(
   filename: &str,
 ) -> Result<(Option<String>, Option<String>), String> {
   let parsed: GithubGistApiResp =
-    serde_json::from_str(body).map_err(|_| "解析 GitHub Gist 响应失败".to_string())?;
+    serde_json::from_str(body).map_err(|_| "解析 GitHub Gist 响应未成".to_string())?;
   let entry = parsed
     .files
     .get(filename)
@@ -2254,7 +2254,7 @@ fn extract_github_gist_raw_or_content(
   if let Some(ref raw_url) = entry.raw_url {
     return Ok((None, Some(raw_url.clone())));
   }
-  Err("GitHub Gist 同步文件内容为空".to_string())
+  Err("GitHub Gist 同契文件内容为空".to_string())
 }
 
 pub fn validate_github_gist_raw_url(raw_url: &str) -> Result<String, String> {
@@ -2290,7 +2290,7 @@ pub async fn download_cloud_sync_bundle(
       .await
     }
     CloudSyncProvider::Http => {
-      let clean_url = normalize_http_sync_url(&cfg.url, "HTTP 同步端点")?;
+      let clean_url = normalize_http_sync_url(&cfg.url, "HTTP 同契端点")?;
       let mut headers = HashMap::new();
       if let Some((k, v)) = normalize_auth_header_pair(&cfg.auth_header_name, &cfg.auth_token)? {
         headers.insert(k, v);
@@ -2300,16 +2300,16 @@ pub async fn download_cloud_sync_bundle(
         200..=299 => {
           let trimmed = body.trim().to_string();
           if trimmed.is_empty() {
-            return Err("远端 HTTP 备份内容为空".to_string());
+            return Err("远端 HTTP 副本内容为空".to_string());
           }
           if trimmed.len() > MAX_SYNC_BODY_BYTES {
-            return Err("远端 HTTP 备份体积超出限制".to_string());
+            return Err("远端 HTTP 副本体积超出限制".to_string());
           }
           Ok(trimmed)
         }
-        401 | 403 => Err("HTTP 端点认证失败（401/403）".to_string()),
-        404 => Err("远端尚无备份文件（404）".to_string()),
-        _ => Err(format!("从 HTTP 端点拉取失败（HTTP {status}）")),
+        401 | 403 => Err("HTTP 端点认证未成（401/403）".to_string()),
+        404 => Err("远端尚无副本文件（404）".to_string()),
+        _ => Err(format!("从 HTTP 端点拉取未成（HTTP {status}）")),
       }
     }
     CloudSyncProvider::Cloudflare => {
@@ -2330,8 +2330,8 @@ pub async fn download_cloud_sync_bundle(
           Ok(trimmed)
         }
         401 | 403 => Err("Cloudflare 槽位访问口令不匹配（401/403）".to_string()),
-        404 => Err("Cloudflare 槽位尚无备份文件（404）".to_string()),
-        _ => Err(format!("从 Cloudflare 槽位拉取失败（HTTP {status}）")),
+        404 => Err("Cloudflare 槽位尚无副本文件（404）".to_string()),
+        _ => Err(format!("从 Cloudflare 槽位拉取未成（HTTP {status}）")),
       }
     }
     CloudSyncProvider::GithubGist => {
@@ -2360,23 +2360,23 @@ pub async fn download_cloud_sync_bundle(
             let (raw_st, raw_body) =
               cloud_http_request(app, "GET", &safe_raw_url, raw_headers, None, true).await?;
             if !(200..300).contains(&raw_st) {
-              return Err(format!("读取 GitHub Gist 原文失败（HTTP {raw_st}）"));
+              return Err(format!("读取 GitHub Gist 原文未成（HTTP {raw_st}）"));
             }
             raw_body.trim().to_string()
           } else {
             return Err("GitHub Gist 文件内容不可用".to_string());
           };
           if text.is_empty() {
-            return Err("GitHub Gist 备份文件为空".to_string());
+            return Err("GitHub Gist 副本文件为空".to_string());
           }
           if text.len() > MAX_SYNC_BODY_BYTES {
-            return Err("GitHub Gist 备份体积超出限制".to_string());
+            return Err("GitHub Gist 副本体积超出限制".to_string());
           }
           Ok(text)
         }
         401 | 403 => Err("GitHub Token 无效或无权读取该 Gist（401/403）".to_string()),
         404 => Err("找不到指定的 GitHub Gist（404）".to_string()),
-        _ => Err(format!("从 GitHub Gist 拉取失败（HTTP {status}）")),
+        _ => Err(format!("从 GitHub Gist 拉取未成（HTTP {status}）")),
       }
     }
     CloudSyncProvider::SelfHosted => {
@@ -2453,7 +2453,7 @@ pub fn normalize_webdav_target(
   };
   let parts: Vec<&str> = clean_filename.split('/').collect();
   if parts.is_empty() || parts.iter().any(|p| p.is_empty() || *p == "." || *p == "..") {
-    return Err("WebDAV 同步文件名格式无效".to_string());
+    return Err("WebDAV 同契文件名格式无效".to_string());
   }
   clean_filename = parts.join("/");
 
@@ -2477,7 +2477,7 @@ pub fn normalize_webdav_target(
   let base_dir_url = parsed.as_str().to_string();
   let full_url = parsed
     .join(&clean_filename)
-    .map_err(|_| "拼接 WebDAV 文件地址失败".to_string())?
+    .map_err(|_| "拼接 WebDAV 文件地址未成".to_string())?
     .to_string();
   Ok((base_dir_url, clean_filename, full_url))
 }
@@ -2557,26 +2557,26 @@ pub async fn test_webdav_connection(
     }
   };
   if status == 401 || status == 403 {
-    return Err("WebDAV 认证失败，请检查账号或应用密码".to_string());
+    return Err("WebDAV 认证未成，请检查令牌或应用密码".to_string());
   }
   if status == 404 {
-    return Err("WebDAV 目录不存在（HTTP 404），请确认路径已在网盘中创建".to_string());
+    return Err("WebDAV 目录不存在（HTTP 404），请核准路径已在网盘中创建".to_string());
   }
   if !(200..300).contains(&status) {
     return Err(format!("WebDAV 服务异常（HTTP {status}）"));
   }
   let (head_status, _) = webdav_http_request(app, "HEAD", &full_url, headers, None).await?;
   if head_status == 401 {
-    return Err("WebDAV 认证失败，请检查账号或应用密码".to_string());
+    return Err("WebDAV 认证未成，请检查令牌或应用密码".to_string());
   }
   if head_status == 403 {
     return Err("WebDAV 目标目录无访问权限（HTTP 403），如使用坚果云请指定子目录（例如 /dav/multi-ai/）".to_string());
   }
   let file_exists = (200..300).contains(&head_status);
   let message = if file_exists {
-    "WebDAV 连接成功，已检测到远端同步备份文件".to_string()
+    "WebDAV 连接成功，已检测到远端同契副本文件".to_string()
   } else {
-    "WebDAV 连接成功（远端尚无备份文件，可点击上传创建）".to_string()
+    "WebDAV 连接成功（远端尚无副本文件，可点击上传创建）".to_string()
   };
   Ok(WebDavTestResult {
     ok: true,
@@ -2658,7 +2658,7 @@ pub async fn upload_webdav_bundle(
   }
   match status {
     200..=299 => Ok(full_url),
-    401 | 403 => Err("WebDAV 认证失败，请检查账号或应用密码".to_string()),
+    401 | 403 => Err("WebDAV 认证未成，请检查令牌或应用密码".to_string()),
     404 | 409 => Err(format!(
       "远端目录不存在（HTTP {status}），请先在 WebDAV 网盘中创建对应目录"
     )),
@@ -2684,15 +2684,15 @@ pub async fn upload_webdav_bundle(
       };
       if is_collection {
         Err(format!(
-          "上传到 WebDAV 失败（HTTP 405）：远端路径「{clean_filename}」是已存在的目录，请将目录填在 WebDAV 地址中，文件名填具体文件（如 mai-sync.mai）"
+          "上传到 WebDAV 未成（HTTP 405）：远端路径「{clean_filename}」是已存在的目录，请将目录填在 WebDAV 地址中，文件名填具体文件（如 mai-sync.mai）"
         ))
       } else if is_webdav_root_dir_url(&base_dir_url) && !clean_filename.contains('/') {
-        Err("上传到 WebDAV 失败（HTTP 405）：根目录不允许直接写入文件，请在 WebDAV 地址末尾加上子目录（如 …/dav/multi-ai/）".to_string())
+        Err("上传到 WebDAV 未成（HTTP 405）：根目录不允许直接写入文件，请在 WebDAV 地址末尾加上子目录（如 …/dav/multi-ai/）".to_string())
       } else {
-        Err("上传到 WebDAV 失败（HTTP 405）：服务端拒绝写入该路径，请检查 WebDAV 地址是否包含独立子目录（如 /dav/multi-ai/）以及账号写权限".to_string())
+        Err("上传到 WebDAV 未成（HTTP 405）：服务端拒绝写入该路径，请检查 WebDAV 地址是否包含独立子目录（如 /dav/multi-ai/）以及令牌写权限".to_string())
       }
     }
-    _ => Err(format!("上传到 WebDAV 失败（HTTP {status}）")),
+    _ => Err(format!("上传到 WebDAV 未成（HTTP {status}）")),
   }
 }
 
@@ -2710,16 +2710,16 @@ pub async fn download_webdav_bundle(
     200..=299 => {
       let trimmed = body.trim().to_string();
       if trimmed.is_empty() {
-        return Err("远端 WebDAV 备份文件为空".to_string());
+        return Err("远端 WebDAV 副本文件为空".to_string());
       }
       if trimmed.len() > MAX_SYNC_BODY_BYTES {
-        return Err("远端 WebDAV 备份文件体积超出限制".to_string());
+        return Err("远端 WebDAV 副本文件体积超出限制".to_string());
       }
       Ok(trimmed)
     }
-    401 | 403 => Err("WebDAV 认证失败，请检查账号或应用密码".to_string()),
-    404 => Err("远端尚无备份文件，请先在源设备点击「加密上传到 WebDAV」".to_string()),
-    _ => Err(format!("从 WebDAV 拉取失败（HTTP {status}）")),
+    401 | 403 => Err("WebDAV 认证未成，请检查令牌或应用密码".to_string()),
+    404 => Err("远端尚无副本文件，请先在源设备点击「加密上传到 WebDAV」".to_string()),
+    _ => Err(format!("从 WebDAV 拉取未成（HTTP {status}）")),
   }
 }
 
@@ -2840,7 +2840,7 @@ mod tests {
 
     let encrypted = encrypt_sync_bundle(&payload, "pass1234").expect("encrypt ok");
     let err = decrypt_sync_bundle(&encrypted, "wrong999").unwrap_err();
-    assert!(err.contains("口令错误"));
+    assert!(err.contains("口令谬误"));
     let dec = decrypt_sync_bundle(&encrypted, "pass1234").expect("decrypt ok");
     assert_eq!(dec.accounts.len(), 1);
     assert_eq!(dec.accounts[0].alias, "work@example.com");
@@ -2881,11 +2881,11 @@ mod tests {
   fn normalize_http_and_cloudflare_and_gist_validation() {
     let s3_url = "https://bucket.example.com/sync/vault.mai?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Signature=abc";
     assert_eq!(
-      normalize_http_sync_url(s3_url, "HTTP 同步端点").unwrap(),
+      normalize_http_sync_url(s3_url, "HTTP 同契端点").unwrap(),
       s3_url
     );
-    assert!(normalize_http_sync_url("http://8.8.8.8/vault.mai", "HTTP 同步端点").is_err());
-    assert!(normalize_http_sync_url("http://192.168.1.20:8080/vault.mai", "HTTP 同步端点").is_ok());
+    assert!(normalize_http_sync_url("http://8.8.8.8/vault.mai", "HTTP 同契端点").is_err());
+    assert!(normalize_http_sync_url("http://192.168.1.20:8080/vault.mai", "HTTP 同契端点").is_ok());
 
     let (header_k, header_v) = normalize_auth_header_pair("", "my-secret-token").unwrap().unwrap();
     assert_eq!(header_k, "Authorization");
@@ -3023,7 +3023,7 @@ mod tests {
     let eof_msg = format_sync_error_chain("error sending request -> unexpected eof during handshake", false, true);
     assert!(eof_msg.contains("TLS 握手被中断"));
     let dns_msg = format_sync_error_chain("failed to lookup address information", false, true);
-    assert!(dns_msg.contains("域名解析失败"));
+    assert!(dns_msg.contains("域名解析未成"));
     let refused_msg = format_sync_error_chain("tcp connect error -> Connection refused (os error 61)", false, true);
     assert!(refused_msg.contains("连接被拒绝"));
   }

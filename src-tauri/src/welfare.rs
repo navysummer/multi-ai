@@ -199,9 +199,9 @@ impl SponsorsPayload {
       sidebar_layout: default_sidebar_layout(),
       carousel_interval_sec: default_carousel_interval_sec(),
       carousel_order: default_carousel_order(),
-      entry_text: "赞助商".to_string(),
+      entry_text: "檀越".to_string(),
       entry_badge: String::new(),
-      title: "赞助商".to_string(),
+      title: "檀越".to_string(),
       subtitle: String::new(),
       items: Vec::new(),
       version: 0,
@@ -570,7 +570,7 @@ fn shared_http_client() -> Result<&'static reqwest::Client, String> {
       ))
       .default_headers(headers)
       .build()
-      .map_err(|e| format!("初始化网络客户端失败: {e}"))
+      .map_err(|e| format!("初始化网络客户端未成: {e}"))
   });
   res.as_ref().map_err(Clone::clone)
 }
@@ -666,7 +666,7 @@ fn verify_sponsors_signature(version: i64, raw_payload: &str, sig_b64: &str) -> 
   let sig = Signature::from_bytes(&sig_arr);
   let msg = format!("{SPONSORS_SIGN_PREFIX}.{version}.{raw_payload}");
   vk.verify_strict(msg.as_bytes(), &sig)
-    .map_err(|_| "赞助配置签名校验失败".to_string())
+    .map_err(|_| "赞助配置签名校验未成".to_string())
 }
 
 fn current_platform_tag() -> &'static str {
@@ -731,7 +731,7 @@ fn sanitize_sponsors(val: &Value, version: i64, updated_at_ms: i64) -> SponsorsP
     .and_then(|v| v.as_str())
     .map(str::trim)
     .filter(|s| !s.is_empty())
-    .unwrap_or("赞助商")
+    .unwrap_or("檀越")
     .to_string();
   let entry_badge = val
     .get("entryBadge")
@@ -744,7 +744,7 @@ fn sanitize_sponsors(val: &Value, version: i64, updated_at_ms: i64) -> SponsorsP
     .and_then(|v| v.as_str())
     .map(str::trim)
     .filter(|s| !s.is_empty())
-    .unwrap_or("赞助商")
+    .unwrap_or("檀越")
     .to_string();
   let subtitle = val
     .get("subtitle")
@@ -1486,21 +1486,21 @@ pub async fn claim_lottery_win(
     .bearer_auth(token.trim())
     .send()
     .await
-    .map_err(|e| format!("领取奖品失败: {e}"))?;
+    .map_err(|e| format!("领取奖品未成: {e}"))?;
   let status = resp.status();
   let text = resp.text().await.unwrap_or_default();
   if !status.is_success() {
     return Err(extract_api_error(status, &text));
   }
   let val: Value = serde_json::from_str(&text)
-    .map_err(|_| "领奖响应解析失败".to_string())?;
+    .map_err(|_| "领奖响应解析未成".to_string())?;
   invalidate_lottery_cache().await;
   let win_val = val
     .get("win")
     .cloned()
     .ok_or_else(|| "领奖响应缺少奖品信息".to_string())?;
   let mut win: LotteryWinItem = serde_json::from_value(win_val)
-    .map_err(|_| "奖品数据解析失败".to_string())?;
+    .map_err(|_| "奖品数据解析未成".to_string())?;
   if !win.link_url.is_empty() && !is_safe_external_link_url(&win.link_url) {
     win.link_url.clear();
   }
@@ -1518,7 +1518,7 @@ fn extract_api_error(status: reqwest::StatusCode, body: &str) -> String {
       return msg.to_string();
     }
   }
-  format!("请求失败 ({})", status.as_u16())
+  format!("请求未成 ({})", status.as_u16())
 }
 
 pub async fn join_lottery(
@@ -1538,14 +1538,14 @@ pub async fn join_lottery(
     .json(&json!({ "roundId": round_id }))
     .send()
     .await
-    .map_err(|e| format!("报名请求失败: {e}"))?;
+    .map_err(|e| format!("报名请求未成: {e}"))?;
   let status = resp.status();
   let text = resp.text().await.unwrap_or_default();
   if !status.is_success() {
     return Err(extract_api_error(status, &text));
   }
   let val: Value = serde_json::from_str(&text)
-    .map_err(|_| "报名响应解析失败".to_string())?;
+    .map_err(|_| "报名响应解析未成".to_string())?;
   invalidate_lottery_cache().await;
   Ok(LotteryJoinResult {
     round_id: val
@@ -1586,7 +1586,7 @@ pub async fn fetch_server_turnstile_config(base_url: &str) -> Result<TurnstilePu
     .timeout(Duration::from_secs(8))
     .send()
     .await
-    .map_err(|e| format!("读取服务端验证配置失败: {e}"))?;
+    .map_err(|e| format!("读取服务端验证配置未成: {e}"))?;
   if !resp.status().is_success() {
     return Ok(TurnstilePublicConfig {
       server_origin,
@@ -1652,7 +1652,7 @@ pub async fn send_account_email_code(
         let elapsed = last.elapsed();
         if elapsed < COOLDOWN_WINDOW {
           let wait = (COOLDOWN_WINDOW - elapsed).as_secs().max(1);
-          return Err(format!("发送过于频繁，请 {wait} 秒后再试"));
+          return Err(format!("传令过于频繁，请 {wait} 秒后再试"));
         }
       }
     }
@@ -1671,7 +1671,7 @@ pub async fn send_account_email_code(
     .json(&payload)
     .send()
     .await
-    .map_err(|e| format!("发送验证码失败: {e}"))?;
+    .map_err(|e| format!("传令验证码未成: {e}"))?;
   let status = resp.status();
   let text = resp.text().await.unwrap_or_default();
   if !status.is_success() {
@@ -1686,7 +1686,7 @@ pub async fn send_account_email_code(
   let msg = serde_json::from_str::<Value>(&text)
     .ok()
     .and_then(|v| v.get("message").and_then(|m| m.as_str()).map(ToString::to_string))
-    .unwrap_or_else(|| "验证码已发送到你的邮箱".to_string());
+    .unwrap_or_else(|| "验证码已传令到你的邮箱".to_string());
   Ok(msg)
 }
 
@@ -1712,7 +1712,7 @@ pub async fn bind_account_email(
     .json(&json!({ "email": clean_email, "code": clean_code }))
     .send()
     .await
-    .map_err(|e| format!("绑定邮箱失败: {e}"))?;
+    .map_err(|e| format!("绑定邮箱未成: {e}"))?;
   let status = resp.status();
   let text = resp.text().await.unwrap_or_default();
   if !status.is_success() {
@@ -1814,7 +1814,7 @@ mod tests {
   fn announcement_item_deserializes_and_sanitizes_url() {
     let raw = serde_json::json!({
       "id": "ann-1",
-      "title": "维护通知",
+      "title": "维护告知",
       "level": "warn",
       "displayMode": "modal",
       "actionUrl": "javascript:alert(1)",

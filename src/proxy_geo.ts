@@ -85,12 +85,12 @@ interface GeoRegionDef {
 const GEO_REGIONS: GeoRegionDef[] = [
   {
     code: "HK",
-    flag: "🇭🇰",
+    flag: "HK",
     zh: "香港",
     en: "HK",
     filterKeyZh: "香港",
     filterKeyEn: "HK",
-    keywords: /香港|hong\s*kong|🇭🇰|(?<![a-zA-Z])HK(?![a-zA-Z])|(?<![a-zA-Z])HKG(?![a-zA-Z])/i,
+    keywords: /香港|hong\s*kong|(?<![a-zA-Z])HK(?![a-zA-Z])|(?<![a-zA-Z])HKG(?![a-zA-Z])/i,
   },
   {
     code: "TW",
@@ -99,7 +99,7 @@ const GEO_REGIONS: GeoRegionDef[] = [
     en: "TW",
     filterKeyZh: "台湾",
     filterKeyEn: "TW",
-    keywords: /台湾|台灣|台北|臺北|高雄|台中|taiwan|taipei|🇹🇼|(?<![a-zA-Z])TW(?![a-zA-Z])|(?<![a-zA-Z])TPE(?![a-zA-Z])/i,
+    keywords: /台湾|台灣|台北|臺北|高雄|台中|taiwan|taipei|(?<![a-zA-Z])TW(?![a-zA-Z])|(?<![a-zA-Z])TPE(?![a-zA-Z])/i,
     cities: [
       { re: /台北|臺北|taipei/i, zh: "台北", en: "Taipei" },
       { re: /高雄|kaohsiung/i, zh: "高雄", en: "Kaohsiung" },
@@ -108,12 +108,12 @@ const GEO_REGIONS: GeoRegionDef[] = [
   },
   {
     code: "JP",
-    flag: "🇯🇵",
+    flag: "JP",
     zh: "日本",
     en: "JP",
     filterKeyZh: "日本",
     filterKeyEn: "JP",
-    keywords: /日本|东京|東京|大阪|名古屋|福冈|冲绳|札幌|japan|tokyo|osaka|nagoya|fukuoka|sapporo|🇯🇵|(?<![a-zA-Z])JP(?![a-zA-Z])|(?<![a-zA-Z])NRT(?![a-zA-Z])|(?<![a-zA-Z])HND(?![a-zA-Z])|(?<![a-zA-Z])KIX(?![a-zA-Z])/i,
+    keywords: /日本|东京|東京|大阪|名古屋|福冈|冲绳|札幌|japan|tokyo|osaka|nagoya|fukuoka|sapporo|(?<![a-zA-Z])JP(?![a-zA-Z])|(?<![a-zA-Z])NRT(?![a-zA-Z])|(?<![a-zA-Z])HND(?![a-zA-Z])|(?<![a-zA-Z])KIX(?![a-zA-Z])/i,
     cities: [
       { re: /东京|東京|tokyo|nrt|hnd/i, zh: "东京", en: "Tokyo" },
       { re: /大阪|osaka|kix/i, zh: "大阪", en: "Osaka" },
@@ -123,21 +123,21 @@ const GEO_REGIONS: GeoRegionDef[] = [
   },
   {
     code: "SG",
-    flag: "🇸🇬",
+    flag: "SG",
     zh: "新加坡",
     en: "SG",
     filterKeyZh: "新加坡",
     filterKeyEn: "SG",
-    keywords: /新加坡|狮城|singapore|🇸🇬|(?<![a-zA-Z])SG(?![a-zA-Z])|(?<![a-zA-Z])SIN(?![a-zA-Z])/i,
+    keywords: /新加坡|狮城|singapore|(?<![a-zA-Z])SG(?![a-zA-Z])|(?<![a-zA-Z])SIN(?![a-zA-Z])/i,
   },
   {
     code: "US",
-    flag: "🇺🇸",
+    flag: "US",
     zh: "美国",
     en: "US",
     filterKeyZh: "美国",
     filterKeyEn: "US",
-    keywords: /美国|美國|美西|美东|洛杉矶|硅谷|圣何塞|西雅图|纽约|布法罗|纽瓦克|锡考克斯|旧金山|弗里蒙特|圣克拉拉|芝加哥|达拉斯|迈阿密|波特兰|凤城|凤凰城|弗吉尼亚|阿什本|亚特兰大|休斯顿|丹佛|波士顿|华盛顿|拉斯维加斯|united\s*states|los\s*angeles|san\s*jose|silicon\s*valley|seattle|new\s*york|buffalo|newark|secaucus|piscataway|san\s*francisco|fremont|santa\s*clara|chicago|dallas|miami|phoenix|ashburn|portland|atlanta|houston|denver|boston|washington|las\s*vegas|california|🇺🇸|(?<![a-zA-Z])US(?![a-zA-Z])|(?<![a-zA-Z])USA(?![a-zA-Z])|(?<![a-zA-Z])LAX(?![a-zA-Z])|(?<![a-zA-Z])SJC(?![a-zA-Z])|(?<![a-zA-Z])SEA(?![a-zA-Z])|(?<![a-zA-Z])NYC(?![a-zA-Z])|(?<![a-zA-Z])EWR(?![a-zA-Z])|(?<![a-zA-Z])BUF(?![a-zA-Z])|(?<![a-zA-Z])SFO(?![a-zA-Z])/i,
+    keywords: /美国|美國|美西|美东|洛杉矶|硅谷|圣何塞|西雅图|纽约|布法罗|纽瓦克|锡考克斯|旧金山|弗里蒙特|圣克拉拉|芝加哥|达拉斯|迈阿密|波特兰|凤城|凤凰城|弗吉尼亚|阿什本|亚特兰大|休斯顿|丹佛|波士顿|华盛顿|拉斯维加斯|united\s*states|los\s*angeles|san\s*jose|silicon\s*valley|seattle|new\s*york|buffalo|newark|secaucus|piscataway|san\s*francisco|fremont|santa\s*clara|chicago|dallas|miami|phoenix|ashburn|portland|atlanta|houston|denver|boston|washington|las\s*vegas|california|(?<![a-zA-Z])US(?![a-zA-Z])|(?<![a-zA-Z])USA(?![a-zA-Z])|(?<![a-zA-Z])LAX(?![a-zA-Z])|(?<![a-zA-Z])SJC(?![a-zA-Z])|(?<![a-zA-Z])SEA(?![a-zA-Z])|(?<![a-zA-Z])NYC(?![a-zA-Z])|(?<![a-zA-Z])EWR(?![a-zA-Z])|(?<![a-zA-Z])BUF(?![a-zA-Z])|(?<![a-zA-Z])SFO(?![a-zA-Z])/i,
     cities: [
       { re: /洛杉矶|los\s*angeles|lax/i, zh: "洛杉矶", en: "Los Angeles" },
       { re: /圣何塞|san\s*jose|sjc/i, zh: "圣何塞", en: "San Jose" },
@@ -167,12 +167,12 @@ const GEO_REGIONS: GeoRegionDef[] = [
   },
   {
     code: "KR",
-    flag: "🇰🇷",
+    flag: "KR",
     zh: "韩国",
     en: "KR",
     filterKeyZh: "韩国",
     filterKeyEn: "KR",
-    keywords: /韩国|韓國|首尔|釜山|仁川|korea|seoul|busan|incheon|🇰🇷|(?<![a-zA-Z])KR(?![a-zA-Z])|(?<![a-zA-Z])ICN(?![a-zA-Z])/i,
+    keywords: /韩国|韓國|首尔|釜山|仁川|korea|seoul|busan|incheon|(?<![a-zA-Z])KR(?![a-zA-Z])|(?<![a-zA-Z])ICN(?![a-zA-Z])/i,
     cities: [
       { re: /首尔|seoul|icn/i, zh: "首尔", en: "Seoul" },
       { re: /釜山|busan/i, zh: "釜山", en: "Busan" },
@@ -180,12 +180,12 @@ const GEO_REGIONS: GeoRegionDef[] = [
   },
   {
     code: "GB",
-    flag: "🇬🇧",
+    flag: "GB",
     zh: "英国",
     en: "UK",
     filterKeyZh: "英国",
     filterKeyEn: "UK",
-    keywords: /英国|英國|伦敦|曼彻斯特|united\s*kingdom|britain|london|manchester|🇬🇧|(?<![a-zA-Z])GB(?![a-zA-Z])|(?<![a-zA-Z])UK(?![a-zA-Z])|(?<![a-zA-Z])LHR(?![a-zA-Z])/i,
+    keywords: /英国|英國|伦敦|曼彻斯特|united\s*kingdom|britain|london|manchester|(?<![a-zA-Z])GB(?![a-zA-Z])|(?<![a-zA-Z])UK(?![a-zA-Z])|(?<![a-zA-Z])LHR(?![a-zA-Z])/i,
     cities: [
       { re: /伦敦|london|lhr/i, zh: "伦敦", en: "London" },
       { re: /曼彻斯特|manchester/i, zh: "曼彻斯特", en: "Manchester" },
@@ -193,12 +193,12 @@ const GEO_REGIONS: GeoRegionDef[] = [
   },
   {
     code: "DE",
-    flag: "🇩🇪",
+    flag: "DE",
     zh: "德国",
     en: "DE",
     filterKeyZh: "德国",
     filterKeyEn: "DE",
-    keywords: /德国|德國|法兰克福|柏林|慕尼黑|germany|frankfurt|berlin|munich|🇩🇪|(?<![a-zA-Z])DE(?![a-zA-Z])|(?<![a-zA-Z])FRA(?![a-zA-Z])/i,
+    keywords: /德国|德國|法兰克福|柏林|慕尼黑|germany|frankfurt|berlin|munich|(?<![a-zA-Z])DE(?![a-zA-Z])|(?<![a-zA-Z])FRA(?![a-zA-Z])/i,
     cities: [
       { re: /法兰克福|frankfurt|fra/i, zh: "法兰克福", en: "Frankfurt" },
       { re: /柏林|berlin/i, zh: "柏林", en: "Berlin" },
@@ -207,32 +207,32 @@ const GEO_REGIONS: GeoRegionDef[] = [
   },
   {
     code: "NL",
-    flag: "🇳🇱",
+    flag: "NL",
     zh: "荷兰",
     en: "NL",
     filterKeyZh: "荷兰",
     filterKeyEn: "NL",
-    keywords: /荷兰|荷蘭|阿姆斯特丹|netherlands|amsterdam|🇳🇱|(?<![a-zA-Z])NL(?![a-zA-Z])|(?<![a-zA-Z])AMS(?![a-zA-Z])/i,
+    keywords: /荷兰|荷蘭|阿姆斯特丹|netherlands|amsterdam|(?<![a-zA-Z])NL(?![a-zA-Z])|(?<![a-zA-Z])AMS(?![a-zA-Z])/i,
     cities: [{ re: /阿姆斯特丹|amsterdam|ams/i, zh: "阿姆斯特丹", en: "Amsterdam" }],
   },
   {
     code: "FR",
-    flag: "🇫🇷",
+    flag: "FR",
     zh: "法国",
     en: "FR",
     filterKeyZh: "法国",
     filterKeyEn: "FR",
-    keywords: /法国|法國|巴黎|france|paris|🇫🇷|(?<![a-zA-Z])FR(?![a-zA-Z])|(?<![a-zA-Z])CDG(?![a-zA-Z])/i,
+    keywords: /法国|法國|巴黎|france|paris|(?<![a-zA-Z])FR(?![a-zA-Z])|(?<![a-zA-Z])CDG(?![a-zA-Z])/i,
     cities: [{ re: /巴黎|paris|cdg/i, zh: "巴黎", en: "Paris" }],
   },
   {
     code: "CA",
-    flag: "🇨🇦",
+    flag: "CA",
     zh: "加拿大",
     en: "CA",
     filterKeyZh: "加拿大",
     filterKeyEn: "CA",
-    keywords: /加拿大|多伦多|温哥华|蒙特利尔|canada|toronto|vancouver|montreal|🇨🇦|(?<![a-zA-Z])CA(?![a-zA-Z])/i,
+    keywords: /加拿大|多伦多|温哥华|蒙特利尔|canada|toronto|vancouver|montreal|(?<![a-zA-Z])CA(?![a-zA-Z])/i,
     cities: [
       { re: /多伦多|toronto/i, zh: "多伦多", en: "Toronto" },
       { re: /温哥华|vancouver/i, zh: "温哥华", en: "Vancouver" },
@@ -241,12 +241,12 @@ const GEO_REGIONS: GeoRegionDef[] = [
   },
   {
     code: "AU",
-    flag: "🇦🇺",
+    flag: "AU",
     zh: "澳大利亚",
     en: "AU",
     filterKeyZh: "澳",
     filterKeyEn: "AU",
-    keywords: /澳大利亚|澳洲|悉尼|墨尔本|australia|sydney|melbourne|🇦🇺|(?<![a-zA-Z])AU(?![a-zA-Z])|(?<![a-zA-Z])SYD(?![a-zA-Z])/i,
+    keywords: /澳大利亚|澳洲|悉尼|墨尔本|australia|sydney|melbourne|(?<![a-zA-Z])AU(?![a-zA-Z])|(?<![a-zA-Z])SYD(?![a-zA-Z])/i,
     cities: [
       { re: /悉尼|sydney|syd/i, zh: "悉尼", en: "Sydney" },
       { re: /墨尔本|melbourne/i, zh: "墨尔本", en: "Melbourne" },
@@ -254,168 +254,168 @@ const GEO_REGIONS: GeoRegionDef[] = [
   },
   {
     code: "MY",
-    flag: "🇲🇾",
+    flag: "MY",
     zh: "马来西亚",
     en: "MY",
     filterKeyZh: "马来",
     filterKeyEn: "MY",
-    keywords: /马来西亚|馬來西亞|吉隆坡|malaysia|kuala\s*lumpur|🇲🇾|(?<![a-zA-Z])MY(?![a-zA-Z])/i,
+    keywords: /马来西亚|馬來西亞|吉隆坡|malaysia|kuala\s*lumpur|(?<![a-zA-Z])MY(?![a-zA-Z])/i,
     cities: [{ re: /吉隆坡|kuala\s*lumpur/i, zh: "吉隆坡", en: "KL" }],
   },
   {
     code: "TH",
-    flag: "🇹🇭",
+    flag: "TH",
     zh: "泰国",
     en: "TH",
     filterKeyZh: "泰国",
     filterKeyEn: "TH",
-    keywords: /泰国|泰國|曼谷|thailand|bangkok|🇹🇭|(?<![a-zA-Z])TH(?![a-zA-Z])/i,
+    keywords: /泰国|泰國|曼谷|thailand|bangkok|(?<![a-zA-Z])TH(?![a-zA-Z])/i,
     cities: [{ re: /曼谷|bangkok/i, zh: "曼谷", en: "Bangkok" }],
   },
   {
     code: "VN",
-    flag: "🇻🇳",
+    flag: "VN",
     zh: "越南",
     en: "VN",
     filterKeyZh: "越南",
     filterKeyEn: "VN",
-    keywords: /越南|河内|胡志明|vietnam|hanoi|ho\s*chi\s*minh|🇻🇳|(?<![a-zA-Z])VN(?![a-zA-Z])/i,
+    keywords: /越南|河内|胡志明|vietnam|hanoi|ho\s*chi\s*minh|(?<![a-zA-Z])VN(?![a-zA-Z])/i,
   },
   {
     code: "IN",
-    flag: "🇮🇳",
+    flag: "IN",
     zh: "印度",
     en: "IN",
     filterKeyZh: "印度",
     filterKeyEn: "IN",
-    keywords: /印度|孟买|新德里|班加罗尔|india|mumbai|delhi|bangalore|🇮🇳|(?<![a-zA-Z])IN(?![a-zA-Z])/i,
+    keywords: /印度|孟买|新德里|班加罗尔|india|mumbai|delhi|bangalore|(?<![a-zA-Z])IN(?![a-zA-Z])/i,
   },
   {
     code: "TR",
-    flag: "🇹🇷",
+    flag: "TR",
     zh: "土耳其",
     en: "TR",
     filterKeyZh: "土耳其",
     filterKeyEn: "TR",
-    keywords: /土耳其|伊斯坦布尔|turkey|istanbul|🇹🇷|(?<![a-zA-Z])TR(?![a-zA-Z])/i,
+    keywords: /土耳其|伊斯坦布尔|turkey|istanbul|(?<![a-zA-Z])TR(?![a-zA-Z])/i,
   },
   {
     code: "BR",
-    flag: "🇧🇷",
+    flag: "BR",
     zh: "巴西",
     en: "BR",
     filterKeyZh: "巴西",
     filterKeyEn: "BR",
-    keywords: /巴西|圣保罗|brazil|sao\s*paulo|🇧🇷|(?<![a-zA-Z])BR(?![a-zA-Z])/i,
+    keywords: /巴西|圣保罗|brazil|sao\s*paulo|(?<![a-zA-Z])BR(?![a-zA-Z])/i,
   },
   {
     code: "RU",
-    flag: "🇷🇺",
+    flag: "RU",
     zh: "俄罗斯",
     en: "RU",
     filterKeyZh: "俄罗斯",
     filterKeyEn: "RU",
-    keywords: /俄罗斯|俄羅斯|莫斯科|russia|moscow|🇷🇺|(?<![a-zA-Z])RU(?![a-zA-Z])/i,
+    keywords: /俄罗斯|俄羅斯|莫斯科|russia|moscow|(?<![a-zA-Z])RU(?![a-zA-Z])/i,
   },
   {
     code: "CH",
-    flag: "🇨🇭",
+    flag: "CH",
     zh: "瑞士",
     en: "CH",
     filterKeyZh: "瑞士",
     filterKeyEn: "CH",
-    keywords: /瑞士|苏黎世|日内瓦|switzerland|zurich|geneva|🇨🇭|(?<![a-zA-Z])CH(?![a-zA-Z])/i,
+    keywords: /瑞士|苏黎世|日内瓦|switzerland|zurich|geneva|(?<![a-zA-Z])CH(?![a-zA-Z])/i,
   },
   {
     code: "IE",
-    flag: "🇮🇪",
+    flag: "IE",
     zh: "爱尔兰",
     en: "IE",
     filterKeyZh: "爱尔兰",
     filterKeyEn: "IE",
-    keywords: /爱尔兰|都柏林|ireland|dublin|🇮🇪|(?<![a-zA-Z])IE(?![a-zA-Z])/i,
+    keywords: /爱尔兰|都柏林|ireland|dublin|(?<![a-zA-Z])IE(?![a-zA-Z])/i,
   },
   {
     code: "AE",
-    flag: "🇦🇪",
+    flag: "AE",
     zh: "阿联酋",
     en: "AE",
     filterKeyZh: "迪拜",
     filterKeyEn: "AE",
-    keywords: /阿联酋|迪拜|dubai|uae|abu\s*dhabi|🇦🇪|(?<![a-zA-Z])AE(?![a-zA-Z])/i,
+    keywords: /阿联酋|迪拜|dubai|uae|abu\s*dhabi|(?<![a-zA-Z])AE(?![a-zA-Z])/i,
     cities: [{ re: /迪拜|dubai/i, zh: "迪拜", en: "Dubai" }],
   },
   {
     code: "PH",
-    flag: "🇵🇭",
+    flag: "PH",
     zh: "菲律宾",
     en: "PH",
     filterKeyZh: "菲律宾",
     filterKeyEn: "PH",
-    keywords: /菲律宾|馬尼拉|马尼拉|philippines|manila|🇵🇭|(?<![a-zA-Z])PH(?![a-zA-Z])/i,
+    keywords: /菲律宾|馬尼拉|马尼拉|philippines|manila|(?<![a-zA-Z])PH(?![a-zA-Z])/i,
   },
   {
     code: "ID",
-    flag: "🇮🇩",
+    flag: "ID",
     zh: "印度尼西亚",
     en: "ID",
     filterKeyZh: "印尼",
     filterKeyEn: "ID",
-    keywords: /印度尼西亚|印尼|雅加达|indonesia|jakarta|🇮🇩|(?<![a-zA-Z])ID(?![a-zA-Z])/i,
+    keywords: /印度尼西亚|印尼|雅加达|indonesia|jakarta|(?<![a-zA-Z])ID(?![a-zA-Z])/i,
   },
   {
     code: "IT",
-    flag: "🇮🇹",
+    flag: "IT",
     zh: "意大利",
     en: "IT",
     filterKeyZh: "意大利",
     filterKeyEn: "IT",
-    keywords: /意大利|米兰|罗马|italy|milan|rome|🇮🇹|(?<![a-zA-Z])IT(?![a-zA-Z])/i,
+    keywords: /意大利|米兰|罗马|italy|milan|rome|(?<![a-zA-Z])IT(?![a-zA-Z])/i,
   },
   {
     code: "ES",
-    flag: "🇪🇸",
+    flag: "ES",
     zh: "西班牙",
     en: "ES",
     filterKeyZh: "西班牙",
     filterKeyEn: "ES",
-    keywords: /西班牙|马德里|巴塞罗那|spain|madrid|barcelona|🇪🇸|(?<![a-zA-Z])ES(?![a-zA-Z])/i,
+    keywords: /西班牙|马德里|巴塞罗那|spain|madrid|barcelona|(?<![a-zA-Z])ES(?![a-zA-Z])/i,
   },
   {
     code: "SE",
-    flag: "🇸🇪",
+    flag: "SE",
     zh: "瑞典",
     en: "SE",
     filterKeyZh: "瑞典",
     filterKeyEn: "SE",
-    keywords: /瑞典|斯德哥尔摩|sweden|stockholm|🇸🇪|(?<![a-zA-Z])SE(?![a-zA-Z])/i,
+    keywords: /瑞典|斯德哥尔摩|sweden|stockholm|(?<![a-zA-Z])SE(?![a-zA-Z])/i,
   },
   {
     code: "PL",
-    flag: "🇵🇱",
+    flag: "PL",
     zh: "波兰",
     en: "PL",
     filterKeyZh: "波兰",
     filterKeyEn: "PL",
-    keywords: /波兰|华沙|poland|warsaw|🇵🇱|(?<![a-zA-Z])PL(?![a-zA-Z])/i,
+    keywords: /波兰|华沙|poland|warsaw|(?<![a-zA-Z])PL(?![a-zA-Z])/i,
   },
   {
     code: "AR",
-    flag: "🇦🇷",
+    flag: "AR",
     zh: "阿根廷",
     en: "AR",
     filterKeyZh: "阿根廷",
     filterKeyEn: "AR",
-    keywords: /阿根廷|布宜诺斯艾利斯|argentina|buenos\s*aires|🇦🇷|(?<![a-zA-Z])AR(?![a-zA-Z])/i,
+    keywords: /阿根廷|布宜诺斯艾利斯|argentina|buenos\s*aires|(?<![a-zA-Z])AR(?![a-zA-Z])/i,
   },
   {
     code: "CN",
-    flag: "🇨🇳",
+    flag: "CN",
     zh: "中国",
     en: "CN",
     filterKeyZh: "中国",
     filterKeyEn: "CN",
-    keywords: /中国大陆|上海|北京|广州|深圳|杭州|china|shanghai|beijing|guangzhou|shenzhen|🇨🇳|(?<![a-zA-Z])CN(?![a-zA-Z])/i,
+    keywords: /中国大陆|上海|北京|广州|深圳|杭州|china|shanghai|beijing|guangzhou|shenzhen|(?<![a-zA-Z])CN(?![a-zA-Z])/i,
   },
 ];
 
@@ -610,15 +610,15 @@ export function formatIpPurityTierLabel(level: string, english = false): string 
 function formatIpPurityTypeLabel(ipType: string, english = false): string {
   switch (ipType) {
     case "residential":
-      return english ? "🏠 Residential" : "🏠 住宅 ISP";
+      return english ? "Residential" : "住宅 ISP";
     case "mobile":
-      return english ? "📱 Mobile" : "📱 移动网络";
+      return english ? "Mobile" : "移动网络";
     case "business":
-      return english ? "🏢 Business" : "🏢 商业宽带";
+      return english ? "Business" : "商业宽带";
     case "datacenter":
-      return english ? "🖥 Datacenter" : "🖥 数据中心";
+      return english ? "Datacenter" : "数据中心";
     default:
-      return english ? "🌐 Standard" : "🌐 常规网络";
+      return english ? "Standard" : "常规网络";
   }
 }
 
@@ -649,7 +649,7 @@ export function renderIpPurityCardHtml(
   const typeLabel = formatIpPurityTypeLabel(report.ipType, english);
   const nativeBadge =
     report.isNative === true
-      ? `<span class="ip-purity-pill is-native">${english ? "✦ Native IP" : "✦ 原生 IP"}</span>`
+      ? `<span class="ip-purity-pill is-native">${english ? "Native IP" : "原生 IP"}</span>`
       : report.isNative === false
         ? `<span class="ip-purity-pill is-broadcast">${english ? "⇄ Broadcast" : "⇄ 广播 IP"}</span>`
         : "";
@@ -692,9 +692,9 @@ export function renderIpPurityCardHtml(
         </div>
       </div>
       <div class="ip-purity-checks">
-        <span class="ip-purity-chip ${proxyHit ? "is-warn" : "is-clean"}">${proxyHit ? (english ? "⚠ Proxy/VPN" : "⚠ 代理/VPN 命中") : (english ? "✓ No Proxy/VPN" : "✓ 代理/VPN 干净")}</span>
-        <span class="ip-purity-chip ${report.isTor ? "is-bad" : "is-clean"}">${report.isTor ? (english ? "⚠ Tor Exit" : "⚠ Tor 节点") : (english ? "✓ No Tor" : "✓ 非 Tor 节点")}</span>
-        <span class="ip-purity-chip ${report.isDatacenter ? "is-warn" : "is-clean"}">${report.isDatacenter ? (english ? "⚠ Datacenter" : "⚠ 机房托管 IP") : (english ? "✓ Non-DC" : "✓ 非机房托管")}</span>
+        <span class="ip-purity-chip ${proxyHit ? "is-warn" : "is-clean"}">${proxyHit ? (english ? "警示·Proxy/VPN" : "警示·代理/VPN 命中") : (english ? "已·No Proxy/VPN" : "已·代理/VPN 干净")}</span>
+        <span class="ip-purity-chip ${report.isTor ? "is-bad" : "is-clean"}">${report.isTor ? (english ? "警示·Tor Exit" : "警示·Tor 节点") : (english ? "已·No Tor" : "已·非 Tor 节点")}</span>
+        <span class="ip-purity-chip ${report.isDatacenter ? "is-warn" : "is-clean"}">${report.isDatacenter ? (english ? "警示·Datacenter" : "警示·机房托管 IP") : (english ? "已·Non-DC" : "已·非机房托管")}</span>
         <span class="ip-purity-chip ${fraudRisky ? "is-warn" : "is-clean"}">${english ? `Risk ${fraudVal}` : `欺诈风险 ${fraudVal}`}</span>
       </div>
     </div>
@@ -714,27 +714,27 @@ function formatLocalHopDiagText(
     case "bypassed":
       return {
         text: english
-          ? `${phys || "NIC"} · ✓Bypassed ${tun || "TUN"}`
-          : `物理网卡 ${phys || "-"} · ✓已绕过 ${tun || "TUN"}`,
+          ? `${phys || "NIC"} · 已Bypassed ${tun || "TUN"}`
+          : `物理网卡 ${phys || "-"} · 已已绕过 ${tun || "TUN"}`,
         tone: "ok",
       };
     case "tun_not_bypassed":
       return {
         text: english
-          ? `⚠Via TUN ${tun || ""} · Not bypassed`
-          : `⚠经由本机 TUN ${tun || ""} · 未绕过`,
+          ? `警示·Via TUN ${tun || ""} · Not bypassed`
+          : `警示·经由本机 TUN ${tun || ""} · 未绕过`,
         tone: "warn",
       };
     case "bypass_fallback":
       return {
         text: english
-          ? "⚠NIC bind failed · Fallback to system route"
-          : "⚠绑定物理网卡失败 · 已回退系统路由",
+          ? "警示·NIC bind failed · Fallback to system route"
+          : "警示·绑定物理网卡未成 · 已回退系统路由",
         tone: "warn",
       };
     case "unsupported":
       return {
-        text: english ? "⚠System VPN cannot be bypassed" : "⚠系统 VPN 无法绕过",
+        text: english ? "警示·System VPN cannot be bypassed" : "警示·系统 VPN 无法绕过",
         tone: "warn",
       };
     default:
@@ -758,7 +758,7 @@ function renderNetworkDiagWarningsHtml(
   const warnings = (diag?.warnings ?? []).filter((w) => w && w.trim().length > 0);
   if (warnings.length === 0) return "";
   return `<div class="hop-diag-warnings">${warnings
-    .map((w) => `<div class="hop-diag-warn-item">⚠ ${escHtml(w)}</div>`)
+    .map((w) => `<div class="hop-diag-warn-item">警示·${escHtml(w)}</div>`)
     .join("")}</div>`;
 }
 
@@ -849,7 +849,7 @@ export function renderProxyHopTraceHtml(state: ProxyTestStageState, english = fa
           : doneErr
             ? english
               ? "Failed"
-              : "失败"
+              : "未成"
             : "";
 
   const stageHint = doneOk
@@ -945,8 +945,8 @@ export function renderProxyHopTraceHtml(state: ProxyTestStageState, english = fa
         : ` · ${hasRelay ? "全链路" : ""}延迟 ${roundedMs}ms`
       : "";
     const headText = english
-      ? `✓ Connected to ${targetTitle} via ${pathLabel}${latencyLabel}`
-      : `✓ 已通过${pathLabel}连通 ${targetTitle}${latencyLabel}`;
+      ? `已·Connected to ${targetTitle} via ${pathLabel}${latencyLabel}`
+      : `已·已通过${pathLabel}连通 ${targetTitle}${latencyLabel}`;
     footerHtml = `
       <div class="hop-footer-msg is-ok hop-summary">
         <div class="hop-summary-head">${escHtml(headText)}</div>
@@ -960,7 +960,7 @@ export function renderProxyHopTraceHtml(state: ProxyTestStageState, english = fa
         </div>
         ${
           sameExitIp
-            ? `<div class="hop-summary-warn">${english ? "⚠ Final exit IP matches pre-proxy IP — landing node may not be taking effect." : "⚠ 最终出口 IP 与前置代理一致，落地节点可能未生效，请检查落地配置"}</div>`
+            ? `<div class="hop-summary-warn">${english ? "警示·Final exit IP matches pre-proxy IP — landing node may not be taking effect." : "警示·最终出口 IP 与前置代理一致，落地节点可能未生效，请检查落地配置"}</div>`
             : ""
         }
       </div>
@@ -969,11 +969,11 @@ export function renderProxyHopTraceHtml(state: ProxyTestStageState, english = fa
     const prefix =
       failedHop === "relay"
         ? english
-          ? "✕ Pre-proxy error"
-          : "✕ 前置代理异常"
+          ? "未·Pre-proxy error"
+          : "未·前置代理异常"
         : english
-          ? "✕ Landing node unavailable"
-          : "✕ 落地节点不可用";
+          ? "未·Landing node unavailable"
+          : "未·落地节点不可用";
     const reason = cleanHopFailureReason(state.message);
     footerHtml = `<div class="hop-footer-msg is-err">${escHtml(reason ? `${prefix}：${reason}` : prefix)}</div>`;
   } else if (state.message) {
@@ -1142,7 +1142,7 @@ export function renderPoolTelemetryStripHtml(opts: PoolTelemetryStripOptions): s
         ${poolDiag.dnsMode ? `<span class="pool-diag-dns">DNS: ${escHtml(poolDiag.dnsMode)}</span>` : ""}
         ${(poolDiag.warnings ?? [])
           .filter((w) => w && w.trim().length > 0)
-          .map((w) => `<span class="pool-diag-warn">⚠ ${escHtml(w)}</span>`)
+          .map((w) => `<span class="pool-diag-warn">警示·${escHtml(w)}</span>`)
           .join("")}
       </div>`
     : "";
@@ -1168,7 +1168,7 @@ export function renderPoolTelemetryStripHtml(opts: PoolTelemetryStripOptions): s
             <span class="pool-telemetry-status">${escHtml(statusText)}</span>
             ${
               champion
-                ? `<span class="pool-champion-pill">⚡ ${english ? "Fastest" : "最快"}: ${championGeo ? `${escHtml(championGeo.shortLabel)} · ` : `${escHtml(shortenLabel(champion.label, 14))} · `}${Math.round(champion.latencyMs ?? 0)}ms</span>`
+                ? `<span class="pool-champion-pill">${english ? "Fastest" : "最快"}: ${championGeo ? `${escHtml(championGeo.shortLabel)} · ` : `${escHtml(shortenLabel(champion.label, 14))} · `}${Math.round(champion.latencyMs ?? 0)}ms</span>`
                 : opts.testing
                   ? `<span class="pool-champion-pill is-waiting">${english ? "Racing..." : "竞速探测中..."}</span>`
                   : `<span class="pool-champion-pill is-err">${english ? "No reachable node" : "暂无可用节点"}</span>`

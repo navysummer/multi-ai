@@ -238,15 +238,15 @@ pub fn open_external_browser(url: &str) -> Result<(), String> {
         }
         let err = String::from_utf8_lossy(&o.stderr).trim().to_string();
         return Err(if err.is_empty() {
-          format!("打开系统浏览器失败 (exit {})", o.status)
+          format!("展开系统浏览器未成 (exit {})", o.status)
         } else {
-          format!("打开系统浏览器失败: {err}")
+          format!("展开系统浏览器未成: {err}")
         });
       }
       Err(_) => {}
     }
   }
-  open::that_detached(clean).map_err(|e| format!("打开系统浏览器失败: {e}"))
+  open::that_detached(clean).map_err(|e| format!("展开系统浏览器未成: {e}"))
 }
 
 pub const SUPPORTS_ACCOUNT_PROXY: bool = true;
@@ -543,7 +543,7 @@ pub fn parse_account_proxy(raw: &str) -> Result<Option<url::Url>, String> {
     return Ok(None);
   }
   if !SUPPORTS_ACCOUNT_PROXY {
-    return Err("当前平台不支持账号代理".to_string());
+    return Err("当前平台不支持令牌代理".to_string());
   }
   let invalid = || "请输入有效的代理地址（http://、https:// 或 socks5://，支持 user:pass@主机:端口）".to_string();
   if raw.bytes().any(|byte| byte.is_ascii_whitespace()) {
@@ -828,7 +828,7 @@ fn check_windows_proxy_arguments(args: &str, source: &str) -> Result<(), String>
   let mut count = 0;
   let argv = unsafe { CommandLineToArgvW(&command, &mut count) };
   if argv.is_null() {
-    return Err(format!("无法核对 Windows WebView2 启动参数（{source}），已阻止打开账号"));
+    return Err(format!("无法核对 Windows WebView2 启动参数（{source}），已阻止展开令牌"));
   }
   let conflicts = unsafe { std::slice::from_raw_parts(argv, count as usize) }
     .iter()
@@ -847,7 +847,7 @@ fn check_windows_proxy_arguments(args: &str, source: &str) -> Result<(), String>
   unsafe { LocalFree(Some(HLOCAL(argv.cast()))) };
   if conflicts {
     return Err(format!(
-      "Windows WebView2 启动参数（{source}）可能覆盖账号代理，已阻止打开账号"
+      "Windows WebView2 启动参数（{source}）可能覆盖令牌代理，已阻止展开令牌"
     ));
   }
   Ok(())
@@ -964,7 +964,7 @@ pub async fn create_windows_account_webview(
       }
       Err(error) if windows_webview_options_in_use(&error) => {
         if tokio::time::Instant::now() >= deadline {
-          return Err("该账号的旧 WebView2 会话尚未退出，请稍后重新打开账号".to_string());
+          return Err("该令牌的旧 WebView2 会话尚未出阁，请稍后重新展开令牌".to_string());
         }
         let exit = profile.browser_exit.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
           .filter(|(_, receiver)| !*receiver.borrow() && receiver.has_changed().is_ok())
@@ -978,7 +978,7 @@ pub async fn create_windows_account_webview(
           tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         }
       }
-      Err(error) => return Err(format!("创建独立账号视图失败: {error}")),
+      Err(error) => return Err(format!("创建独立令牌视图未成: {error}")),
     }
   }
 }
@@ -1087,11 +1087,11 @@ pub async fn on_windows_navigation_completed(
       });
       let _ = sender.send(result);
     })
-    .map_err(|err| format!("访问 Windows WebView2 失败: {err}"))?;
+    .map_err(|err| format!("访问 Windows WebView2 未成: {err}"))?;
   receiver
     .await
     .map_err(|_| "注册 Windows WebView2 导航事件中断".to_string())?
-    .map_err(|err| format!("注册 Windows WebView2 导航事件失败: {err}"))
+    .map_err(|err| format!("注册 Windows WebView2 导航事件未成: {err}"))
 }
 
 #[cfg(target_os = "macos")]
@@ -1108,7 +1108,7 @@ unsafe fn apply_macos_proxy_to_wkwebview(
     if proxy_url.is_none() {
       return Ok(());
     }
-    return Err("macOS 13 系统 WebKit 不支持网页端单账号独立代理（仅 macOS 14+ 支持）；已登录的 Muse/Hark 账号请切至「轻量模式」走独立节点，未登录账号可先导入 Cookie 或暂用系统网络登录后再绑节点".to_string());
+    return Err("macOS 13 系统 WebKit 不支持网页端单令牌独立代理（仅 macOS 14+ 支持）；已入阁的 Muse/Hark 令牌请切至「轻量模式」走独立节点，未入阁令牌可先纳录 Cookie 或暂用系统网络入阁后再绑节点".to_string());
   }
   let configurations = proxy_url
     .map(create_http_connect_proxy)
@@ -1141,10 +1141,10 @@ pub async fn configure_desktop_proxy(
       let result = apply_macos_proxy_to_wkwebview(view, resolved_proxy.as_ref());
       let _ = sender.send(result);
     })
-    .map_err(|err| format!("访问 macOS WebView 失败: {err}"))?;
+    .map_err(|err| format!("访问 macOS WebView 未成: {err}"))?;
   receiver
     .await
-    .map_err(|_| "macOS 账号代理配置中断".to_string())?
+    .map_err(|_| "macOS 令牌代理配置中断".to_string())?
 }
 
 #[cfg(target_os = "macos")]
@@ -2151,7 +2151,7 @@ pub async fn configure_macos_navigation_delegate(
       let result = macos_nav_delegate::attach_macos_nav_delegate(view, on_failed);
       let _ = sender.send(result);
     })
-    .map_err(|err| format!("访问 macOS WebView 失败: {err}"))?;
+    .map_err(|err| format!("访问 macOS WebView 未成: {err}"))?;
   receiver
     .await
     .map_err(|_| "注册 macOS WebView 导航代理中断".to_string())?
@@ -2204,7 +2204,7 @@ fn create_http_connect_proxy(
     let create_ptr = dlsym(RTLD_DEFAULT, c"nw_proxy_config_create_http_connect".as_ptr());
     let failover_ptr = dlsym(RTLD_DEFAULT, c"nw_proxy_config_set_failover_allowed".as_ptr());
     if endpoint_ptr.is_null() || create_ptr.is_null() || failover_ptr.is_null() {
-      return Err("macOS 13 系统 WebKit 不支持网页端单账号独立代理（仅 macOS 14+ 支持）；已登录的 Muse/Hark 账号请切至「轻量模式」走独立节点，未登录账号可先导入 Cookie 或暂用系统网络登录后再绑节点".to_string());
+      return Err("macOS 13 系统 WebKit 不支持网页端单令牌独立代理（仅 macOS 14+ 支持）；已入阁的 Muse/Hark 令牌请切至「轻量模式」走独立节点，未入阁令牌可先纳录 Cookie 或暂用系统网络入阁后再绑节点".to_string());
     }
     let nw_endpoint_create_host: NwEndpointCreateHostFn = std::mem::transmute(endpoint_ptr);
     let nw_proxy_config_create_http_connect: NwProxyConfigCreateHttpConnectFn =
@@ -2682,7 +2682,7 @@ pub fn verify_desktop_profile_binding(
         } else {
           let is_persistent: objc2::runtime::Bool = objc2::msg_send![&*store, isPersistent];
           if is_persistent.as_bool() {
-            Err("macOS 13 资料隔离校验失败：落入持久化默认存储，已阻止加载".to_string())
+            Err("macOS 13 资料隔离校验未成：落入持久化默认存储，已阻止加载".to_string())
           } else {
             Ok(())
           }
@@ -2691,7 +2691,7 @@ pub fn verify_desktop_profile_binding(
       });
 
     async move {
-      res.map_err(|e| format!("访问 macOS WebView 失败: {e}"))?;
+      res.map_err(|e| format!("访问 macOS WebView 未成: {e}"))?;
       rx
         .await
         .map_err(|_| "核对 macOS WKWebsiteDataStore 超时或中断".to_string())?
@@ -2717,23 +2717,23 @@ pub fn verify_desktop_profile_binding(
           }
           let core = controller
             .CoreWebView2()
-            .map_err(|e| format!("获取 CoreWebView2 失败: {e}"))?;
+            .map_err(|e| format!("获取 CoreWebView2 未成: {e}"))?;
           let core2: ICoreWebView2_2 = core
             .cast()
-            .map_err(|e| format!("转换 ICoreWebView2_2 失败: {e}"))?;
+            .map_err(|e| format!("转换 ICoreWebView2_2 未成: {e}"))?;
           let env = core2
             .Environment()
-            .map_err(|e| format!("获取 WebView2 Environment 失败: {e}"))?;
+            .map_err(|e| format!("获取 WebView2 Environment 未成: {e}"))?;
           let env7: ICoreWebView2Environment7 = env
             .cast()
-            .map_err(|e| format!("转换 ICoreWebView2Environment7 失败: {e}"))?;
+            .map_err(|e| format!("转换 ICoreWebView2Environment7 未成: {e}"))?;
           let mut raw_folder = windows::core::PWSTR::null();
           env7
             .UserDataFolder(&mut raw_folder)
-            .map_err(|e| format!("读取 WebView2 UserDataFolder 失败: {e}"))?;
+            .map_err(|e| format!("读取 WebView2 UserDataFolder 未成: {e}"))?;
           let actual_str = raw_folder
             .to_string()
-            .map_err(|e| format!("解析 UserDataFolder 失败: {e}"))?;
+            .map_err(|e| format!("解析 UserDataFolder 未成: {e}"))?;
           windows::Win32::System::Com::CoTaskMemFree(Some(raw_folder.0 as *const _));
 
           let actual_norm = normalize_win_path(Path::new(&actual_str));
@@ -2742,7 +2742,7 @@ pub fn verify_desktop_profile_binding(
             Ok(())
           } else {
             Err(format!(
-              "Windows WebView2 实际数据目录被系统配置覆盖（实际: {actual_str}），已阻止打开以防串号"
+              "Windows WebView2 实际数据目录被系统配置覆盖（实际: {actual_str}），已阻止展开以防串号"
             ))
           }
         })();
@@ -2750,7 +2750,7 @@ pub fn verify_desktop_profile_binding(
       });
 
     async move {
-      res.map_err(|e| format!("访问 Windows WebView2 失败: {e}"))?;
+      res.map_err(|e| format!("访问 Windows WebView2 未成: {e}"))?;
       rx
         .await
         .map_err(|_| "核对 Windows WebView2 数据目录中断".to_string())?
@@ -2785,7 +2785,7 @@ pub async fn configure_windows_timezone(
         Ok(core) => core,
         Err(e) => {
           if let Some(sender) = tx_slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = sender.send(Err(format!("获取 CoreWebView2 失败: {e}")));
+            let _ = sender.send(Err(format!("获取 CoreWebView2 未成: {e}")));
           }
           return;
         }
@@ -2799,7 +2799,7 @@ pub async fn configure_windows_timezone(
           let outcome = if err_code.is_ok() {
             Ok(())
           } else {
-            Err(format!("设置 WebView2 时区失败: {err_code:?}"))
+            Err(format!("规制 WebView2 时区未成: {err_code:?}"))
           };
           if let Some(sender) = tx_cb.lock().unwrap_or_else(|e| e.into_inner()).take() {
             let _ = sender.send(outcome);
@@ -2811,16 +2811,16 @@ pub async fn configure_windows_timezone(
       let params_ptr = PCWSTR(params_w.as_ptr());
       if let Err(e) = core.CallDevToolsProtocolMethod(method_ptr, params_ptr, &handler) {
         if let Some(sender) = tx_slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-          let _ = sender.send(Err(format!("调用 WebView2 时区接口失败: {e}")));
+          let _ = sender.send(Err(format!("调用 WebView2 时区接口未成: {e}")));
         }
       }
     })
-    .map_err(|e| format!("访问 Windows WebView2 失败: {e}"))?;
+    .map_err(|e| format!("访问 Windows WebView2 未成: {e}"))?;
 
   match tokio::time::timeout(std::time::Duration::from_secs(3), rx).await {
     Ok(Ok(res)) => res,
-    Ok(Err(_)) => Err("Windows WebView2 时区设置回调中断".to_string()),
-    Err(_) => Err("Windows WebView2 时区设置超时".to_string()),
+    Ok(Err(_)) => Err("Windows WebView2 时区规制回调中断".to_string()),
+    Err(_) => Err("Windows WebView2 时区规制超时".to_string()),
   }
 }
 
@@ -3161,7 +3161,7 @@ pub async fn read_macos_cookies_for_url(
     .run_on_main_thread(move || {
       let Some(main_thread) = MainThreadMarker::new() else {
         if let Some(tx) = sender_slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-          let _ = tx.send(Err("读取账号 Cookie 失败".to_string()));
+          let _ = tx.send(Err("读取令牌 Cookie 未成".to_string()));
         }
         return;
       };
@@ -3169,7 +3169,7 @@ pub async fn read_macos_cookies_for_url(
         let identifier = NSString::from_str(&uuid.to_string());
         let Some(identifier) = NSUUID::initWithUUIDString(NSUUID::alloc(), &identifier) else {
           if let Some(tx) = sender_slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = tx.send(Err("账号资料标识无效".to_string()));
+            let _ = tx.send(Err("令牌资料标识无效".to_string()));
           }
           return;
         };
@@ -3246,18 +3246,18 @@ pub async fn read_macos_cookies_for_url(
               let _ = tx.send(Ok(res));
             }
             Err(_) => {
-              let _ = tx.send(Err("读取账号 Cookie 异常".to_string()));
+              let _ = tx.send(Err("读取令牌 Cookie 异常".to_string()));
             }
           }
         }
       });
       unsafe { cookie_store.getAllCookies(&callback) };
     })
-    .map_err(|_| "读取账号 Cookie 失败".to_string())?;
+    .map_err(|_| "读取令牌 Cookie 未成".to_string())?;
   let res = tokio::time::timeout(std::time::Duration::from_secs(15), receiver)
     .await
-    .map_err(|_| "读取账号 Cookie 超时".to_string())
-    .and_then(|r| r.map_err(|_| "读取账号 Cookie 中断".to_string()));
+    .map_err(|_| "读取令牌 Cookie 超时".to_string())
+    .and_then(|r| r.map_err(|_| "读取令牌 Cookie 中断".to_string()));
   let leftover = pin_id.swap(0, Ordering::SeqCst);
   if leftover != 0 {
     let _ = app_cleanup.run_on_main_thread(move || macos_store_pins::unpin_read_store(leftover));
@@ -3355,7 +3355,7 @@ pub async fn write_macos_cookies_to_store(
     });
     if dispatched.is_none() {
       if let Some(tx) = sender_slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-        let _ = tx.send(Err("写入账号 Cookie 已取消或超时".to_string()));
+        let _ = tx.send(Err("写入令牌 Cookie 已作罢或超时".to_string()));
       }
     }
   }
@@ -3364,7 +3364,7 @@ pub async fn write_macos_cookies_to_store(
     .run_on_main_thread(move || {
       let Some(main_thread) = MainThreadMarker::new() else {
         if let Some(tx) = sender_slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-          let _ = tx.send(Err("写入账号 Cookie 失败".to_string()));
+          let _ = tx.send(Err("写入令牌 Cookie 未成".to_string()));
         }
         return;
       };
@@ -3372,7 +3372,7 @@ pub async fn write_macos_cookies_to_store(
         let identifier = NSString::from_str(&uuid.to_string());
         let Some(identifier) = NSUUID::initWithUUIDString(NSUUID::alloc(), &identifier) else {
           if let Some(tx) = sender_slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = tx.send(Err("账号资料标识无效".to_string()));
+            let _ = tx.send(Err("令牌资料标识无效".to_string()));
           }
           return;
         };
@@ -3513,24 +3513,24 @@ pub async fn write_macos_cookies_to_store(
           });
           if del_dispatched.is_none() {
             if let Some(tx) = sender_cb.lock().unwrap_or_else(|e| e.into_inner()).take() {
-              let _ = tx.send(Err("写入账号 Cookie 已取消或超时".to_string()));
+              let _ = tx.send(Err("写入令牌 Cookie 已作罢或超时".to_string()));
             }
           }
         }));
         if cb_res.is_err() {
           let _ = app_cb.run_on_main_thread(move || macos_store_pins::unpin_write_batch(batch_id));
           if let Some(tx) = sender_cb.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = tx.send(Err("写入账号 Cookie 回调异常".to_string()));
+            let _ = tx.send(Err("写入令牌 Cookie 回调异常".to_string()));
           }
         }
       });
       unsafe { cookie_store.getAllCookies(&set_all_cb) };
     })
-    .map_err(|_| "写入账号 Cookie 失败".to_string())?;
+    .map_err(|_| "写入令牌 Cookie 未成".to_string())?;
   let res = tokio::time::timeout(std::time::Duration::from_secs(15), receiver)
     .await
-    .map_err(|_| "写入账号 Cookie 超时".to_string())
-    .and_then(|r| r.map_err(|_| "写入账号 Cookie 中断".to_string()));
+    .map_err(|_| "写入令牌 Cookie 超时".to_string())
+    .and_then(|r| r.map_err(|_| "写入令牌 Cookie 中断".to_string()));
   if res.is_err() {
     let leftover = batch_pin_id.swap(0, Ordering::SeqCst);
     if leftover != 0 {
@@ -3581,7 +3581,7 @@ pub async fn read_macos_cookie_specs_for_hosts(
     .run_on_main_thread(move || {
       let Some(main_thread) = MainThreadMarker::new() else {
         if let Some(tx) = sender_slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-          let _ = tx.send(Err("读取账号 Cookie 失败".to_string()));
+          let _ = tx.send(Err("读取令牌 Cookie 未成".to_string()));
         }
         return;
       };
@@ -3589,7 +3589,7 @@ pub async fn read_macos_cookie_specs_for_hosts(
         let identifier = NSString::from_str(&uuid.to_string());
         let Some(identifier) = NSUUID::initWithUUIDString(NSUUID::alloc(), &identifier) else {
           if let Some(tx) = sender_slot.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = tx.send(Err("账号资料标识无效".to_string()));
+            let _ = tx.send(Err("令牌资料标识无效".to_string()));
           }
           return;
         };
@@ -3676,18 +3676,18 @@ pub async fn read_macos_cookie_specs_for_hosts(
               let _ = tx.send(Ok(out));
             }
             Err(_) => {
-              let _ = tx.send(Err("读取账号 Cookie 异常".to_string()));
+              let _ = tx.send(Err("读取令牌 Cookie 异常".to_string()));
             }
           }
         }
       });
       unsafe { cookie_store.getAllCookies(&callback) };
     })
-    .map_err(|_| "读取账号 Cookie 失败".to_string())?;
+    .map_err(|_| "读取令牌 Cookie 未成".to_string())?;
   let res = tokio::time::timeout(std::time::Duration::from_secs(15), receiver)
     .await
-    .map_err(|_| "读取账号 Cookie 超时".to_string())
-    .and_then(|r| r.map_err(|_| "读取账号 Cookie 中断".to_string()));
+    .map_err(|_| "读取令牌 Cookie 超时".to_string())
+    .and_then(|r| r.map_err(|_| "读取令牌 Cookie 中断".to_string()));
   let leftover = pin_id.swap(0, Ordering::SeqCst);
   if leftover != 0 {
     let _ = app_cleanup.run_on_main_thread(move || macos_store_pins::unpin_read_store(leftover));
@@ -3703,7 +3703,7 @@ pub async fn write_cookie_clipboard(app: &tauri::AppHandle, header: String) -> R
   use arboard::SetExtWindows;
 
   if header.is_empty() {
-    return Err("该账号暂无可复制的 Cookie，请先登录".to_string());
+    return Err("该令牌暂无可誊录的 Cookie，请先入阁".to_string());
   }
   let (sender, receiver) = tokio::sync::oneshot::channel();
   app
@@ -3716,9 +3716,9 @@ pub async fn write_cookie_clipboard(app: &tauri::AppHandle, header: String) -> R
         let text = text.exclude_from_cloud().exclude_from_monitoring();
         text.text(header)
       });
-      let _ = sender.send(result.map_err(|_| "无法写入系统剪贴板，请重试".to_string()));
+      let _ = sender.send(result.map_err(|_| "无法写入系统剪贴板，请再试".to_string()));
     })
-    .map_err(|_| "无法写入系统剪贴板，请重试".to_string())?;
+    .map_err(|_| "无法写入系统剪贴板，请再试".to_string())?;
   receiver.await.map_err(|_| "写入系统剪贴板中断".to_string())?
 }
 
@@ -4065,7 +4065,7 @@ fn parse_imported_cookies_inner(
 ) -> Result<Vec<ImportedCookieSpec>, String> {
   let mut trimmed = raw.trim();
   if trimmed.is_empty() {
-    return Err("请先粘贴要导入的 Cookie 内容".to_string());
+    return Err("请先粘贴要纳录的 Cookie 内容".to_string());
   }
   if !trimmed.starts_with('[') && !trimmed.starts_with('{') && !trimmed.contains('\n') {
     let mut search_from = 0usize;
@@ -4088,7 +4088,7 @@ fn parse_imported_cookies_inner(
 
   if trimmed.starts_with('[') || trimmed.starts_with('{') {
     let val: serde_json::Value = serde_json::from_str(trimmed)
-      .map_err(|_| "JSON 格式 Cookie 无法解析，请检查是否复制完整".to_string())?;
+      .map_err(|_| "JSON 格式 Cookie 无法解析，请检查是否誊录完整".to_string())?;
     let single_slice;
     let arr: &[serde_json::Value] = if let Some(list) = val.as_array() {
       list.as_slice()
@@ -4701,7 +4701,7 @@ pub async fn read_linux_cookie_specs(
   let task = tauri::async_runtime::spawn_blocking(move || {
     let cookies = wv
       .cookies()
-      .map_err(|_| "读取 Linux WebView Cookie 失败".to_string())?;
+      .map_err(|_| "读取 Linux WebView Cookie 未成".to_string())?;
     let now = crate::storage::now_ms();
     let mut specs = Vec::with_capacity(cookies.len());
     for cookie in cookies {
@@ -4785,7 +4785,7 @@ pub async fn write_linux_cookie_specs(
   for cookie in tauri_cookies {
     webview
       .set_cookie(cookie)
-      .map_err(|err| format!("写入 Cookie 失败: {err}"))?;
+      .map_err(|err| format!("写入 Cookie 未成: {err}"))?;
   }
   Ok(())
 }
@@ -4905,20 +4905,20 @@ pub async fn write_windows_cookie_specs(
               }
               apply_all(&mgr_cb, pending_specs.clone())
             })();
-            let _ = completed.send(step.map_err(|error| format!("写入 Cookie 失败: {error}")));
+            let _ = completed.send(step.map_err(|error| format!("写入 Cookie 未成: {error}")));
             Ok(())
           })),
         )
       })();
       if let Err(error) = result {
-        let _ = sender.send(Err(format!("写入 Cookie 失败: {error}")));
+        let _ = sender.send(Err(format!("写入 Cookie 未成: {error}")));
       }
     })
-    .map_err(|error| format!("访问 Windows WebView2 失败: {error}"))?;
+    .map_err(|error| format!("访问 Windows WebView2 未成: {error}"))?;
   tokio::time::timeout(std::time::Duration::from_secs(6), receiver.recv())
     .await
-    .map_err(|_| "写入账号 Cookie 超时".to_string())?
-    .ok_or_else(|| "写入账号 Cookie 中断".to_string())??;
+    .map_err(|_| "写入令牌 Cookie 超时".to_string())?
+    .ok_or_else(|| "写入令牌 Cookie 中断".to_string())??;
 
   let written = read_windows_cookie_specs(webview, Vec::new()).await?;
   let written_by_scope: std::collections::HashMap<_, _> = written
@@ -5037,20 +5037,20 @@ pub async fn read_windows_cookie_specs(
               }
               Ok::<_, windows::core::Error>(specs)
             })();
-            let _ = completed.send(result.map_err(|error| format!("读取账号 Cookie 失败: {error}")));
+            let _ = completed.send(result.map_err(|error| format!("读取令牌 Cookie 未成: {error}")));
             Ok(())
           })),
         )
       })();
       if let Err(error) = result {
-        let _ = sender.send(Err(format!("读取账号 Cookie 失败: {error}")));
+        let _ = sender.send(Err(format!("读取令牌 Cookie 未成: {error}")));
       }
     })
-    .map_err(|error| format!("访问 Windows WebView2 失败: {error}"))?;
+    .map_err(|error| format!("访问 Windows WebView2 未成: {error}"))?;
   tokio::time::timeout(std::time::Duration::from_secs(6), receiver.recv())
     .await
-    .map_err(|_| "读取账号 Cookie 超时".to_string())?
-    .ok_or_else(|| "读取账号 Cookie 中断".to_string())?
+    .map_err(|_| "读取令牌 Cookie 超时".to_string())?
+    .ok_or_else(|| "读取令牌 Cookie 中断".to_string())?
 }
 
 #[cfg_attr(not(mobile), allow(dead_code))]
@@ -5121,7 +5121,7 @@ pub async fn delete_desktop_profile(
         let ns_str = NSString::from_str(&uuid_formatted);
         let Some(ns_uuid) = NSUUID::initWithUUIDString(NSUUID::alloc(), &ns_str) else {
           if let Some(sender) = tx_cell.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            let _ = sender.send(Err("构造 NSUUID 失败".to_string()));
+            let _ = sender.send(Err("构造 NSUUID 未成".to_string()));
           }
           return;
         };
@@ -5145,7 +5145,7 @@ pub async fn delete_desktop_profile(
               {
                 Ok(())
               } else {
-                Err(format!("移除 WKWebsiteDataStore 失败: {msg}"))
+                Err(format!("移除 WKWebsiteDataStore 未成: {msg}"))
               }
             }
           }))
@@ -5159,7 +5159,7 @@ pub async fn delete_desktop_profile(
           WKWebsiteDataStore::removeDataStoreForIdentifier_completionHandler(&ns_uuid, &block, mtm);
         }
       })
-      .map_err(|e| format!("调度主线程清理 WKWebsiteDataStore 失败: {e}"))?;
+      .map_err(|e| format!("调度主线程清理 WKWebsiteDataStore 未成: {e}"))?;
 
     tokio::time::timeout(std::time::Duration::from_secs(15), rx)
       .await
@@ -5173,7 +5173,7 @@ pub async fn delete_desktop_profile(
     let profile_dir = app_data_dir.join("profiles").join(uuid_str);
     if profile_dir.exists() {
       std::fs::remove_dir_all(&profile_dir)
-        .map_err(|e| format!("清理资料目录被占用或失败: {e}"))?;
+        .map_err(|e| format!("清理资料目录被占用或未成: {e}"))?;
     }
     Ok(())
   }
@@ -5333,10 +5333,10 @@ fn ensure_cue_callback_scheme_registered(app_data_dir: &Path) -> Result<(), Stri
     .arg("-e")
     .arg(script)
     .output()
-    .map_err(|e| format!("初始化 Cue 回调组件失败: {e}"))?;
+    .map_err(|e| format!("初始化 Cue 回调组件未成: {e}"))?;
   if !out.status.success() {
     let err = String::from_utf8_lossy(&out.stderr);
-    return Err(format!("编译 Cue 回调组件失败: {}", err.trim()));
+    return Err(format!("编译 Cue 回调组件未成: {}", err.trim()));
   }
 
   let url_types_json =
@@ -5353,10 +5353,10 @@ fn ensure_cue_callback_scheme_registered(app_data_dir: &Path) -> Result<(), Stri
       .args(args)
       .arg(&plist_path)
       .output()
-      .map_err(|e| format!("配置 Cue 回调 Info.plist 失败: {e}"))?;
+      .map_err(|e| format!("配置 Cue 回调 Info.plist 未成: {e}"))?;
     if !res.status.success() {
       let err = String::from_utf8_lossy(&res.stderr);
-      return Err(format!("更新 Cue 回调 Info.plist 失败: {}", err.trim()));
+      return Err(format!("更新 Cue 回调 Info.plist 未成: {}", err.trim()));
     }
   }
 
@@ -5364,20 +5364,20 @@ fn ensure_cue_callback_scheme_registered(app_data_dir: &Path) -> Result<(), Stri
     .args(["--force", "--deep", "--sign", "-"])
     .arg(&relay_app)
     .output()
-    .map_err(|e| format!("签名 Cue 回调组件失败: {e}"))?;
+    .map_err(|e| format!("签名 Cue 回调组件未成: {e}"))?;
   if !sign.status.success() {
     let err = String::from_utf8_lossy(&sign.stderr);
-    return Err(format!("签名 Cue 回调组件失败: {}", err.trim()));
+    return Err(format!("签名 Cue 回调组件未成: {}", err.trim()));
   }
 
   let reg = std::process::Command::new(lsreg)
     .args(["-R", "-f"])
     .arg(&relay_app)
     .output()
-    .map_err(|e| format!("注册 Cue 回调协议失败: {e}"))?;
+    .map_err(|e| format!("注册 Cue 回调协议未成: {e}"))?;
   if !reg.status.success() {
     let err = String::from_utf8_lossy(&reg.stderr);
-    return Err(format!("注册 cuedev:// 协议失败: {}", err.trim()));
+    return Err(format!("注册 cuedev:// 协议未成: {}", err.trim()));
   }
 
   let _ = std::fs::create_dir_all(relay_app.join("Contents/Resources"));
@@ -5390,7 +5390,7 @@ fn ensure_cue_callback_scheme_registered(_app_data_dir: &Path) -> Result<(), Str
   use std::os::windows::process::CommandExt;
 
   const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-  let exe = std::env::current_exe().map_err(|e| format!("获取当前程序路径失败: {e}"))?;
+  let exe = std::env::current_exe().map_err(|e| format!("获取当前程序路径未成: {e}"))?;
   let cmd_val = format!("\"{}\" --cue-callback \"%1\"", exe.display());
 
   let cmds: [&[&str]; 3] = [
@@ -5403,10 +5403,10 @@ fn ensure_cue_callback_scheme_registered(_app_data_dir: &Path) -> Result<(), Str
       .creation_flags(CREATE_NO_WINDOW)
       .args(args)
       .output()
-      .map_err(|e| format!("注册 Windows 协议处理器失败: {e}"))?;
+      .map_err(|e| format!("注册 Windows 协议处理器未成: {e}"))?;
     if !out.status.success() {
       let err = String::from_utf8_lossy(&out.stderr);
-      return Err(format!("写入 cuedev:// 注册表失败: {}", err.trim()));
+      return Err(format!("写入 cuedev:// 注册表未成: {}", err.trim()));
     }
   }
   Ok(())
@@ -5414,7 +5414,7 @@ fn ensure_cue_callback_scheme_registered(_app_data_dir: &Path) -> Result<(), Str
 
 #[cfg(all(desktop, not(any(target_os = "macos", windows))))]
 fn ensure_cue_callback_scheme_registered(_app_data_dir: &Path) -> Result<(), String> {
-  Err("当前桌面环境暂不支持自动回调，请点击「仅打开系统浏览器」后粘贴凭据".to_string())
+  Err("当前桌面环境暂不支持自动回调，请点击「仅展开系统浏览器」后粘贴凭据".to_string())
 }
 
 #[cfg(desktop)]
@@ -5455,14 +5455,14 @@ where
       let _ = std::fs::create_dir_all(&data_dir);
       let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
-        .map_err(|e| format!("启动 Cue 本地回调服务失败: {e}"))?;
+        .map_err(|e| format!("启动 Cue 本地回调服务未成: {e}"))?;
       let port = listener
         .local_addr()
-        .map_err(|e| format!("读取本地回调端口失败: {e}"))?
+        .map_err(|e| format!("读取本地回调端口未成: {e}"))?
         .port();
       let port_file = cue_callback_port_file(&data_dir);
       std::fs::write(&port_file, port.to_string())
-        .map_err(|e| format!("写入回调端口失败: {e}"))?;
+        .map_err(|e| format!("写入回调端口未成: {e}"))?;
       let _ = std::fs::write(cue_callback_pid_file(&data_dir), std::process::id().to_string());
       #[cfg(target_os = "macos")]
       {
@@ -5647,10 +5647,10 @@ where
     .get_or_try_init(|| async move {
       let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
-        .map_err(|e| format!("启动 Hark 本地回调服务失败: {e}"))?;
+        .map_err(|e| format!("启动 Hark 本地回调服务未成: {e}"))?;
       let port = listener
         .local_addr()
-        .map_err(|e| format!("读取 Hark 本地回调端口失败: {e}"))?
+        .map_err(|e| format!("读取 Hark 本地回调端口未成: {e}"))?
         .port();
       tauri::async_runtime::spawn(async move {
         loop {
@@ -5683,9 +5683,9 @@ where
               return;
             }
             #[cfg(target_os = "android")]
-            let body_html = "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>多AI协同</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Hark 授权已完成</h3><p style=\"color:#666;margin-bottom:20px\">正在自动返回「多AI协同」…</p><a href=\"hark-desktop://oauth-done\" style=\"display:inline-block;padding:10px 22px;background:#07c160;color:#fff;border-radius:8px;text-decoration:none;font-weight:600\">点击返回「多AI协同」</a><script>try{window.location.replace('hark-desktop://oauth-done');}catch(e){}setTimeout(function(){window.close()},500);</script></body></html>";
+            let body_html = "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>多AI协同</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Hark 授权已完成</h3><p style=\"color:#666;margin-bottom:20px\">正在自动回身「多AI协同」…</p><a href=\"hark-desktop://oauth-done\" style=\"display:inline-block;padding:10px 22px;background:#07c160;color:#fff;border-radius:8px;text-decoration:none;font-weight:600\">点击回身「多AI协同」</a><script>try{window.location.replace('hark-desktop://oauth-done');}catch(e){}setTimeout(function(){window.close()},500);</script></body></html>";
             #[cfg(not(target_os = "android"))]
-            let body_html = "<!doctype html><html><head><meta charset=\"utf-8\"><title>多AI协同</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Hark 授权已完成</h3><p style=\"color:#666\">正在返回「多AI协同」，您可以关闭此页面。</p><script>setTimeout(function(){window.close()},500)</script></body></html>";
+            let body_html = "<!doctype html><html><head><meta charset=\"utf-8\"><title>多AI协同</title></head><body style=\"font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:64px 20px;color:#111\"><h3>Hark 授权已完成</h3><p style=\"color:#666\">正在回身「多AI协同」，您可以合上此页面。</p><script>setTimeout(function(){window.close()},500)</script></body></html>";
             let resp = format!(
               "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
               body_html.len(),
@@ -5768,7 +5768,7 @@ pub async fn authenticate_macos_web_session(
         unsafe { msg_send![nsurl_cls, URLWithString: &*ns_url_str] };
       let Some(ns_url) = ns_url else {
         if let Some(s) = tx_cell.lock().unwrap_or_else(|e| e.into_inner()).take() {
-          let _ = s.send(Err("Cue 登录地址无效".to_string()));
+          let _ = s.send(Err("Cue 入阁地址无效".to_string()));
         }
         return;
       };
@@ -5802,13 +5802,13 @@ pub async fn authenticate_macos_web_session(
         } else if !error.is_null() {
           let code: isize = unsafe { (&*error).code() };
           if code == 1 {
-            Err("已取消 Cue 系统浏览器登录".to_string())
+            Err("已作罢 Cue 系统浏览器入阁".to_string())
           } else {
             let desc = unsafe { (&*error).localizedDescription().to_string() };
-            Err(format!("系统浏览器登录失败: {desc}"))
+            Err(format!("系统浏览器入阁未成: {desc}"))
           }
         } else {
-          Err("未收到 Cue 登录回调".to_string())
+          Err("未收到 Cue 入阁回调".to_string())
         };
 
         if let Some(s) = tx_inner.lock().unwrap_or_else(|e| e.into_inner()).take() {
@@ -5844,7 +5844,7 @@ pub async fn authenticate_macos_web_session(
       };
       let Some(session) = (unsafe { Retained::from_raw(raw_sess_init) }) else {
         if let Some(s) = tx_cell.lock().unwrap_or_else(|e| e.into_inner()).take() {
-          let _ = s.send(Err("初始化系统认证会话失败".to_string()));
+          let _ = s.send(Err("初始化系统认证会话未成".to_string()));
         }
         return;
       };
@@ -5875,13 +5875,13 @@ pub async fn authenticate_macos_web_session(
           }
         }
         if let Some(s) = tx_cell.lock().unwrap_or_else(|e| e.into_inner()).take() {
-          let _ = s.send(Err("无法拉起 macOS 系统登录窗".to_string()));
+          let _ = s.send(Err("无法拉起 macOS 系统入阁窗".to_string()));
         }
       }
     })
-    .map_err(|e| format!("调度系统浏览器登录失败: {e}"))?;
+    .map_err(|e| format!("调度系统浏览器入阁未成: {e}"))?;
 
-  rx.await.map_err(|_| "系统浏览器登录被中断".to_string())?
+  rx.await.map_err(|_| "系统浏览器入阁被中断".to_string())?
 }
 
 #[cfg(windows)]
@@ -6151,11 +6151,11 @@ pub fn reveal_path_in_file_manager(path: &Path) -> Result<(), String> {
         .arg(path)
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("打开访达失败: {e}"))
+        .map_err(|e| format!("展开访达未成: {e}"))
     } else if let Some(parent) = path.parent().filter(|p| p.exists()) {
-      open::that_detached(parent).map_err(|e| format!("打开文件夹失败: {e}"))
+      open::that_detached(parent).map_err(|e| format!("展开文件夹未成: {e}"))
     } else {
-      Err("文件已被移动或删除".to_string())
+      Err("文件已被移动或抹去".to_string())
     }
   }
   #[cfg(windows)]
@@ -6169,21 +6169,21 @@ pub fn reveal_path_in_file_manager(path: &Path) -> Result<(), String> {
         .raw_arg(format!("/select,\"{clean}\""))
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("打开资源管理器失败: {e}"))
+        .map_err(|e| format!("展开资源管理器未成: {e}"))
     } else if let Some(parent) = path.parent().filter(|p| p.exists()) {
-      open::that_detached(parent).map_err(|e| format!("打开文件夹失败: {e}"))
+      open::that_detached(parent).map_err(|e| format!("展开文件夹未成: {e}"))
     } else {
-      Err("文件已被移动或删除".to_string())
+      Err("文件已被移动或抹去".to_string())
     }
   }
   #[cfg(all(not(target_os = "macos"), not(windows)))]
   {
     if let Some(target) = path.parent().filter(|p| p.exists()) {
-      open::that_detached(target).map_err(|e| format!("打开文件夹失败: {e}"))
+      open::that_detached(target).map_err(|e| format!("展开文件夹未成: {e}"))
     } else if path.exists() {
-      open::that_detached(path).map_err(|e| format!("打开文件失败: {e}"))
+      open::that_detached(path).map_err(|e| format!("展开文件未成: {e}"))
     } else {
-      Err("文件已被移动或删除".to_string())
+      Err("文件已被移动或抹去".to_string())
     }
   }
 }
@@ -6374,7 +6374,7 @@ pub fn new_reqwest_client_builder_insecure_http1() -> reqwest::ClientBuilder {
 
 fn classify_proxy_probe_status(code: u16) -> Result<(), String> {
   match code {
-    407 => Err("代理鉴权失败 (HTTP 407)".to_string()),
+    407 => Err("代理鉴权未成 (HTTP 407)".to_string()),
     451 => Err("地区受限不可用 (HTTP 451)".to_string()),
     403 => Err("被目标站拦截或地区封锁 (HTTP 403)".to_string()),
     429 => Err("出口 IP 被限流 (HTTP 429)".to_string()),
@@ -6463,7 +6463,7 @@ fn describe_proxy_probe_error(
     || has_http_status_token(&low, "407")
     || low.contains("proxy authentication")
   {
-    return "代理认证失败（HTTP 407），请检查用户名或密码".to_string();
+    return "代理认证未成（HTTP 407），请检查用户名或密码".to_string();
   }
   if err.status().map(|s| s.as_u16()) == Some(502)
     || has_http_status_token(&low, "502")
@@ -6471,10 +6471,10 @@ fn describe_proxy_probe_error(
   {
     if is_local_proxy {
       if let Some(sb_hint) = crate::singbox_sidecar::recent_runtime_stderr_hint() {
-        return format!("代理节点上游建连失败（502 · {sb_hint}）");
+        return format!("代理节点上游建连未成（502 · {sb_hint}）");
       }
     }
-    return "代理节点上游建连失败（HTTP 502），请检查节点参数、前置代理或节点是否失效".to_string();
+    return "代理节点上游建连未成（HTTP 502），请检查节点参数、前置代理或节点是否失效".to_string();
   }
   if err.status().map(|s| s.as_u16()) == Some(503)
     || has_http_status_token(&low, "503")
@@ -6498,21 +6498,21 @@ fn describe_proxy_probe_error(
     return "目标服务器拒绝连接（Connection Refused）".to_string();
   }
   if low.contains("dns") || low.contains("failed to lookup") || low.contains("no such host") || low.contains("nodename nor servname") {
-    return "域名 DNS 解析失败，请检查代理地址或本地 DNS".to_string();
+    return "域名 DNS 解析未成，请检查代理地址或本地 DNS".to_string();
   }
   if low.contains("certificate") || low.contains("unknown issuer") || low.contains("invalid peer cert") || low.contains("x509") {
-    return "TLS 证书校验失败".to_string();
+    return "TLS 证书校验未成".to_string();
   }
   if low.contains("tls") || low.contains("ssl") || low.contains("handshake") || low.contains("alert") {
-    return "TLS/协议握手失败（请检查协议类型、加密/Reality 参数或系统时间）".to_string();
+    return "TLS/协议握手未成（请检查协议类型、加密/Reality 参数或系统时间）".to_string();
   }
   if low.contains("unsuccessful tunnel") {
     if is_local_proxy {
       if let Some(sb_hint) = crate::singbox_sidecar::recent_runtime_stderr_hint() {
-        return format!("代理隧道建立失败（{sb_hint}）");
+        return format!("代理隧道建立未成（{sb_hint}）");
       }
     }
-    return "代理 CONNECT 隧道建立失败（请检查代理权限、目标限制或节点有效性）".to_string();
+    return "代理 CONNECT 隧道建立未成（请检查代理权限、目标限制或节点有效性）".to_string();
   }
   if low.contains("connection reset")
     || low.contains("os error 54")
@@ -6535,20 +6535,20 @@ fn describe_proxy_probe_error(
     };
   }
   if low.contains("network is unreachable") || low.contains("no route to host") || low.contains("host is unreachable") {
-    return "网络不可达或无路由（如开启了绕过 TUN，可尝试关闭后重试）".to_string();
+    return "网络不可达或无路由（如开启了绕过 TUN，可尝试合上后再试）".to_string();
   }
 
   let short_detail: String = chain.chars().take(120).collect();
   if err.is_connect() {
     if used_proxy {
-      format!("代理建连失败（{short_detail}）")
+      format!("代理建连未成（{short_detail}）")
     } else if for_latency_probe {
       format!("无法连接到测速服务器（{short_detail}）")
     } else {
       format!("无法连接到目标服务器（{short_detail}）")
     }
   } else {
-    format!("请求失败: {short_detail}")
+    format!("请求未成: {short_detail}")
   }
 }
 
@@ -6574,14 +6574,14 @@ pub async fn test_account_proxy(target_url: &str, raw_proxy: &str) -> Result<Pro
   if let Some(ref proxy_url) = proxy_opt {
     let effective = crate::proxy_bridge::resolve_local_http_proxy(proxy_url)?;
     let proxy = reqwest::Proxy::all(effective.as_str())
-      .map_err(|e| format!("构造代理客户端失败: {e}"))?;
+      .map_err(|e| format!("构造代理客户端未成: {e}"))?;
     effective_proxy_url = Some(effective);
     builder = builder.no_proxy().proxy(proxy);
   }
 
   let client = builder
     .build()
-    .map_err(|e| format!("初始化测速客户端失败: {e}"))?;
+    .map_err(|e| format!("初始化测速客户端未成: {e}"))?;
 
   let send_probe = |use_get: bool| {
     if use_get {
@@ -6637,7 +6637,7 @@ async fn finish_single_probe(
   effective_proxy: Option<&url::Url>,
 ) -> Result<ProxyTestResult, String> {
   let prefix = if used_proxy { "代理连通" } else { "系统网络连通" };
-  let err_prefix = if used_proxy { "代理不可用" } else { "连接失败" };
+  let err_prefix = if used_proxy { "代理不可用" } else { "连接未成" };
 
   let resp = match cold_res {
     Ok(r) => r,
@@ -6731,7 +6731,7 @@ async fn probe_generate_204(
   effective_proxy: Option<&url::Url>,
 ) -> ProxyTestResult {
   let prefix = if used_proxy { "代理连通" } else { "系统网络连通" };
-  let err_prefix = if used_proxy { "代理不可用" } else { "连接失败" };
+  let err_prefix = if used_proxy { "代理不可用" } else { "连接未成" };
   let target_host = url::Url::parse(url)
     .ok()
     .and_then(|u| u.host_str().map(str::to_string))
@@ -6833,14 +6833,14 @@ pub async fn test_proxy_node_latency_with_options(
       crate::proxy_bridge::resolve_local_http_proxy(proxy_url)?
     };
     let proxy = reqwest::Proxy::all(effective.as_str())
-      .map_err(|e| format!("构造代理客户端失败: {e}"))?;
+      .map_err(|e| format!("构造代理客户端未成: {e}"))?;
     effective_proxy_url = Some(effective);
     builder = builder.no_proxy().proxy(proxy);
   }
 
   let client = builder
     .build()
-    .map_err(|e| format!("初始化测速客户端失败: {e}"))?;
+    .map_err(|e| format!("初始化测速客户端未成: {e}"))?;
 
   Ok(probe_generate_204(
     &client,
@@ -6894,14 +6894,14 @@ pub async fn test_proxy_node_for_target_with_options(
       crate::proxy_bridge::resolve_local_http_proxy(proxy_url)?
     };
     let proxy = reqwest::Proxy::all(effective.as_str())
-      .map_err(|e| format!("构造代理客户端失败: {e}"))?;
+      .map_err(|e| format!("构造代理客户端未成: {e}"))?;
     effective_proxy_url = Some(effective);
     builder = builder.no_proxy().proxy(proxy);
   }
 
   let client = builder
     .build()
-    .map_err(|e| format!("初始化目标站测速客户端失败: {e}"))?;
+    .map_err(|e| format!("初始化目标站测速客户端未成: {e}"))?;
 
   let start = std::time::Instant::now();
   let res = client
@@ -6979,7 +6979,7 @@ pub async fn test_proxy_node_for_target_with_options(
       status_code: Some(code),
       target_host,
       used_proxy,
-      message: format!("代理鉴权失败 (HTTP {code})"),
+      message: format!("代理鉴权未成 (HTTP {code})"),
       exit_ip: None,
       exit_location: None,
       exit_purity: None,
