@@ -1,6 +1,5 @@
 export type ProviderId = string;
 export type AuthState = "unknown" | "authenticated" | "logged_out";
-export type ThemeMode = "system" | "light" | "dark";
 
 export interface AccountKey {
   providerId: ProviderId;
@@ -24,13 +23,6 @@ export interface PluginSettingField {
   defaultValue?: string | null;
   required?: boolean;
   options?: PluginSettingOption[];
-}
-
-export interface PluginUiConfig {
-  iconFullBleed?: boolean | null;
-  iconMonoDark?: boolean;
-  accentColor?: string | null;
-  pinToSidebar?: boolean;
 }
 
 export interface PluginAccountSettingsSnapshot {
@@ -320,7 +312,7 @@ export interface McpToolTestResult {
   error?: string | null;
 }
 
-export type GatewayRoutingStrategy = "round_robin" | "failover";
+export type GatewayRoutingStrategy = "round_robin" | "failover" | "least_used";
 
 export interface LocalGatewayPool {
   id: string;
@@ -339,7 +331,23 @@ export interface LocalGatewayConfig {
   mediaEnabled?: boolean;
   minAccountIntervalSecs?: number;
   errorCooldownSecs?: number;
+  requestTimeoutSecs?: number;
+  maxConcurrency?: number;
+  quotaRoutingEnabled?: boolean;
+  quotaLowThresholdPct?: number;
   pools: LocalGatewayPool[];
+}
+
+export interface LocalGatewayPoolStat {
+  poolId: string;
+  name: string;
+  modelAlias: string;
+  strategy: string;
+  enabled: boolean;
+  requests: number;
+  success: number;
+  error: number;
+  coolingAccounts: number;
 }
 
 export interface LocalGatewayStatus {
@@ -352,11 +360,19 @@ export interface LocalGatewayStatus {
   mediaEnabled?: boolean;
   minAccountIntervalSecs?: number;
   errorCooldownSecs?: number;
+  requestTimeoutSecs?: number;
+  maxConcurrency?: number;
+  quotaRoutingEnabled?: boolean;
+  quotaLowThresholdPct?: number;
   coolingAccounts?: number;
   baseUrl: string;
   lanUrls: string[];
   activePools: number;
   totalRequests: number;
+  successRequests: number;
+  errorRequests: number;
+  inFlight: number;
+  poolStats?: LocalGatewayPoolStat[];
   lastError?: string | null;
 }
 
@@ -891,20 +907,6 @@ export interface CloudAccountDevicesResponse {
   devices: SelfHostedDeviceInfo[];
 }
 
-export interface ProLicenseStatusSnapshot {
-  enforced: boolean;
-  showProUi?: boolean;
-  active: boolean;
-  mode: "licensed" | "preview" | "locked" | string;
-  deviceId: string;
-  plan?: string | null;
-  subject?: string | null;
-  expiresAtMs?: number | null;
-  features: string[];
-  error?: string | null;
-  policyNotice?: string | null;
-}
-
 export interface AccountPageError {
   providerId: ProviderId;
   uuid: string;
@@ -1269,36 +1271,6 @@ export interface CloudSyncPushResult {
 export interface CloudSyncConfigQrResult {
   configUri: string;
   qrSvg: string;
-}
-
-export interface WebDavTestResult {
-  ok: boolean;
-  remoteUrl: string;
-  fileExists: boolean;
-  message: string;
-}
-
-export interface WebDavPushResult {
-  remoteUrl: string;
-  accountCount: number;
-  cookieAccountCount: number;
-  sizeBytes: number;
-}
-
-export interface CommunityQrInfo {
-  title: string;
-  subtitle: string;
-  qrDataUrl: string | null;
-  wechatQrDataUrl: string | null;
-  qr2DataUrl?: string | null;
-  wechatQr2DataUrl?: string | null;
-  wechatId: string;
-  qqGroup2?: string;
-  telegramUrl: string;
-  groupTip: string;
-  githubUrl: string;
-  updatedAt: string | null;
-  source: string;
 }
 
 export interface DiagnosticPreview {

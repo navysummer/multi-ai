@@ -2,7 +2,52 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { escapeHtml, getLanguage, setLanguage, t, tBackend, tHtml } from "./i18n";
+import {
+  base64ToUint8Array,
+  canPreviewImageMime,
+  computeMediaImgDisplaySize,
+  convertBlobToJpegInBrowser,
+  formatFileBytes,
+  inferImageMimeFromName,
+  isHeicMimeOrName,
+  isMediaPreviewableDoc,
+  isSafeExternalHttpUrl,
+  mediaFileExtBadge,
+  readFileAsBase64,
+  replaceExtWithJpg,
+  utf8ToBase64,
+} from "./services/mediaUtils";
+import {
+  buildPoolNodeOptions,
+  buildPoolNodeUsageMap,
+  formatManualProxyShortLabel,
+  isDynamicIpExemptProxy,
+  normalizeStaticProxyKey,
+  pickLeastLoadedPoolNodeId,
+  resolvePoolNodeDisplayName,
+} from "./services/proxyUtils";
+import { formatGwRate } from "./services/gateway";
+import { buildWorkflowSpecFromTaskCard } from "./features/studio/workflowSpec";
+import { parseBatchCookieItems, type BatchCookieItemDraft } from "./services/batchCookie";
+import { customProviderBadgeColor, parseAccountPageErrorDisplay } from "./services/uiUtils";
 import { renderStreamingMarkdownBlocks } from "./features/groupChat/streamMarkdown";
+import {
+  createProjectFromSpec as createStudioProjectFromSpec,
+  upsertStudioProject,
+} from "./features/studio/studioStore";
+import { activateStudioProject } from "./features/studio/studioExtension";
+import {
+  deleteGroupRelayTemplate,
+  deleteGroupTaskCard,
+  getOpenProGroupData,
+  importOpenProSnapshot,
+  markDailyReportGenerated,
+  saveGroupRelayTemplate,
+  saveTaskAsRelayTemplate,
+  updateGroupAutomation,
+  updateGroupTaskCardStatus,
+  upsertGroupTaskCard,
+} from "./features/openPro/localStore";
 import {
   formatIpPurityTierLabel,
   parseProxyGeo,
@@ -60,7 +105,7 @@ if (typeof window !== "undefined") {
     logClientDiagnostic("ERROR", "frontend", `unhandledrejection: ${msg}`);
   });
 }
-import "./styles.css";
+import "./styles/index.css";
 import { getAgentPluginsBridge } from "./extensions/plugin_bridge";
 const pluginsBridge = getAgentPluginsBridge();
 import {
@@ -77,7 +122,6 @@ import {
   getDesktopExtensions,
   getDesktopExtensionTabs,
   hasActiveExtensionModal,
-  hasProExtensions,
   type DesktopExtensionContext,
   type DesktopExtensionTab,
   type ExtensionUnreadTarget,
@@ -150,7 +194,6 @@ import type {
   McpTransportKind,
   NetworkDiag,
   PickedLocalAttachment,
-  ProLicenseStatusSnapshot,
   ProviderId,
   ProviderInfo,
   ProxyPool,
@@ -167,16 +210,10 @@ import type {
   PluginSettingOption,
   SubscriptionNode,
   SyncImportSummary,
-  ThemeMode,
   TurnstilePublicConfig,
   UpdateCheckResult,
   UpdateProgressEvent,
 } from "./types";
-
-type BatchCookieItemDraft = {
-  alias: string;
-  rawCookies: string;
-};
 
 type BatchImportAccountsUiResult = {
   total: number;
@@ -190,125 +227,6 @@ type BatchImportAccountsUiResult = {
     error?: string;
   }>;
 };
-
-function parseBatchCookieItems(
-  rawText: string,
-  uploadedFiles: BatchCookieItemDraft[] = []
-): BatchCookieItemDraft[] {
-  const out: BatchCookieItemDraft[] = uploadedFiles
-    .filter((f) => f.rawCookies.trim().length > 0)
-    .map((f) => ({ alias: f.alias.trim(), rawCookies: f.rawCookies.trim() }));
-
-  const trimmed = rawText.trim();
-  if (!trimmed) return out;
-
-  const parseLineWithAlias = (line: string): BatchCookieItemDraft | null => {
-    const clean = line.trim();
-    if (!clean) return null;
-    const dashIdx = clean.indexOf("----");
-    if (dashIdx > 0) {
-      const parts = clean.split("----");
-      const lastPart = parts[parts.length - 1]?.trim() || "";
-      if (lastPart.startsWith("{") || lastPart.startsWith("[")) {
-        return {
-          alias: parts[0]?.trim() || "",
-          rawCookies: lastPart,
-        };
-      }
-      if (clean.slice(dashIdx + 4).includes("=")) {
-        return {
-          alias: clean.slice(0, dashIdx).trim(),
-          rawCookies: clean.slice(dashIdx + 4).trim(),
-        };
-      }
-    }
-    const pipeIdx = clean.indexOf("|");
-    if (pipeIdx > 0 && clean.slice(pipeIdx + 1).includes("=") && !clean.slice(0, pipeIdx).includes("=")) {
-      return {
-        alias: clean.slice(0, pipeIdx).trim(),
-        rawCookies: clean.slice(pipeIdx + 1).trim(),
-      };
-    }
-    return { alias: "", rawCookies: clean };
-  };
-
-  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
-    try {
-      const parsed = JSON.parse(trimmed) as unknown;
-      if (Array.isArray(parsed)) {
-        if (parsed.length > 0 && parsed.every((el) => Array.isArray(el))) {
-          for (const sub of parsed) {
-            out.push({ alias: "", rawCookies: JSON.stringify(sub) });
-          }
-          return out;
-        }
-        if (
-          parsed.length > 0 &&
-          parsed.every(
-            (el) =>
-              el !== null &&
-              typeof el === "object" &&
-              Array.isArray((el as { cookies?: unknown }).cookies)
-          )
-        ) {
-          for (const item of parsed as Array<{ alias?: unknown; name?: unknown; cookies: unknown[] }>) {
-            const aliasStr =
-              typeof item.alias === "string"
-                ? item.alias.trim()
-                : typeof item.name === "string"
-                  ? item.name.trim()
-                  : "";
-            out.push({ alias: aliasStr, rawCookies: JSON.stringify(item.cookies) });
-          }
-          return out;
-        }
-      }
-      out.push({ alias: "", rawCookies: trimmed });
-      return out;
-    } catch {
-      // 非完整单一 JSON 时回退到按块/按行拆分
-    }
-  }
-
-  if (/^\s*(?:---+|===+)\s*$/m.test(trimmed)) {
-    const blocks = trimmed.split(/^\s*(?:---+|===+)\s*$/m);
-    for (const blk of blocks) {
-      const b = blk.trim();
-      if (!b) continue;
-      const lines = b.split(/\r?\n/);
-      const first = lines[0]?.trim() || "";
-      if (
-        first.startsWith("#") &&
-        !first.startsWith("#HttpOnly_") &&
-        !/^#\s*Netscape\b/i.test(first) &&
-        lines.length > 1
-      ) {
-        const rest = lines.slice(1).join("\n").trim();
-        if (rest) {
-          out.push({ alias: first.replace(/^#+\s*/, "").trim(), rawCookies: rest });
-        }
-      } else if (lines.length === 1) {
-        const one = parseLineWithAlias(first);
-        if (one) out.push(one);
-      } else {
-        out.push({ alias: "", rawCookies: b });
-      }
-    }
-    return out;
-  }
-
-  const isNetscape = /^[^\r\n]*\t[^\r\n]*\t[^\r\n]*\t[^\r\n]*\t[^\r\n]*\t[^\r\n]*\t/m.test(trimmed);
-  if (!isNetscape) {
-    for (const line of trimmed.split(/\r?\n/)) {
-      const parsed = parseLineWithAlias(line);
-      if (parsed) out.push(parsed);
-    }
-    return out;
-  }
-
-  out.push({ alias: "", rawCookies: trimmed });
-  return out;
-}
 
 type AccountDraft = {
   draft: string;
@@ -383,101 +301,7 @@ function proxyHealthKey(providerId: ProviderId, uuid: string): string {
   return `${providerId}:${uuid}`;
 }
 
-function formatManualProxyShortLabel(raw: string): string {
-  const trimmed = raw.trim();
-  const schemeMatch = trimmed.match(/^(vless|vmess|ss|ssr|trojan|hysteria2|hy2|tuic|anytls):\/\//i);
-  if (!schemeMatch) {
-    return trimmed;
-  }
-  const proto = schemeMatch[1].toUpperCase();
-  const hashIdx = trimmed.indexOf("#");
-  if (hashIdx >= 0) {
-    const tag = trimmed.slice(hashIdx + 1).trim();
-    if (tag) {
-      try {
-        return `[${proto}] ${decodeURIComponent(tag)}`;
-      } catch {
-        return `[${proto}] ${tag}`;
-      }
-    }
-  }
-  const withoutScheme = trimmed.slice(schemeMatch[0].length).split(/[?#]/)[0];
-  const atIdx = withoutScheme.lastIndexOf("@");
-  const hostPort = atIdx >= 0 ? withoutScheme.slice(atIdx + 1) : withoutScheme;
-  return `[${proto}] ${hostPort.slice(0, 42)}`;
-}
-
-function resolvePoolNodeDisplayName(pool: ProxyPool, nodeId: string | null | undefined): string | null {
-  const clean = (nodeId ?? "").trim();
-  if (!clean) return null;
-  if (clean.startsWith("manual:")) {
-    return formatManualProxyShortLabel(clean.slice("manual:".length));
-  }
-  const found = (pool.subscriptionNodes ?? []).find((n) => n.enabled && n.id === clean);
-  return found ? found.name : null;
-}
-
 const BATCH_BALANCED_NODE_ID = "__balanced__";
-
-function pickLeastLoadedPoolNodeId(
-  options: Array<{ id: string }>,
-  usage: Map<string, number>
-): string {
-  if (options.length === 0) return "";
-  let bestId = options[0].id;
-  let bestCnt = usage.get(bestId) ?? 0;
-  for (let i = 1; i < options.length; i++) {
-    const id = options[i].id;
-    const cnt = usage.get(id) ?? 0;
-    if (cnt < bestCnt) {
-      bestCnt = cnt;
-      bestId = id;
-    }
-  }
-  return bestId;
-}
-
-function buildPoolNodeUsageMap(
-  accounts: AccountRecord[],
-  poolId: string
-): Map<string, number> {
-  const usage = new Map<string, number>();
-  for (const a of accounts) {
-    if (a.proxyPoolId === poolId && a.proxyPoolNodeId) {
-      usage.set(a.proxyPoolNodeId, (usage.get(a.proxyPoolNodeId) ?? 0) + 1);
-    }
-  }
-  return usage;
-}
-
-function buildPoolNodeOptions(pool: ProxyPool): Array<{ id: string; label: string }> {
-  return [
-    ...(pool.subscriptionNodes ?? [])
-      .filter((n) => n.enabled)
-      .map((n) => ({
-        id: n.id,
-        label: `[${n.protocol.toUpperCase()}] ${n.name}`,
-      })),
-    ...pool.proxies.map((p) => ({
-      id: `manual:${p}`,
-      label: /^(vless|vmess|ss|ssr|trojan|hysteria2|hy2|tuic|anytls):\/\//i.test(p.trim())
-        ? formatManualProxyShortLabel(p)
-        : t("[手动] {0}", p),
-    })),
-  ];
-}
-
-const DYNAMIC_PROXY_TEMPLATE_RE =
-  /\{(?:rand|session|account|short_uuid|alias|provider)\}|%7b(?:rand|session|account|short_uuid|alias|provider)%7d/i;
-
-function isDynamicIpExemptProxy(raw: string | null | undefined): boolean {
-  return Boolean(raw && DYNAMIC_PROXY_TEMPLATE_RE.test(raw));
-}
-
-function normalizeStaticProxyKey(raw: string): string {
-  const clean = raw.trim().replace(/\/+$/, "").toLowerCase();
-  return clean;
-}
 
 type SameIpRiskLevel = "none" | "warn" | "high" | "critical";
 
@@ -565,14 +389,6 @@ function computeSameIpRiskMap(snapshot: ManagerSnapshot): Map<string, SameIpRisk
     }
   }
   return result;
-}
-
-function parseAccountPageErrorDisplay(raw: string | null): { isProxyError: boolean; text: string } {
-  if (!raw) return { isProxyError: false, text: "" };
-  if (raw.startsWith("proxy:")) {
-    return { isProxyError: true, text: raw.slice("proxy:".length).trim() };
-  }
-  return { isProxyError: false, text: raw };
 }
 
 function resolveAccountPoolSummary(
@@ -892,6 +708,10 @@ type ModalMode =
       gwMediaEnabledDraft: boolean;
       gwMinIntervalDraft: number;
       gwErrorCooldownDraft: number;
+      gwRequestTimeoutDraft: number;
+      gwMaxConcurrencyDraft: number;
+      gwQuotaRoutingDraft: boolean;
+      gwQuotaThresholdDraft: number;
       gwShowKey?: boolean;
       gwStatus?: LocalGatewayStatus | null;
       gwEditingPoolId?: string | null;
@@ -1094,7 +914,6 @@ type ModalMode =
       showAdvancedServer: boolean;
       proCode: string;
       busy: boolean;
-      proBusy: boolean;
       devicesBusy: boolean;
       revokingDeviceId: string | null;
       devices: SelfHostedDeviceInfo[] | null;
@@ -1113,19 +932,6 @@ const mediaVideoDimensions = new Map<string, { width: number; height: number }>(
 const pdfPreviewPagesCache = new Map<string, { pageCount: number; pages: string[] }>();
 const pdfPreviewLoadingPromises = new Map<string, Promise<{ pageCount: number; pages: string[] }>>();
 let pdfWorkerConfigured = false;
-
-function isSafeExternalHttpUrl(raw: string): boolean {
-  return /^https?:\/\//i.test(raw.trim());
-}
-
-function base64ToUint8Array(dataBase64: string): Uint8Array {
-  const binStr = atob(dataBase64);
-  const bytes = new Uint8Array(binStr.length);
-  for (let i = 0; i < binStr.length; i += 1) {
-    bytes[i] = binStr.charCodeAt(i);
-  }
-  return bytes;
-}
 
 const hotdistWorkerBlobCache = new Map<string, string>();
 async function resolvePdfWorkerSrc(rawUrl: string): Promise<string> {
@@ -1291,20 +1097,6 @@ async function renderPdfPagesFromUrl(
   const resp = await fetch(url);
   const buf = await resp.arrayBuffer();
   return renderPdfPagesFromBytes(url, new Uint8Array(buf));
-}
-
-function computeMediaImgDisplaySize(
-  naturalWidth: number,
-  naturalHeight: number
-): { width: number; height: number } {
-  if (!naturalWidth || !naturalHeight || naturalWidth <= 0 || naturalHeight <= 0) {
-    return { width: 260, height: 180 };
-  }
-  const scale = Math.min(260 / naturalWidth, 220 / naturalHeight, 1);
-  return {
-    width: Math.max(1, Math.round(naturalWidth * scale)),
-    height: Math.max(1, Math.round(naturalHeight * scale)),
-  };
 }
 
 function fetchCachedMediaPayload(cacheFile: string): Promise<CachedMediaPayload> {
@@ -1581,52 +1373,6 @@ function hydrateCachedMediaElements(): void {
   });
 }
 
-function formatFileBytes(bytes?: number | null): string {
-  if (!bytes || bytes <= 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function mediaFileExtBadge(item: { name?: string | null; url: string; mimeType?: string | null; kind: string }): string {
-  const raw = (item.name || item.url.split("?")[0] || "").trim();
-  const dot = raw.lastIndexOf(".");
-  if (dot >= 0 && dot < raw.length - 1 && raw.length - dot <= 10) {
-    return raw.slice(dot + 1).toUpperCase();
-  }
-  const mime = (item.mimeType || "").toLowerCase();
-  if (mime.includes("pdf")) return "PDF";
-  if (mime.includes("json")) return "JSON";
-  if (mime.includes("markdown")) return "MD";
-  if (mime.includes("csv")) return "CSV";
-  if (mime.startsWith("text/")) return "TXT";
-  return item.kind === "document" ? "DOC" : "FILE";
-}
-
-function isMediaPreviewableDoc(item: {
-  textPreview?: string | null;
-  mimeType?: string | null;
-  name?: string | null;
-  url: string;
-}): boolean {
-  if (item.textPreview) return true;
-  const mime = (item.mimeType || "").toLowerCase();
-  if (
-    mime.startsWith("text/") ||
-    mime.includes("pdf") ||
-    mime.includes("json") ||
-    mime.includes("xml") ||
-    mime.includes("yaml") ||
-    mime.includes("csv")
-  ) {
-    return true;
-  }
-  const probe = `${item.name || ""} ${item.url.split(/[?#]/)[0] || ""}`.toLowerCase();
-  return /\.(txt|md|markdown|pdf|csv|tsv|json|xml|ya?ml|log|html?|py|rs|tsx?|jsx?|css|sql|sh|toml|ini|conf)$/.test(
-    probe
-  );
-}
-
 type DirectDraftAttachment = {
   name: string;
   mimeType: string;
@@ -1665,96 +1411,6 @@ async function buildUploadAttachmentsWithPdfText(
       };
     })
   );
-}
-
-function inferImageMimeFromName(name: string): string | null {
-  const dot = name.lastIndexOf(".");
-  if (dot < 0) return null;
-  const ext = name.slice(dot + 1).trim().toLowerCase();
-  const map: Record<string, string> = {
-    png: "image/png",
-    jpg: "image/jpeg",
-    jpeg: "image/jpeg",
-    gif: "image/gif",
-    webp: "image/webp",
-    bmp: "image/bmp",
-    svg: "image/svg+xml",
-    avif: "image/avif",
-    ico: "image/x-icon",
-    heic: "image/heic",
-    heif: "image/heif",
-  };
-  return map[ext] ?? null;
-}
-
-function isHeicMimeOrName(name: string, mime: string): boolean {
-  const m = mime.trim().toLowerCase();
-  if (m === "image/heic" || m === "image/heif" || m === "image/heic-sequence" || m === "image/heif-sequence") {
-    return true;
-  }
-  const lower = name.trim().toLowerCase();
-  return lower.endsWith(".heic") || lower.endsWith(".heif");
-}
-
-function replaceExtWithJpg(name: string): string {
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? `${name.slice(0, dot)}.jpg` : `${name || "image"}.jpg`;
-}
-
-function canPreviewImageMime(mime: string, platform: string): boolean {
-  const m = mime.trim().toLowerCase();
-  if (m === "image/heic" || m === "image/heif") {
-    return platform === "macos" || platform === "ios";
-  }
-  return m.startsWith("image/");
-}
-
-function convertBlobToJpegInBrowser(file: Blob): Promise<{ dataUrl: string; base64: string; size: number } | null> {
-  return new Promise((resolve) => {
-    const objUrl = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const w = img.naturalWidth || img.width;
-        const h = img.naturalHeight || img.height;
-        if (!w || !h) {
-          URL.revokeObjectURL(objUrl);
-          resolve(null);
-          return;
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          URL.revokeObjectURL(objUrl);
-          resolve(null);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, w, h);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
-        URL.revokeObjectURL(objUrl);
-        if (!dataUrl.startsWith("data:image/jpeg;base64,")) {
-          resolve(null);
-          return;
-        }
-        const base64 = dataUrl.slice("data:image/jpeg;base64,".length);
-        resolve({
-          dataUrl,
-          base64,
-          size: Math.floor((base64.length * 3) / 4),
-        });
-      } catch {
-        URL.revokeObjectURL(objUrl);
-        resolve(null);
-      }
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objUrl);
-      resolve(null);
-    };
-    img.src = objUrl;
-  });
 }
 
 function hasTransferFiles(dt: DataTransfer | null): boolean {
@@ -1835,32 +1491,6 @@ function bindComposerDropZone(stageEl: HTMLElement | null, onFiles: (files: File
 }
 
 let activeComposerPasteHandler: ((ev: ClipboardEvent) => void) | null = null;
-
-function readFileAsBase64(file: File): Promise<{ dataUrl: string; base64: string }> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === "string" ? reader.result : "";
-      const comma = dataUrl.indexOf(",");
-      resolve({
-        dataUrl,
-        base64: comma >= 0 ? dataUrl.slice(comma + 1) : "",
-      });
-    };
-    reader.onerror = () => reject(reader.error ?? new Error("read_failed"));
-    reader.readAsDataURL(file);
-  });
-}
-
-function utf8ToBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let binary = "";
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
-}
 
 function autoResizeComposerTextarea(el: HTMLTextAreaElement | null): void {
   if (!el) return;
@@ -2143,8 +1773,8 @@ function attachMediaToGroupComposer(
     showInlineNotice(t("该附件已在输入框中"));
     return;
   }
-  if (arr.length >= 6) {
-    showInlineNotice(t("附件数量已达上限（6 个）"));
+  if (arr.length >= 12) {
+    showInlineNotice(t("附件数量已达上限（12 个）"));
     return;
   }
   arr.push({
@@ -2750,9 +2380,6 @@ const ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" 
 const ICON_USER_PLUS = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>`;
 const ICON_UPDATE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
 const ICON_SETTINGS = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`;
-const ICON_THEME_DARK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
-const ICON_THEME_LIGHT = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="6.34" y1="17.66" x2="4.93" y2="19.07"/><line x1="19.07" y1="4.93" x2="17.66" y2="6.34"/></svg>`;
-const ICON_THEME_SYSTEM = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
 const ICON_BOLT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
 const ICON_SORT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg>`;
 const ICON_GROUP = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="3"/><path d="M6.8 20v-1.6A4.6 4.6 0 0 1 11.4 13.8h1.2a4.6 4.6 0 0 1 4.6 4.6V20"/><circle cx="5.2" cy="10" r="2.2"/><path d="M2 19.5v-.9a3.2 3.2 0 0 1 2.7-3.15"/><circle cx="18.8" cy="10" r="2.2"/><path d="M22 19.5v-.9a3.2 3.2 0 0 0-2.7-3.15"/></svg>`;
@@ -2796,15 +2423,6 @@ const CUSTOM_SITE_PRESETS: Array<{ name: string; shortName: string; entryUrl: st
   { name: "Kimi", shortName: "Kimi", entryUrl: "https://kimi.moonshot.cn/", allowedHosts: "kimi.com" },
   { name: "Grok", shortName: "Grok", entryUrl: "https://grok.com/", allowedHosts: "x.ai, accounts.x.ai" },
 ];
-
-function customProviderBadgeColor(providerId: string): string {
-  const palette = ["#2563eb", "#7c3aed", "#059669", "#d97706", "#db2777", "#0891b2"];
-  let hash = 0;
-  for (let i = 0; i < providerId.length; i += 1) {
-    hash = (hash * 31 + providerId.charCodeAt(i)) >>> 0;
-  }
-  return palette[hash % palette.length];
-}
 
 function findBestAvailableAccount(
   state: ManagerSnapshot,
@@ -2998,9 +2616,6 @@ function collectDashboardAlertItems(state: ManagerSnapshot): Array<{
 
 const syncingMsgIds = new Set<string>();
 
-const THEME_STORAGE_KEY = "mai_theme_mode";
-const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
-let themeMode: ThemeMode = loadSavedThemeMode();
 let nativeLanguageUpdate = Promise.resolve();
 
 function syncNativeLanguage(): Promise<void> {
@@ -3012,72 +2627,25 @@ function syncNativeLanguage(): Promise<void> {
   return nativeLanguageUpdate;
 }
 
-function loadSavedThemeMode(): ThemeMode {
-  try {
-    const raw = localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw === "light" || raw === "dark" || raw === "system") {
-      return raw;
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return "system";
-}
-
-function effectiveTheme(): "light" | "dark" {
-  if (themeMode === "system") {
-    return systemDarkQuery.matches ? "dark" : "light";
-  }
-  return themeMode;
-}
-
+// 古风唯一主题：墨黑鎏金，固定启用，无白天/夜晚/跟随系统切换。
+const GUOFENG_THEME = "guofeng";
 function applyTheme(): void {
-  const effective = effectiveTheme();
-  document.documentElement.dataset.theme = effective;
+  document.documentElement.dataset.theme = GUOFENG_THEME;
   void invoke("set_app_theme", {
-    mode: themeMode,
-    effectiveDark: effective === "dark",
+    mode: GUOFENG_THEME,
+    effectiveDark: true,
   }).catch(() => {});
-}
-
-function themeLabel(mode: ThemeMode): string {
-  if (mode === "dark") return t("深色");
-  if (mode === "light") return t("浅色");
-  return t("跟随");
-}
-
-function themeIcon(mode: ThemeMode): string {
-  if (mode === "dark") return ICON_THEME_DARK;
-  if (mode === "light") return ICON_THEME_LIGHT;
-  return ICON_THEME_SYSTEM;
-}
-
-function cycleThemeMode(): void {
-  themeMode = themeMode === "system" ? "light" : themeMode === "light" ? "dark" : "system";
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, themeMode);
-  } catch {
-    // ignore storage errors
-  }
-  applyTheme();
-  rerenderPreservingScroll();
 }
 
 applyTheme();
 
 const APPEARANCE_STORAGE_KEY = "mai_appearance_v1";
-const ACCENT_PRESETS: Array<{ label: string; color: string }> = [
-  { label: "紫罗兰", color: "#6d28d9" },
-  { label: "科技蓝", color: "#2563eb" },
-  { label: "青碧", color: "#0891b2" },
-  { label: "翠绿", color: "#10b981" },
-  { label: "暖橙", color: "#f97316" },
-  { label: "霓虹粉", color: "#ec4899" },
-  { label: "极简灰", color: "#64748b" },
-];
+
+// 古风唯一主题：鎏金固定强调色（兼容迁移 mai_appearance_v1，不再允许自定义强调色）。
+const GUOFENG_ACCENT = "#c9a25f";
 
 const DEFAULT_APPEARANCE: AppearanceConfig = {
-  accent: "#2563eb",
+  accent: GUOFENG_ACCENT,
   density: "comfortable",
   glassBlurPx: 28,
   reduceMotion: false,
@@ -3089,16 +2657,12 @@ function loadAppearanceConfig(): AppearanceConfig {
     const raw = localStorage.getItem(APPEARANCE_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_APPEARANCE };
     const parsed = JSON.parse(raw) as Partial<AppearanceConfig>;
-    const accent =
-      typeof parsed.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(parsed.accent.trim())
-        ? parsed.accent.trim()
-        : DEFAULT_APPEARANCE.accent;
     const density: AppearanceDensity = parsed.density === "compact" ? "compact" : "comfortable";
     const glassBlurPx = Number.isFinite(Number(parsed.glassBlurPx))
       ? Math.max(0, Math.min(60, Math.round(Number(parsed.glassBlurPx))))
       : DEFAULT_APPEARANCE.glassBlurPx;
     return {
-      accent,
+      accent: GUOFENG_ACCENT,
       density,
       glassBlurPx,
       reduceMotion: Boolean(parsed.reduceMotion),
@@ -3122,7 +2686,7 @@ function darkenHex(hex: string, ratio = 0.14): string {
 
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace("#", "");
-  if (clean.length !== 6) return `rgba(37, 99, 235, ${alpha})`;
+  if (clean.length !== 6) return `rgba(201, 162, 95, ${alpha})`;
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
@@ -3131,10 +2695,11 @@ function hexToRgba(hex: string, alpha: number): string {
 
 function applyAppearance(): void {
   const rootEl = document.documentElement;
-  rootEl.style.setProperty("--primary", appearanceConfig.accent);
-  rootEl.style.setProperty("--primary-hover", darkenHex(appearanceConfig.accent, 0.14));
-  rootEl.style.setProperty("--primary-soft", hexToRgba(appearanceConfig.accent, 0.14));
-  rootEl.style.setProperty("--accent", appearanceConfig.accent);
+  // 鎏金固定强调色（古风唯一主题），不受旧 mai_appearance_v1 accent 影响。
+  rootEl.style.setProperty("--primary", GUOFENG_ACCENT);
+  rootEl.style.setProperty("--primary-hover", darkenHex(GUOFENG_ACCENT, 0.14));
+  rootEl.style.setProperty("--primary-soft", hexToRgba(GUOFENG_ACCENT, 0.14));
+  rootEl.style.setProperty("--accent", GUOFENG_ACCENT);
   rootEl.style.setProperty("--glass-blur", `${appearanceConfig.glassBlurPx}px`);
   rootEl.dataset.density = appearanceConfig.density;
   rootEl.dataset.reduceMotion = appearanceConfig.reduceMotion ? "true" : "false";
@@ -3146,6 +2711,7 @@ function updateAppearanceConfig(patch: Partial<AppearanceConfig>, rerender = tru
   appearanceConfig = {
     ...appearanceConfig,
     ...patch,
+    accent: GUOFENG_ACCENT,
     glassBlurPx: Math.max(
       0,
       Math.min(60, Math.round(Number(patch.glassBlurPx ?? appearanceConfig.glassBlurPx)))
@@ -3164,14 +2730,7 @@ function updateAppearanceConfig(patch: Partial<AppearanceConfig>, rerender = tru
 
 applyAppearance();
 
-systemDarkQuery.addEventListener("change", () => {
-  if (themeMode === "system") {
-    applyTheme();
-    if (snapshot) {
-      rerenderPreservingScroll();
-    }
-  }
-});
+
 
 const inFlightGroupApprovals = new Set<string>();
 let snapshotEventSeq = 0;
@@ -3192,8 +2751,155 @@ function acceptSnapshot(nextSnap: ManagerSnapshot): boolean {
   snapshot = nextSnap;
   return true;
 }
-let proLicenseStatus: ProLicenseStatusSnapshot | null = null;
-let proPluginAvailable = false;
+
+let lastOpenProOverlayRef: unknown = null;
+function syncOpenProOverlay(): void {
+  if (!snapshot) return;
+  if (lastOpenProOverlayRef === snapshot) return;
+  lastOpenProOverlayRef = snapshot;
+  for (const g of snapshot.groupChats) {
+    if (!g.id) continue;
+    const local = getOpenProGroupData(g.id);
+    g.taskCards = local.taskCards;
+    g.relayTemplates = local.relayTemplates;
+    g.automation = local.automation ?? undefined;
+  }
+}
+
+function applyOpenProGroupToSnapshot(groupId: string): void {
+  if (!snapshot) return;
+  const g = snapshot.groupChats.find((x) => x.id === groupId);
+  if (!g) return;
+  const local = getOpenProGroupData(groupId);
+  g.taskCards = local.taskCards;
+  g.relayTemplates = local.relayTemplates;
+  g.automation = local.automation ?? undefined;
+}
+
+function todayLocalDateStr(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function generateLocalDailyReport(groupId: string): boolean {
+  if (!snapshot) return false;
+  const g = snapshot.groupChats.find((x) => x.id === groupId);
+  if (!g) return false;
+  const local = getOpenProGroupData(groupId);
+  const auto = local.automation;
+  const today = todayLocalDateStr();
+  if (auto?.dailyReportEnabled && auto?.lastDailyReportDate === today) {
+    return false;
+  }
+  const doneCards = (local.taskCards ?? []).filter((c) => c.status === "done");
+  const activeCards = (local.taskCards ?? []).filter((c) => c.status !== "done");
+  const lines: string[] = [];
+  lines.push(`## 群聊日报 · ${today}`);
+  lines.push("");
+  if (activeCards.length > 0) {
+    lines.push(`### 进行中的任务卡（${activeCards.length}）`);
+    for (const c of activeCards) {
+      lines.push(`- ${c.title}（${c.status}）`);
+    }
+    lines.push("");
+  }
+  if (doneCards.length > 0) {
+    lines.push(`### 今日完成（${doneCards.length}）`);
+    for (const c of doneCards) {
+      lines.push(`- ${c.title}`);
+    }
+    lines.push("");
+  }
+  const recent = g.messages.filter(
+    (m) => m.createdAtMs > Date.now() - 24 * 60 * 60 * 1000
+  );
+  lines.push(`### 近 24 小时消息数：${recent.length}`);
+  if (activeCards.length === 0 && doneCards.length === 0) {
+    lines.push("\n今日暂无任务卡记录。");
+  }
+  const summary = lines.join("\n");
+  markDailyReportGenerated(groupId, today);
+  applyOpenProGroupToSnapshot(groupId);
+  void callCommand("send_group_message", {
+    groupId,
+    content: summary,
+    targetMembers: null,
+    autoChannels: null,
+    attachments: undefined,
+    replyToId: null,
+  })
+    .then(() => true)
+    .catch(() => false);
+  return true;
+}
+
+function inDndWindow(cfg: GroupAutomationConfig, now: Date): boolean {
+  if (!cfg.dndEnabled || !cfg.dndStart || !cfg.dndEnd) return false;
+  const toMin = (s: string): number => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim());
+    return m ? Number(m[1]) * 60 + Number(m[2]) : -1;
+  };
+  const start = toMin(cfg.dndStart);
+  const end = toMin(cfg.dndEnd);
+  if (start < 0 || end < 0) return false;
+  const cur = now.getHours() * 60 + now.getMinutes();
+  if (start <= end) {
+    return cur >= start && cur < end;
+  }
+  // 跨天（如 23:00 ~ 08:00）
+  return cur >= start || cur < end;
+}
+
+function runOpenProAutomationScheduler(): void {
+  if (!snapshot) return;
+  const now = new Date();
+  const today = todayLocalDateStr();
+  for (const g of snapshot.groupChats) {
+    if (!g.id) continue;
+    const local = getOpenProGroupData(g.id);
+    const auto = local.automation;
+    if (!auto) continue;
+    if (inDndWindow(auto, now)) continue;
+    // 停滞提醒 / 升级：按任务卡最后更新时间计时
+    if (auto.stallRemindEnabled || auto.stallEscalateMins > 0) {
+      const nowMs = Date.now();
+      for (const c of local.taskCards ?? []) {
+        if (c.status === "done") continue;
+        const idleMs = nowMs - (c.updatedAtMs || c.createdAtMs || nowMs);
+        if (auto.stallRemindEnabled && auto.stallRemindMins > 0 && idleMs >= auto.stallRemindMins * 60_000) {
+          if (!c.lastNudgedAtMs || nowMs - c.lastNudgedAtMs >= 30 * 60_000) {
+            c.lastNudgedAtMs = nowMs;
+            if (snapshot) {
+              snapshot = { ...snapshot, notice: t("任务卡「{0}」已停滞 {1} 分钟，请关注或指派", c.title, auto.stallRemindMins) };
+            }
+            rerenderPreservingScroll();
+          }
+        }
+        if (auto.stallEscalateMins > 0 && idleMs >= auto.stallEscalateMins * 60_000) {
+          if (!c.escalatedAtMs || nowMs - c.escalatedAtMs >= 60 * 60_000) {
+            c.escalatedAtMs = nowMs;
+            if (snapshot) {
+              snapshot = { ...snapshot, notice: t("任务卡「{0}」已停滞超过 {1} 分钟，建议升级处理", c.title, auto.stallEscalateMins) };
+            }
+            rerenderPreservingScroll();
+          }
+        }
+      }
+      applyOpenProGroupToSnapshot(g.id);
+    }
+    // 日报到点触发
+    if (auto.dailyReportEnabled && auto.dailyReportTime) {
+      const hm = /^(\d{1,2}):(\d{2})$/.exec(auto.dailyReportTime.trim());
+      if (hm && auto.lastDailyReportDate !== today) {
+        const hh = Number(hm[1]);
+        const mm = Number(hm[2]);
+        if (now.getHours() === hh && now.getMinutes() >= mm) {
+          generateLocalDailyReport(g.id);
+        }
+      }
+    }
+  }
+}
 let accountAuthOpSeq = 0;
 let hoverPrewarmTimer: number | null = null;
 
@@ -3268,44 +2974,6 @@ function shouldShowOfficialSyncPanel(state: ManagerSnapshot): boolean {
   return !otherActivelyEnabled;
 }
 
-async function syncProLicenseStatus(syncFromAccount = false): Promise<ProLicenseStatusSnapshot | null> {
-  try {
-    const cmd = syncFromAccount
-      ? "plugin:pro|sync_pro_license_from_account"
-      : "plugin:pro|get_pro_license_status";
-    const status = await invoke<ProLicenseStatusSnapshot>(cmd);
-    proPluginAvailable = true;
-    proLicenseStatus = status;
-    return status;
-  } catch (err) {
-    const msg = String(err || "");
-    if (syncFromAccount && proPluginAvailable) {
-      return proLicenseStatus;
-    }
-    if (!msg.includes("plugin:pro") && !msg.includes("not found") && !msg.includes("unknown")) {
-      proPluginAvailable = true;
-    }
-    return null;
-  }
-}
-
-function isEffectiveAccountPro(state: ManagerSnapshot): boolean {
-  const acct = state.cloudAccount;
-  const acctPro =
-    Boolean(acct?.loggedIn) &&
-    acct?.plan?.toLowerCase() === "pro" &&
-    (!acct.planExpiresAtMs || acct.planExpiresAtMs > Date.now());
-  const licPro = Boolean(proLicenseStatus?.mode === "licensed" && proLicenseStatus?.active);
-  return acctPro || licPro;
-}
-
-function shouldShowProAccountUi(_state: ManagerSnapshot): boolean {
-  return Boolean(
-    proLicenseStatus?.showProUi ||
-      proLicenseStatus?.enforced ||
-      proLicenseStatus?.mode === "locked"
-  );
-}
 
 function formatAccountExpiryLabel(ms: number | null | undefined): string {
   if (!ms || ms <= 0) return "";
@@ -5734,7 +5402,7 @@ function syncSponsorSidebarRotation(itemCount: number, forceRestart = false): vo
 
 function resolveSponsorLogoUrl(sp: SponsorItem): string {
   const dark = (sp.logoDarkUrl || "").trim();
-  if (effectiveTheme() === "dark" && dark) return dark;
+  if (dark) return dark;
   return (sp.logoUrl || "").trim();
 }
 
@@ -6716,7 +6384,7 @@ function renderTurnstileBlock(slot: TurnstileSlot, action: TurnstileAction): str
   const st = turnstileState[slot];
   const cfg = st.config!;
   const lang = getLanguage() === "en" ? "en" : "zh-CN";
-  const theme = effectiveTheme() === "dark" ? "dark" : "light";
+  const theme = "dark";
   const params = new URLSearchParams({
     action,
     theme,
@@ -7652,22 +7320,15 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
           <span>${tHtml("命令")}</span>
           <span class="glass-cmd-kbd">${kbdText}</span>
         </button>
-        <div class="glass-seg-pill" data-lg-lens="theme-seg" role="group" aria-label="${tHtml("主题切换")}">
-          <button class="glass-seg-btn icon-pill ${themeMode === "light" ? "active" : ""}" data-appearance-theme="light" title="${tHtml("白天")}" type="button">${ICON_THEME_LIGHT}</button>
-          <button class="glass-seg-btn icon-pill ${themeMode === "dark" ? "active" : ""}" data-appearance-theme="dark" title="${tHtml("夜晚")}" type="button">${ICON_THEME_DARK}</button>
-          <button class="glass-seg-btn icon-pill ${themeMode === "system" ? "active" : ""}" data-appearance-theme="system" title="${tHtml("跟随系统")}" type="button">${ICON_THEME_SYSTEM}</button>
-        </div>
         ${(() => {
           const acct = state.cloudAccount;
           const loggedIn = Boolean(acct?.loggedIn);
           const acctName = acct?.username?.trim() || "";
           const initial = acctName ? acctName[0].toUpperCase() : "U";
-          const isPro = isEffectiveAccountPro(state);
-          const showProUi = shouldShowProAccountUi(state);
           if (!loggedIn) {
             return `<button id="open-account-btn" class="glass-account-pill" title="${tHtml("登录或注册多AI协同账号")}" type="button"><span class="glass-account-icon">${ICON_ME}</span><span>${tHtml("登录")}</span></button>`;
           }
-          return `<button id="open-account-btn" class="glass-account-pill is-logged-in" title="${tHtml("管理多AI协同账号：{0}", acctName)}" type="button"><span class="glass-account-avatar">${escapeHtml(initial)}</span><span class="glass-account-name">${escapeHtml(acctName)}</span>${showProUi && isPro ? `<span class="account-pro-badge">PRO</span>` : ""}</button>`;
+          return `<button id="open-account-btn" class="glass-account-pill is-logged-in" title="${tHtml("管理多AI协同账号：{0}", acctName)}" type="button"><span class="glass-account-avatar">${escapeHtml(initial)}</span><span class="glass-account-name">${escapeHtml(acctName)}</span></button>`;
         })()}
         <button id="sync-btn" class="glass-icon-pill ${syncInd?.dotClass === "online" ? "active" : ""}" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button">${ICON_SYNC}</button>
         ${updateState.result?.hasUpdate || updateState.result?.hotUpdateAvailable || updateState.result?.graceUpdateRequired || updateState.result?.forceUpdateRequired ? `<button id="check-update-btn" class="lg-topbar-chip active" title="${tHtml("发现新版本")}" type="button">${tHtml("更新")}</button>` : ""}
@@ -9349,6 +9010,7 @@ function renderDesktopDetailDrawer(
             ${delivHtml}
             <div class="wx-task-card-ops">
               ${card.rootUserMsgId ? `<button class="mini-btn" data-save-task-template-id="${escapeHtml(card.id)}" type="button" title="${tHtml("将该任务接力链路保存为模板")}">${tHtml("存为模板")}</button>` : ""}
+              <button class="mini-btn" data-task-to-studio-id="${escapeHtml(card.id)}" type="button" title="${tHtml("一键生成创意工作台工作流并打开")}">${tHtml("转画布")}</button>
               <button class="mini-btn danger-text" data-delete-task-card-id="${escapeHtml(card.id)}" type="button">${tHtml("删除")}</button>
             </div>
           </div>
@@ -9365,10 +9027,9 @@ function renderDesktopDetailDrawer(
               <span class="wx-brand-tag group">${escapeHtml(modeLabel)}</span>
             </div>
             <div class="wx-drawer-kv"><span>${tHtml("成员数量")}</span><strong>${tHtml("{0} 个", group.members.length)}</strong></div>
-            ${hasProExtensions() ? `<div class="wx-drawer-kv"><span>${tHtml("进行中任务")}</span><strong>${tHtml("{0} / {1}", activeCardCount, cards.length)}</strong></div>` : ""}
+            <div class="wx-drawer-kv"><span>${tHtml("进行中任务")}</span><strong>${tHtml("{0} / {1}", activeCardCount, cards.length)}</strong></div>
             <div class="wx-drawer-kv"><span>${tHtml("共享技能")}</span><strong>${tHtml("{0} 启用", group.sharedSkills.filter((s) => s.enabled).length)}</strong></div>
           </div>
-          ${hasProExtensions() ? `
           <div class="wx-drawer-section-head">
             <span class="wx-drawer-section-title" style="margin:0;">${tHtml("任务卡 ({0})", cards.length)}</span>
             <button id="drawer-task-new-toggle-btn" class="mini-btn primary-text" type="button">${drawerTaskFormOpen ? tHtml("收起") : tHtml("+ 新建")}</button>
@@ -9394,7 +9055,6 @@ function renderDesktopDetailDrawer(
             <button class="mini-btn ${groupTaskFilter === "done" ? "primary-text" : ""}" data-task-filter="done" type="button">${tHtml("已完成")}</button>
           </div>
           <div class="wx-task-cards-list">${taskCardsHtml || `<div class="modal-hint" style="margin:4px 0;">${tHtml("暂无任务卡（A2A 接力发送时自动建卡）")}</div>`}</div>
-          ` : ""}
           <div class="wx-drawer-section-title">${tHtml("群成员 ({0})", group.members.length)}</div>
           <div class="wx-drawer-member-grid">
             ${group.members
@@ -10683,7 +10343,7 @@ function effectiveSwitchingKey(state: ManagerSnapshot): AccountKey | null {
 
 function renderProviderLogo(provider: ProviderInfo, extraClass = ""): string {
   const unsupportedCls = isUnsupportedProvider(provider) ? "icon-unsupported" : "";
-  const isDarkUi = typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
+  const isDarkUi = typeof document !== "undefined" && document.documentElement.dataset.theme === "guofeng";
   const pluginIcon = provider.isPlugin ? ((isDarkUi && provider.iconDarkDataUrl) ? provider.iconDarkDataUrl : provider.iconDataUrl) : null;
   if (pluginIcon) {
     const cls = `${extraClass} ${provider.iconFullBleed ? "full-bleed" : ""} ${provider.iconMonoDark ? "mono-dark-logo" : ""} ${unsupportedCls}`.trim();
@@ -11408,8 +11068,7 @@ function inferCurrentEdition(res?: UpdateCheckResult | null): "official" | "comm
   if (
     snapshot?.officialServerUrl?.trim() ||
     res?.hotUpdateAvailable ||
-    res?.activeHotVersion ||
-    (snapshot && shouldShowProAccountUi(snapshot))
+    res?.activeHotVersion
   ) {
     return "official";
   }
@@ -11471,9 +11130,6 @@ async function runCheckForUpdates(silent: boolean): Promise<void> {
     updateState.error = mismatchError ? t(mismatchError) : null;
     updateState.lastCheckedAt = Date.now();
     updateState.lastFailedAt = 0;
-    if (res.forceUpdateRequired && modal.kind !== "update") {
-      await setModal({ kind: "update" });
-    }
   } catch (err) {
     updateState.lastFailedAt = Date.now();
     if (!silent) {
@@ -11587,7 +11243,7 @@ function isModalCloseBlocked(m: ModalMode): boolean {
   if (pluginsBridge?.isPluginsModalBusy()) return true;
   if (m.kind === "none") return false;
   if (m.kind === "update") {
-    return updateState.installing || Boolean(updateState.result?.forceUpdateRequired);
+    return updateState.installing;
   }
   if (
     m.kind === "add" ||
@@ -11610,7 +11266,7 @@ function isModalCloseBlocked(m: ModalMode): boolean {
   }
   if (m.kind === "account") {
     return Boolean(
-      m.busy || m.proBusy || m.resetSending || m.changePwBusy || m.revokingDeviceId
+      m.busy || m.resetSending || m.changePwBusy || m.revokingDeviceId
     );
   }
   if (m.kind === "sync") {
@@ -12005,12 +11661,7 @@ async function callCommand(
       (cmd === "clear_account_data" && modal.kind === "rename") ||
       (cmd === "import_account_cookies" && modal.kind === "rename") ||
       ((cmd === "create_group_chat" || cmd === "update_group_chat") && modal.kind === "group") ||
-      ((cmd === "update_group_knowledge" ||
-        cmd === "reset_group_thread_binding" ||
-        cmd === "plugin:pro|save_group_relay_template" ||
-        cmd === "plugin:pro|delete_group_relay_template" ||
-        cmd === "plugin:pro|update_group_automation" ||
-        cmd === "plugin:pro|trigger_group_daily_report") &&
+      ((cmd === "update_group_knowledge" || cmd === "reset_group_thread_binding") &&
         modal.kind === "group-knowledge") ||
       ((cmd === "upsert_external_agent" || cmd === "delete_external_agent") &&
         (modal.kind === "external-agents" || modal.kind === "brain")) ||
@@ -12172,7 +11823,7 @@ function renderUpdateModal(): string {
         ${versionRow}
         ${bodyHtml}
         <div class="modal-footer">
-          ${res?.forceUpdateRequired ? "" : `<button id="modal-cancel-btn" class="btn" type="button" ${updateState.installing ? "disabled" : ""}>${tHtml("关闭")}</button>`}
+          <button id="modal-cancel-btn" class="btn" type="button" ${updateState.installing ? "disabled" : ""}>${tHtml("关闭")}</button>
           <button id="update-github-btn" class="btn" type="button">GitHub</button>
           ${pageBtn}
           ${primaryBtn}
@@ -12372,9 +12023,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     const modalSubtitle =
       activeTab === "lottery"
         ? t("免费报名参与，服务端随机开奖，中奖奖品可在「我的奖品」长期查看")
-        : shouldShowProAccountUi(state)
-          ? t("Pro 会员、住宅 IP、账号与兑换码中奖后统一在此领取查看")
-          : t("住宅 IP、账号与兑换码等奖品中奖后统一在此领取查看");
+        : t("住宅 IP、账号与兑换码等奖品中奖后统一在此领取查看");
 
     const maskSecretValue = (raw: string, head = 6, tail = 4): string => {
       const s = (raw || "").trim();
@@ -13471,7 +13120,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         ? [
             { id: "computer" as const, label: t("电脑控制") },
             { id: "mcp" as const, label: t("MCP 扩展") },
-            ...(hasProExtensions() ? [{ id: "gateway" as const, label: t("API 网关") }] : []),
+            { id: "gateway" as const, label: t("API 网关") },
             { id: "integrations" as const, label: t("扩展与通道") },
           ]
         : []),
@@ -13987,32 +13636,9 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <div class="appearance-section">
         <div class="appearance-row-head">
           <div>
-            <div class="appearance-title">${tHtml("主题模式")}</div>
-            <div class="appearance-sub">${tHtml("全局浅色 / 深色毛玻璃画布")}</div>
+            <div class="appearance-title">${tHtml("当前主题")}</div>
+            <div class="appearance-sub">${tHtml("天枢阁 · 古风唯一主题（墨黑鎏金玉朱砂，随系统不切换）")}</div>
           </div>
-          <div class="appearance-seg" role="group">
-            ${(["light", "dark", "system"] as const)
-              .map(
-                (m) =>
-                  `<button class="appearance-seg-btn ${themeMode === m ? "active" : ""}" data-appearance-theme="${m}" type="button">${m === "light" ? tHtml("白天") : m === "dark" ? tHtml("夜晚") : tHtml("跟随系统")}</button>`
-              )
-              .join("")}
-          </div>
-        </div>
-      </div>
-      <div class="appearance-section">
-        <div>
-          <div class="appearance-title">${tHtml("强调色")}</div>
-          <div class="appearance-sub">${tHtml("仅作用于按钮、气泡与选中状态，不改变背景画布")}</div>
-        </div>
-        <div class="appearance-swatches">
-          ${ACCENT_PRESETS.map(
-            (p) =>
-              `<button class="appearance-swatch ${appearanceConfig.accent.toLowerCase() === p.color.toLowerCase() ? "active" : ""}" style="background:${p.color};" title="${escapeHtml(t(p.label))}" data-appearance-accent="${p.color}" type="button">${appearanceConfig.accent.toLowerCase() === p.color.toLowerCase() ? "✓" : ""}</button>`
-          ).join("")}
-          <label class="appearance-custom-color-label" title="${tHtml("自定义强调色")}">
-            <input id="appearance-custom-accent" class="appearance-custom-color-input" type="color" value="${escapeHtml(appearanceConfig.accent)}" />
-          </label>
         </div>
       </div>
       <div class="appearance-section">
@@ -14469,7 +14095,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                       <div class="ext-agent-name">
                         ${escapeHtml(pool.name)}
                         <span class="ext-cap-badge">${escapeHtml(pool.modelAlias)}</span>
-                        <span class="ext-cap-badge">${pool.strategy === "failover" ? tHtml("主备") : tHtml("轮询")}</span>
+                        <span class="ext-cap-badge">${pool.strategy === "failover" ? tHtml("主备") : pool.strategy === "least_used" ? tHtml("最少用") : tHtml("轮询")}</span>
                       </div>
                       <div class="preset-chips" style="margin-top:4px;">${membersHtml}</div>
                       ${testHtml}
@@ -14489,6 +14115,12 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             })
             .join("");
 
+    const gwPoolStatsHtml = gwSt?.poolStats && gwSt.poolStats.length > 0
+      ? `<div class="gw-pool-stats"><div class="gw-pool-stats-title">${tHtml("账号池用量")}</div>${gwSt.poolStats.map((ps) => {
+          const rate = ps.requests > 0 ? Math.round((ps.success / ps.requests) * 100) : 100;
+          return `<div class="gw-pool-stat-row"><span class="gw-pool-stat-name">${escapeHtml(ps.name)}</span><span class="gw-pool-stat-metric">${tHtml("{0} 请求 · 成功率 {1}%", ps.requests, rate)}</span></div>`;
+        }).join("")}</div>`
+      : "";
     const gatewayTabHtml = `
       <div class="mcp-section-box">
         <div class="mcp-section-head">
@@ -14505,6 +14137,20 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
               : tHtml("未启动")
           }</span>
         </div>
+        ${
+          gwSt
+            ? `
+          <div class="gw-usage-grid">
+            <div class="gw-usage-cell"><span class="gw-usage-num">${gwSt.totalRequests}</span><span class="gw-usage-label">${tHtml("总请求")}</span></div>
+            <div class="gw-usage-cell"><span class="gw-usage-num ok">${gwSt.successRequests ?? 0}</span><span class="gw-usage-label">${tHtml("成功")}</span></div>
+            <div class="gw-usage-cell"><span class="gw-usage-num ${(gwSt.errorRequests ?? 0) > 0 ? "err" : ""}">${gwSt.errorRequests ?? 0}</span><span class="gw-usage-label">${tHtml("失败")}</span></div>
+            <div class="gw-usage-cell"><span class="gw-usage-num">${formatGwRate(gwSt.successRequests, gwSt.totalRequests)}</span><span class="gw-usage-label">${tHtml("成功率")}</span></div>
+            <div class="gw-usage-cell"><span class="gw-usage-num">${gwSt.inFlight ?? 0}</span><span class="gw-usage-label">${tHtml("处理中")}</span></div>
+          </div>
+          ${gwPoolStatsHtml}
+          `
+            : ""
+        }
         <label class="modal-check-row">
           <input id="gw-enabled-checkbox" class="setting-checkbox" type="checkbox" ${modal.gwEnabledDraft ? "checked" : ""} ${saving ? "disabled" : ""} />
           <span>${tHtml("开启本地 HTTP API 网关（/v1/models、/v1/chat/completions、/v1/responses、/v1/messages）")}</span>
@@ -14535,6 +14181,29 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           <div class="cu-field cu-field-sm">
             <label class="modal-desc" for="gw-error-cooldown-input">${tHtml("限流/额度冷却（秒）")}</label>
             <input id="gw-error-cooldown-input" class="modal-input" type="number" min="5" max="3600" value="${modal.gwErrorCooldownDraft}" ${saving ? "disabled" : ""} />
+          </div>
+        </div>
+        <div class="cu-grid-row">
+          <div class="cu-field cu-field-sm">
+            <label class="modal-desc" for="gw-timeout-input">${tHtml("请求超时（秒）")}</label>
+            <input id="gw-timeout-input" class="modal-input" type="number" min="5" max="3600" value="${modal.gwRequestTimeoutDraft}" ${saving ? "disabled" : ""} />
+          </div>
+          <div class="cu-field cu-field-sm">
+            <label class="modal-desc" for="gw-concurrency-input">${tHtml("并发上限")}</label>
+            <input id="gw-concurrency-input" class="modal-input" type="number" min="1" max="256" value="${modal.gwMaxConcurrencyDraft}" ${saving ? "disabled" : ""} />
+          </div>
+        </div>
+        <div class="cu-grid-row">
+          <div class="cu-field cu-field-sm">
+            <label class="modal-desc">${tHtml("额度感知路由")}</label>
+            <label class="modal-check-row" style="margin:0;">
+              <input id="gw-quota-routing-checkbox" class="setting-checkbox" type="checkbox" ${modal.gwQuotaRoutingDraft ? "checked" : ""} ${saving ? "disabled" : ""} />
+              <span>${tHtml("按账号剩余额度自动降权/切号")}</span>
+            </label>
+          </div>
+          <div class="cu-field cu-field-sm">
+            <label class="modal-desc" for="gw-quota-threshold-input">${tHtml("低额度阈值（已用 %）")}</label>
+            <input id="gw-quota-threshold-input" class="modal-input" type="number" min="10" max="100" value="${modal.gwQuotaThresholdDraft}" ${saving ? "disabled" : ""} />
           </div>
         </div>
         <div class="modal-hint">${tHtml("风控提示：网页协议反代存在踢登出/封号风险，建议仅限个人低频使用，为每个账号配置独立住宅代理并设置冷却间隔。")}</div>
@@ -14574,6 +14243,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             <select id="gw-pool-strategy-select" class="modal-input" ${saving ? "disabled" : ""}>
               <option value="round_robin" ${modal.gwPoolStrategyDraft === "round_robin" ? "selected" : ""}>${tHtml("轮询负载均衡")}</option>
               <option value="failover" ${modal.gwPoolStrategyDraft === "failover" ? "selected" : ""}>${tHtml("顺序主备兜底")}</option>
+              <option value="least_used" ${modal.gwPoolStrategyDraft === "least_used" ? "selected" : ""}>${tHtml("最少使用优先")}</option>
             </select>
           </div>
         </div>
@@ -14626,7 +14296,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         ? computerTabHtml
         : activeTab === "mcp" && !isMobile
         ? mcpTabHtml
-        : activeTab === "gateway" && !isMobile && hasProExtensions()
+        : activeTab === "gateway" && !isMobile
         ? gatewayTabHtml
         : activeTab === "integrations" && !isMobile
         ? integrationsTabHtml
@@ -14740,7 +14410,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       : null;
     const cookieInfo = currentAcc ? formatCookieExpiry(currentAcc) : null;
     const accountModal = modal;
-    const isBatch = hasProExtensions() && creating && Boolean(accountModal.batchMode);
+    const isBatch = creating && Boolean(accountModal.batchMode);
     const batchItems = isBatch
       ? parseBatchCookieItems(accountModal.batchTextDraft ?? "", accountModal.batchFiles ?? [])
       : [];
@@ -14803,7 +14473,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
         <div class="modal-card">
           <div class="modal-title">${title}</div>
-          ${creating && hasProExtensions() ? `
+          ${creating ? `
             <div class="settings-tabs" role="tablist" style="margin-bottom:10px;">
               <button class="settings-tab-btn${!isBatch ? " active" : ""}" type="button" data-add-mode="single" ${saving ? "disabled" : ""}>${tHtml("单个创建")}</button>
               <button class="settings-tab-btn${isBatch ? " active" : ""}" type="button" data-add-mode="batch" ${saving ? "disabled" : ""}>${tHtml("批量导入 Cookie")}</button>
@@ -15616,10 +15286,10 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             <button class="knowledge-tab ${kModal.tab === "context" ? "active" : ""}" data-knowledge-tab="context" type="button" ${saving ? "disabled" : ""}>${tHtml("共享上下文")}</button>
             <button class="knowledge-tab ${kModal.tab === "skills" ? "active" : ""}" data-knowledge-tab="skills" type="button" ${saving ? "disabled" : ""}>${tHtml("共享技能 ({0})", enabledCount)}</button>
             <button class="knowledge-tab ${kModal.tab === "roles" ? "active" : ""}" data-knowledge-tab="roles" type="button" ${saving ? "disabled" : ""}>${tHtml("分工 &amp; 笔记")}</button>
-            ${hasProExtensions() ? `
+            ${`
               <button class="knowledge-tab ${kModal.tab === "templates" ? "active" : ""}" data-knowledge-tab="templates" type="button" ${saving ? "disabled" : ""}>${tHtml("接力模板 ({0})", (latestGroup.relayTemplates ?? []).length)}</button>
               <button class="knowledge-tab ${kModal.tab === "automation" ? "active" : ""}" data-knowledge-tab="automation" type="button" ${saving ? "disabled" : ""}>${tHtml("自动化")}</button>
-            ` : ""}
+            `}
             <button class="knowledge-tab ${kModal.tab === "adapters" ? "active" : ""}" data-knowledge-tab="adapters" type="button" ${saving ? "disabled" : ""}>${tHtml("站点规则{0}", kModal.adaptersSnap?.hasOverrides ? " *" : "")}</button>
           </div>
           ${tabBody}
@@ -16737,6 +16407,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           ${nModal.error ? `<div id="modal-error-box" class="update-error-box" role="alert">${escapeHtml(tBackend(nModal.error))}</div>` : ""}
           <div class="note-linkage-row">
             <button id="note-copy-btn" class="mini-btn" type="button" ${!nModal.contentDraft.trim() ? "disabled" : ""}>${tHtml("复制正文")}</button>
+            <button id="note-to-studio-btn" class="mini-btn primary-text" type="button" ${!nModal.contentDraft.trim() ? "disabled" : ""}>${tHtml("转画布")}</button>
             ${!isNew ? `<button id="note-export-md-btn" class="mini-btn" type="button" ${saving ? "disabled" : ""}>${tHtml("导出 .md")}</button>` : ""}
             ${canInsertChat ? `<button id="note-insert-chat-btn" class="mini-btn primary-text" type="button" ${!nModal.contentDraft.trim() ? "disabled" : ""}>${tHtml("发给当前对话")}</button>` : ""}
             ${activeGrp && viewMode === "groups" ? `<button id="note-push-group-ctx-btn" class="mini-btn" type="button" ${saving || !nModal.contentDraft.trim() ? "disabled" : ""}>${tHtml("写入群共享上下文")}</button>` : ""}
@@ -17178,7 +16849,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     const quickCmds: Array<{ label: string; tag: string; action: string }> = [
       { label: state.cloudAccount?.loggedIn ? t("管理多AI协同账号与设备") : t("登录 / 注册多AI协同账号"), tag: t("账号"), action: "open-account" },
       { label: t("打开外观与毛玻璃设置"), tag: t("设置"), action: "open-appearance" },
-      { label: t("切换浅色 / 深色主题"), tag: t("主题"), action: "cycle-theme" },
+      { label: t("API 网关设置"), tag: t("设置"), action: "open-gateway" },
       { label: t("打开 GitHub 开源仓库"), tag: "GitHub", action: "open-github" },
     ];
     for (const qc of quickCmds) {
@@ -17228,7 +16899,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     const hasOfficial = Boolean(state.officialServerUrl?.trim());
     const anyBusy =
       aModal.busy ||
-      aModal.proBusy ||
       aModal.devicesBusy ||
       aModal.resetSending ||
       aModal.changePwBusy ||
@@ -17245,7 +16915,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
               ${renderAppLogoSvg("account-modal-logo")}
               <div class="account-modal-head-meta">
                 <div class="modal-title">${tHtml(isReset ? "重置登录密码" : isReg ? "注册多AI协同账号" : "登录多AI协同账号")}</div>
-                <div class="modal-desc">${tHtml(shouldShowProAccountUi(state) ? "四端通用账号，用于多端云同步、远程控制与 Pro 会员权益漫游" : "四端通用账号，用于多端云同步、远程控制与登录设备管理")}</div>
+                <div class="modal-desc">${tHtml("四端通用账号，用于多端云同步、远程控制与登录设备管理")}</div>
               </div>
             </div>
             <div class="account-auth-tabs" role="tablist">
@@ -17350,14 +17020,11 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
 
     const uname = acct?.username || "";
     const initial = uname ? uname[0].toUpperCase() : "U";
-    const isPro = isEffectiveAccountPro(state);
-    const showProUi = shouldShowProAccountUi(state);
-    const expMs = acct?.planExpiresAtMs || proLicenseStatus?.expiresAtMs || 0;
+    const expMs = acct?.planExpiresAtMs || 0;
     const expLabel = formatAccountExpiryLabel(expMs);
     const maxDevs = aModal.maxDevices || acct?.maxDevices || 0;
     const devList = aModal.devices ?? [];
     const syncInd = getCloudSyncIndicator(state);
-    const licMode = proLicenseStatus?.mode || "preview";
 
     return `
       <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
@@ -17367,15 +17034,10 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             <div class="account-banner-main">
               <div class="account-banner-title-row">
                 <span class="account-banner-name">${escapeHtml(uname)}</span>
-                ${
-                  showProUi
-                    ? `<span class="account-pro-badge ${isPro ? "is-pro" : "is-free"}">${isPro ? tHtml("Pro 会员") : tHtml("免费版")}</span>`
-                    : ""
-                }
               </div>
               <div class="account-banner-sub">
                 ${escapeHtml(acct?.isOfficial ? t("官方服务") : acct?.serverUrl || "")}
-                ${showProUi && expLabel ? ` · ${tHtml("到期：{0}", expLabel)}` : ""}
+                ${expLabel ? ` · ${tHtml("到期：{0}", expLabel)}` : ""}
               </div>
             </div>
             <button id="account-refresh-btn" class="mini-btn" type="button" ${anyBusy ? "disabled" : ""}>${aModal.devicesBusy ? tHtml("刷新中") : tHtml("刷新")}</button>
@@ -17390,41 +17052,12 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                     ? `<span class="welfare-entry-badge win">${tHtml("待领 {0}", getUnclaimedWinsCount())}</span>`
                     : getMyWinsList().length > 0
                       ? `<span class="account-section-meta">${tHtml("{0} 条记录", getMyWinsList().length)}</span>`
-                      : `<span class="account-section-meta">${showProUi ? tHtml("Pro / 节点 / 账号") : tHtml("节点 / 账号 / 福利")}</span>`
+                      : `<span class="account-section-meta">${tHtml("节点 / 账号 / 福利")}</span>`
                 }
                 <button id="account-open-my-wins-btn" class="mini-btn" type="button">${tHtml("查看奖品")}</button>
               </div>
             </div>
           </div>
-
-          ${
-            proPluginAvailable && showProUi
-              ? `
-            <div class="account-panel-section">
-              <div class="account-section-head">
-                <span class="account-section-title">${tHtml("Pro 会员授权")}</span>
-                <span class="account-section-meta">${
-                  licMode === "licensed"
-                    ? tHtml("本机已激活（{0}）", proLicenseStatus?.plan || "Pro")
-                    : licMode === "locked"
-                      ? tHtml("待激活")
-                      : tHtml("内测可用")
-                }</span>
-              </div>
-              ${proLicenseStatus?.policyNotice ? `<div class="modal-hint" style="margin-bottom:6px;">${escapeHtml(proLicenseStatus.policyNotice)}</div>` : ""}
-              <div class="account-pro-redeem-row">
-                <input id="account-pro-code-input" class="modal-input" maxlength="512" autocomplete="off" autocapitalize="characters" placeholder="${tHtml("输入 Pro 兑换码（DH-XXXX…）或 DHPRO1. 授权码")}" value="${escapeHtml(aModal.proCode)}" ${anyBusy ? "disabled" : ""} />
-                <button id="account-pro-activate-btn" class="btn primary" type="button" ${anyBusy ? "disabled" : ""}>${aModal.proBusy ? tHtml("激活中...") : tHtml("激活")}</button>
-                ${
-                  licMode === "licensed"
-                    ? `<button id="account-pro-unbind-btn" class="btn" type="button" ${anyBusy ? "disabled" : ""}>${tHtml("解绑本机")}</button>`
-                    : ""
-                }
-              </div>
-            </div>
-          `
-              : ""
-          }
 
           <div class="account-panel-section">
             <div class="account-section-head">
@@ -18734,9 +18367,7 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
           const loggedIn = Boolean(acct?.loggedIn);
           const acctName = acct?.username?.trim() || "";
           const initial = acctName ? acctName[0].toUpperCase() : "D";
-          const isPro = isEffectiveAccountPro(state);
-          const showProUi = shouldShowProAccountUi(state);
-          const expMs = acct?.planExpiresAtMs || proLicenseStatus?.expiresAtMs || 0;
+          const expMs = acct?.planExpiresAtMs || 0;
           const expLabel = formatAccountExpiryLabel(expMs);
           if (!loggedIn) {
             return `
@@ -18744,7 +18375,7 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
                 ${renderAppLogoSvg("me-profile-logo")}
                 <div class="me-profile-meta">
                   <div class="me-profile-name">${tHtml("登录 / 注册多AI协同账号")}</div>
-                  <div class="me-profile-sub">${tHtml(showProUi ? "{0} 个账号 · {1} 个群聊 · 多端同步与会员权益" : "{0} 个账号 · {1} 个群聊 · 多端云同步与设备管理", state.accounts.length, state.groupChats.length)}</div>
+                  <div class="me-profile-sub">${tHtml("{0} 个账号 · {1} 个群聊 · 多端云同步与设备管理", state.accounts.length, state.groupChats.length)}</div>
                 </div>
                 <span class="me-login-cta">${tHtml("登录")}</span>
               </button>
@@ -18756,15 +18387,10 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
               <div class="me-profile-meta">
                 <div class="me-profile-title-row">
                   <span class="me-profile-name">${escapeHtml(acctName)}</span>
-                  ${
-                    showProUi
-                      ? `<span class="account-pro-badge ${isPro ? "is-pro" : "is-free"}">${isPro ? "PRO" : tHtml("免费版")}</span>`
-                      : ""
-                  }
                 </div>
                 <div class="me-profile-sub">${
-                  showProUi && isPro && expLabel
-                    ? tHtml("Pro 到期：{0} · {1} 个 AI 账号", expLabel, state.accounts.length)
+                  expLabel
+                    ? tHtml("到期：{0} · {1} 个 AI 账号", expLabel, state.accounts.length)
                     : tHtml("{0} · {1} 个账号 · {2} 个群聊", acct?.isOfficial ? t("官方服务") : t("自建服务"), state.accounts.length, state.groupChats.length)
                 }</div>
               </div>
@@ -18899,14 +18525,6 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
               <span class="me-cell-label">${tHtml("应用设置")}</span>
               <span class="me-cell-sub">${supportsPool ? t("自动审批 · 协议直连 · 代理池") : t("自动审批 · 协议直连")}</span>
             </span>
-            <span class="me-cell-arrow">›</span>
-          </button>
-          <button id="theme-toggle-btn" class="me-cell" type="button">
-            <span class="me-cell-icon">${themeIcon(themeMode)}</span>
-            <span class="me-cell-main">
-              <span class="me-cell-label">${tHtml("外观主题")}</span>
-            </span>
-            <span class="me-cell-val">${themeLabel(themeMode)}</span>
             <span class="me-cell-arrow">›</span>
           </button>
           <button id="check-update-btn" class="me-cell" type="button">
@@ -19568,8 +19186,8 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
     : "group-chat-stage cue-direct-stage";
   const attachTrayHtml = renderComposerAttachTray(attached, "data-remove-attach-idx");
   const attachTitle = isMobile
-    ? t("附加图片或文件（单次最多 6 个，单文件 ≤ 50MB）")
-    : t("附加图片或文件（≤ 50MB 直接上传，> 50MB 自动按本地路径引用；最多 6 个）");
+    ? t("附加图片或文件（单次最多 12 个，单文件 ≤ 50MB）")
+    : t("附加图片或文件（≤ 50MB 直接上传，> 50MB 自动按本地路径引用；最多 12 个）");
   const inputPlaceholder = isMobile
     ? t("给 {0} 发消息…", cfg.displayName)
     : t("给 {0} 发消息（支持图片/文件拖入或粘贴，Enter 发送，Shift+Enter 换行）", cfg.displayName);
@@ -20589,8 +20207,7 @@ async function openGroupKnowledgeModal(
   group: GroupChatRecord,
   tab: "context" | "skills" | "roles" | "templates" | "automation" | "adapters" = "context"
 ): Promise<void> {
-  const safeTab =
-    !hasProExtensions() && (tab === "templates" || tab === "automation") ? "context" : tab;
+  const safeTab = tab;
   const firstMember = group.members[0];
   await setModal({
     kind: "group-knowledge",
@@ -21349,7 +20966,6 @@ function renderGroupStopButtonHtml(group: GroupChatRecord, inline = false): stri
 }
 
 function renderGroupTaskSummaryBarHtml(state: ManagerSnapshot, group: GroupChatRecord): string {
-  if (!hasProExtensions()) return "";
   const cards = group.taskCards ?? [];
   if (cards.length === 0) return "";
   let runningCount = 0;
@@ -21891,7 +21507,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
   const activeTplId = groupSelectedTemplateIds[activeGroup.id] ?? "";
   const activeTaskCardsCount = (activeGroup.taskCards ?? []).filter((c) => c.status !== "done").length;
   const relayTemplateSelectHtml =
-    hasProExtensions() && relayTemplates.length > 0
+    relayTemplates.length > 0
       ? `<select id="group-relay-template-select" class="group-relay-tpl-select" title="${tHtml("选择接力模板（发送后自动按序交接）")}">
           <option value="" ${!activeTplId ? "selected" : ""}>${tHtml("不用模板")}</option>
           ${relayTemplates
@@ -22238,7 +21854,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
                       <button class="workflow-hop-btn ${maxRelayHops === 2 ? "active" : ""}" data-relay-hops="2" type="button">${workflowMode === "commander" ? tHtml("2轮") : tHtml("2跳")}</button>
                       <button class="workflow-hop-btn ${maxRelayHops === 5 ? "active" : ""}" data-relay-hops="5" type="button">${workflowMode === "commander" ? tHtml("5轮") : tHtml("5跳")}</button>
                       <button class="workflow-hop-btn ${maxRelayHops === 8 ? "active" : ""}" data-relay-hops="8" type="button">${workflowMode === "commander" ? tHtml("8轮") : tHtml("8跳")}</button>
-                      <input id="group-max-hops-input" class="group-hops-input" type="number" min="1" max="${workflowMode === "commander" ? 8 : 15}" value="${maxRelayHops}" title="${tHtml(workflowMode === "commander" ? "自定义上限 (1~8)" : "自定义上限 (1~15)")}" aria-label="${tHtml("接力上限")}" />
+                      <input id="group-max-hops-input" class="group-hops-input" type="number" min="1" max="${workflowMode === "commander" ? 16 : 30}" value="${maxRelayHops}" title="${tHtml(workflowMode === "commander" ? "自定义上限 (1~16)" : "自定义上限 (1~30)")}" aria-label="${tHtml("接力上限")}" />
                     </div>`
                   : ""
               }
@@ -22260,7 +21876,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
                       <button id="group-new-topic-clean-btn" class="btn" type="button">${tHtml("全清空")}</button>
                       <button id="group-new-topic-cancel-btn" class="btn" type="button">${tHtml("取消")}</button>
                     </div>`
-                  : `${hasProExtensions() ? `<button id="group-open-tasks-drawer-btn" class="wx-toolbar-chip ${desktopDrawerOpen ? "active" : ""}" type="button" title="${tHtml("查看任务卡、交付物与接力进度")}">${tHtml("任务卡")}${activeTaskCardsCount > 0 ? ` (${activeTaskCardsCount})` : ""}</button>` : ""}
+                  : `<button id="group-open-tasks-drawer-btn" class="wx-toolbar-chip ${desktopDrawerOpen ? "active" : ""}" type="button" title="${tHtml("查看任务卡、交付物与接力进度")}">${tHtml("任务卡")}${activeTaskCardsCount > 0 ? ` (${activeTaskCardsCount})` : ""}</button>
                      <button id="group-new-topic-btn" class="wx-toolbar-chip" type="button" title="${tHtml("清空记录并让网页成员新开对话")}">${tHtml("新话题")}</button>
                      ${canPinRound ? `<button id="group-pin-round-btn" class="wx-toolbar-chip" type="button" title="${tHtml("沉淀最近一轮结论至共享上下文")}">${ICON_PIN}<span>${tHtml("沉淀结论")}</span></button>` : ""}`
               }
@@ -22314,7 +21930,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
               <button class="workflow-hop-btn ${maxRelayHops === 2 ? "active" : ""}" data-relay-hops="2" type="button">${workflowMode === "commander" ? tHtml("2轮") : tHtml("2跳")}</button>
               <button class="workflow-hop-btn ${maxRelayHops === 5 ? "active" : ""}" data-relay-hops="5" type="button">${workflowMode === "commander" ? tHtml("5轮") : tHtml("5跳")}</button>
               <button class="workflow-hop-btn ${maxRelayHops === 8 ? "active" : ""}" data-relay-hops="8" type="button">${workflowMode === "commander" ? tHtml("8轮") : tHtml("8跳")}</button>
-              <input id="group-max-hops-input" class="group-hops-input" type="number" min="1" max="${workflowMode === "commander" ? 8 : 15}" value="${maxRelayHops}" aria-label="${tHtml("接力上限")}" />
+              <input id="group-max-hops-input" class="group-hops-input" type="number" min="1" max="${workflowMode === "commander" ? 16 : 30}" value="${maxRelayHops}" aria-label="${tHtml("接力上限")}" />
             </div>
           ` : ""}
           ${
@@ -22400,7 +22016,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
           <div id="group-slash-menu" class="group-mention-menu slash-menu" hidden></div>
           <input id="group-file-input" type="file" multiple hidden />
           <div class="group-input-row">
-            <button id="group-attach-btn" class="btn direct-attach-btn" type="button" title="${tHtml(isMobilePlatform(state.platform) ? "附加图片或文件（单次最多 6 个，单文件 ≤ 50MB）" : "附加图片或文件（≤ 50MB 直接上传，> 50MB 自动按本地路径引用；最多 6 个）")}" ${groupSending ? "disabled" : ""}>+</button>
+            <button id="group-attach-btn" class="btn direct-attach-btn" type="button" title="${tHtml(isMobilePlatform(state.platform) ? "附加图片或文件（单次最多 12 个，单文件 ≤ 50MB）" : "附加图片或文件（≤ 50MB 直接上传，> 50MB 自动按本地路径引用；最多 12 个）")}" ${groupSending ? "disabled" : ""}>+</button>
             <button id="group-template-btn" class="btn direct-attach-btn" type="button" title="${tHtml("Prompt 快捷指令模板（输入 / 呼出）")}">${ICON_TEMPLATE}</button>
             <button id="group-note-btn" class="btn direct-attach-btn" type="button" title="${tHtml("从笔记本引用内容")}">${ICON_NOTEBOOK_SM}</button>
             ${!isMobilePlatform(state.platform) ? `<button class="btn direct-attach-btn" data-insert-workflow-prompt="group" type="button" title="${tHtml("让群内 AI 生成可导入创意工作台的工作流")}">✨</button>` : ""}
@@ -22432,6 +22048,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
 function render(): void {
   const root = document.querySelector<HTMLElement>("#app");
   if (!root || !snapshot) return;
+  syncOpenProOverlay();
   if (imeComposing) {
     const ae = document.activeElement;
     const isEditing =
@@ -22528,7 +22145,6 @@ function render(): void {
     "account-chg-new-pw",
     "account-chg-confirm-pw",
     "account-server-url-input",
-    "account-pro-code-input",
     "brain-name-input",
     "brain-url-input",
     "brain-key-input",
@@ -22544,6 +22160,9 @@ function render(): void {
     "gw-port-input",
     "gw-min-interval-input",
     "gw-error-cooldown-input",
+    "gw-timeout-input",
+    "gw-concurrency-input",
+    "gw-quota-threshold-input",
     "gw-pool-name-input",
     "gw-pool-alias-input",
     "muse-net-url-input",
@@ -22908,12 +22527,9 @@ function bindGroupLiveStatusEvents(): void {
       const cid = btn.dataset.summaryCardToggleId;
       const nextStatus = btn.dataset.summaryCardNextStatus as GroupTaskCardStatus | undefined;
       if (!cid || !nextStatus) return;
-      await callCommand("plugin:pro|update_group_task_card_status", {
-        groupId: gid,
-        cardId: cid,
-        status: nextStatus,
-        owner: null,
-      });
+      updateGroupTaskCardStatus(gid, cid, nextStatus, null);
+      applyOpenProGroupToSnapshot(gid);
+      rerenderPreservingScroll();
     });
   });
 
@@ -23542,7 +23158,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       showAdvancedServer: !snapshot?.officialServerUrl?.trim() && Boolean(defaultUrl),
       proCode: "",
       busy: false,
-      proBusy: false,
       devicesBusy: loggedIn,
       revokingDeviceId: null,
       devices: null,
@@ -23551,8 +23166,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     await setModal(nextModal);
     if (loggedIn) {
       const opSeq = accountAuthOpSeq;
-      await syncProLicenseStatus(true);
-      if (opSeq !== accountAuthOpSeq) return;
       try {
         const res = await invoke<CloudAccountDevicesResponse>("account_list_devices");
         const freshSnap = await invoke<ManagerSnapshot>("get_manager_state");
@@ -23572,15 +23185,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           render();
         }
       }
-    } else {
-      const opSeq = accountAuthOpSeq;
-      const prevProSig = JSON.stringify(proLicenseStatus ?? null);
-      void syncProLicenseStatus(false).then((nextPro) => {
-        if (opSeq !== accountAuthOpSeq || (modal as ModalMode) !== nextModal) return;
-        if (JSON.stringify(nextPro ?? null) !== prevProSig) {
-          render();
-        }
-      });
     }
   };
 
@@ -25046,14 +24650,16 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         uuid: drawerTaskOwnerDraft.slice(sep + 2),
       };
     }
-    const ok = await callCommand("plugin:pro|upsert_group_task_card", {
-      groupId: gid,
-      cardId: null,
-      title: drawerTaskTitleDraft.trim(),
-      owner,
-      stepLabel: drawerTaskStepDraft.trim() || null,
-      deliverablePath: drawerTaskDeliverableDraft.trim() || null,
-    });
+    const ok = (() => {
+      upsertGroupTaskCard(gid, {
+        cardId: null,
+        title: drawerTaskTitleDraft.trim(),
+        owner,
+        stepLabel: drawerTaskStepDraft.trim() || null,
+        deliverablePath: drawerTaskDeliverableDraft.trim() || null,
+      });
+      return true;
+    })();
     if (ok) {
       drawerTaskTitleDraft = "";
       drawerTaskStepDraft = "";
@@ -25078,12 +24684,9 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const gid = state.activeGroupId;
       const cid = sel.dataset.taskCardStatusId;
       if (!gid || !cid) return;
-      await callCommand("plugin:pro|update_group_task_card_status", {
-        groupId: gid,
-        cardId: cid,
-        status: sel.value as GroupTaskCardStatus,
-        owner: null,
-      });
+      updateGroupTaskCardStatus(gid, cid, sel.value as GroupTaskCardStatus, null);
+      applyOpenProGroupToSnapshot(gid);
+      rerenderPreservingScroll();
     });
   });
 
@@ -25101,12 +24704,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const gid = state.activeGroupId;
       const cid = btn.dataset.saveTaskTemplateId;
       if (!gid || !cid) return;
-      const ok = await callCommand("plugin:pro|save_task_as_relay_template", {
-        groupId: gid,
-        cardId: cid,
-        templateName: null,
-      });
-      if (ok && snapshot) {
+      saveTaskAsRelayTemplate(gid, cid, null);
+      applyOpenProGroupToSnapshot(gid);
+      rerenderPreservingScroll();
+      if (snapshot) {
         snapshot = { ...snapshot, notice: t("已将接力链路保存为模板") };
         rerenderPreservingScroll();
       }
@@ -25118,7 +24719,29 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const gid = state.activeGroupId;
       const cid = btn.dataset.deleteTaskCardId;
       if (!gid || !cid) return;
-      await callCommand("plugin:pro|delete_group_task_card", { groupId: gid, cardId: cid });
+      deleteGroupTaskCard(gid, cid);
+      applyOpenProGroupToSnapshot(gid);
+      rerenderPreservingScroll();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-task-to-studio-id]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const gid = state.activeGroupId;
+      const cid = btn.dataset.taskToStudioId;
+      if (!gid || !cid) return;
+      const group = state.groupChats.find((x) => x.id === gid);
+      const card = group?.taskCards?.find((x) => x.id === cid);
+      if (!card) return;
+      try {
+        const spec = buildWorkflowSpecFromTaskCard(card, group?.name ?? "群聊");
+        const project = createStudioProjectFromSpec(spec, false);
+        upsertStudioProject(project);
+        activateStudioProject(project.id);
+        showInlineNotice(t("已生成工作流「{0}」到创作工作台", project.name));
+      } catch (err) {
+        showInlineNotice(String(err));
+      }
     });
   });
 
@@ -25704,9 +25327,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         rerenderPreservingScroll();
         try {
           acceptSnapshot(await invoke<ManagerSnapshot>("account_refresh_profile"));
-          await syncProLicenseStatus(true);
           if (modal === cur) {
-            cur.message = t("已刷新云端 Pro 授权状态");
+            cur.message = t("已刷新账号信息");
           }
         } catch (err) {
           if (modal === cur) {
@@ -26676,8 +26298,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     const maxSize = 50 * 1024 * 1024;
     const current = [...(store[key] ?? [])];
     for (const file of Array.from(files)) {
-      if (current.length >= 6) {
-        onError(t("单次最多附加 6 个文件"));
+      if (current.length >= 12) {
+        onError(t("单次最多附加 12 个文件"));
         break;
       }
       if (file.size > maxSize) {
@@ -26820,8 +26442,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   ): Promise<boolean> => {
     if (isMobilePlatform(state.platform)) return false;
     const current = [...(store[key] ?? [])];
-    if (current.length >= 6) {
-      onError(t("单次最多附加 6 个文件"));
+    if (current.length >= 12) {
+      onError(t("单次最多附加 12 个文件"));
       rerenderPreservingScroll();
       return false;
     }
@@ -26865,7 +26487,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     const current = [...(store[key] ?? [])];
     const remaining = 6 - current.length;
     if (remaining <= 0) {
-      onError(t("单次最多附加 6 个文件"));
+      onError(t("单次最多附加 12 个文件"));
       rerenderPreservingScroll();
       return;
     }
@@ -26875,7 +26497,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       });
       if (!picked || picked.length === 0) return;
       for (const item of picked) {
-        if (current.length >= 6) break;
+        if (current.length >= 12) break;
         current.push({
           name: item.name,
           mimeType: item.mimeType,
@@ -27487,7 +27109,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   });
 
   document.querySelector("#theme-toggle-btn")?.addEventListener("click", () => {
-    cycleThemeMode();
+    applyTheme();
+    if (snapshot) rerenderPreservingScroll();
   });
 
   async function openSettingsModal(initialTab: SettingsTab = "general"): Promise<void> {
@@ -27500,9 +27123,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     const resolvedTab: SettingsTab =
       isMobile && (initialTab === "computer" || initialTab === "mcp" || initialTab === "gateway" || initialTab === "integrations")
         ? "general"
-        : !hasProExtensions() && initialTab === "gateway"
-          ? "general"
-          : initialTab;
+        : initialTab;
     const openingModal: Extract<ModalMode, { kind: "settings" }> = {
       kind: "settings",
       tab: resolvedTab,
@@ -27618,6 +27239,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       gwMediaEnabledDraft: Boolean(gw?.mediaEnabled),
       gwMinIntervalDraft: gw?.minAccountIntervalSecs ?? 0,
       gwErrorCooldownDraft: gw?.errorCooldownSecs ?? 60,
+      gwRequestTimeoutDraft: gw?.requestTimeoutSecs ?? 90,
+      gwMaxConcurrencyDraft: gw?.maxConcurrency ?? 8,
+      gwQuotaRoutingDraft: gw?.quotaRoutingEnabled ?? true,
+      gwQuotaThresholdDraft: gw?.quotaLowThresholdPct ?? 80,
       gwShowKey: false,
       gwStatus: null,
       gwEditingPoolId: null,
@@ -27658,13 +27283,15 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const initGwMediaEnabled = openingModal.gwMediaEnabledDraft;
       const initGwMinInterval = openingModal.gwMinIntervalDraft;
       const initGwErrorCooldown = openingModal.gwErrorCooldownDraft;
+      const initGwRequestTimeout = openingModal.gwRequestTimeoutDraft;
+      const initGwMaxConcurrency = openingModal.gwMaxConcurrencyDraft;
+      const initGwQuotaRouting = openingModal.gwQuotaRoutingDraft;
+      const initGwQuotaThreshold = openingModal.gwQuotaThresholdDraft;
       Promise.all([
         invoke<DesktopPermissionStatus>("check_desktop_control_permissions").catch(() => null),
         invoke<DesktopQueueStatus>("get_desktop_queue_status").catch(() => null),
         invoke<LocalMcpStatus>("get_local_mcp_status").catch(() => null),
-        hasProExtensions()
-          ? invoke<LocalGatewayStatus>("plugin:pro|get_local_gateway_status").catch(() => null)
-          : Promise.resolve<LocalGatewayStatus | null>(null),
+        invoke<LocalGatewayStatus>("get_local_gateway_status").catch(() => null),
       ])
         .then(([perms, queueSt, mcpSt, gwSt]) => {
           if (modal !== openingModal || modal.kind !== "settings") return;
@@ -27698,6 +27325,18 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
             }
             if (openingModal.gwErrorCooldownDraft === initGwErrorCooldown) {
               openingModal.gwErrorCooldownDraft = gwSt.errorCooldownSecs ?? 60;
+            }
+            if (openingModal.gwRequestTimeoutDraft === initGwRequestTimeout) {
+              openingModal.gwRequestTimeoutDraft = gwSt.requestTimeoutSecs ?? 90;
+            }
+            if (openingModal.gwMaxConcurrencyDraft === initGwMaxConcurrency) {
+              openingModal.gwMaxConcurrencyDraft = gwSt.maxConcurrency ?? 8;
+            }
+            if (openingModal.gwQuotaRoutingDraft === initGwQuotaRouting) {
+              openingModal.gwQuotaRoutingDraft = gwSt.quotaRoutingEnabled ?? true;
+            }
+            if (openingModal.gwQuotaThresholdDraft === initGwQuotaThreshold) {
+              openingModal.gwQuotaThresholdDraft = gwSt.quotaLowThresholdPct ?? 80;
             }
           }
           if (
@@ -27901,7 +27540,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         if (needTs) resetTurnstileSlot("account_register");
         if (opSeq !== accountAuthOpSeq) return;
         syncViewModeFromSnapshot(snapshot);
-        await syncProLicenseStatus(true);
         void refreshWelfareData(true, true);
         if (opSeq !== accountAuthOpSeq) return;
         if (modal === cur) {
@@ -28256,13 +27894,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         void ensureTurnstileConfig("password_reset", modal.serverUrl.trim() || null, true);
       }
     });
-    document.querySelector<HTMLInputElement>("#account-pro-code-input")?.addEventListener("input", (ev) => {
-      if (modal.kind === "account") {
-        modal.proCode = (ev.currentTarget as HTMLInputElement).value;
-        modal.error = undefined;
-      }
-    });
-
     ["#account-username-input", "#account-password-input", "#account-password-confirm-input", "#account-invite-input", "#account-server-url-input"].forEach(
       (sel) => {
         document.querySelector<HTMLInputElement>(sel)?.addEventListener("keydown", (ev) => {
@@ -28313,68 +27944,12 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const opSeq = accountAuthOpSeq;
       cur.error = undefined;
       cur.hint = undefined;
-      void syncProLicenseStatus(true).then(() => {
+      void refreshAccountDevicesInModal(cur).then(() => {
         if (opSeq === accountAuthOpSeq && modal === cur) {
           return refreshAccountDevicesInModal(cur);
         }
         return undefined;
       });
-    });
-
-    document.querySelector("#account-pro-activate-btn")?.addEventListener("click", async () => {
-      const cur = modal;
-      if (cur.kind !== "account" || cur.proBusy) return;
-      const code = cur.proCode.trim();
-      if (!code) {
-        cur.error = t("请输入 Pro 兑换码或授权码");
-        render();
-        return;
-      }
-      cur.proBusy = true;
-      cur.error = undefined;
-      cur.hint = undefined;
-      render();
-      try {
-        proLicenseStatus = await invoke<ProLicenseStatusSnapshot>("plugin:pro|activate_pro_license", {
-          token: code,
-        });
-        proPluginAvailable = true;
-        snapshot = await invoke<ManagerSnapshot>("account_refresh_profile");
-        if (modal === cur) {
-          cur.proCode = "";
-          cur.hint = t("Pro 会员授权激活成功");
-          await refreshAccountDevicesInModal(cur);
-        }
-      } catch (err) {
-        if (modal === cur) cur.error = String(err);
-      } finally {
-        if (modal === cur) {
-          cur.proBusy = false;
-          render();
-        }
-      }
-    });
-
-    document.querySelector("#account-pro-unbind-btn")?.addEventListener("click", async () => {
-      const cur = modal;
-      if (cur.kind !== "account" || cur.proBusy) return;
-      cur.proBusy = true;
-      cur.error = undefined;
-      cur.hint = undefined;
-      render();
-      try {
-        proLicenseStatus = await invoke<ProLicenseStatusSnapshot>("plugin:pro|clear_pro_license");
-        if (modal === cur) {
-          cur.hint = t("已解除本机授权绑定");
-        }
-      } catch (err) {
-        if (modal === cur) cur.error = String(err);
-      } finally {
-        if (modal === cur) {
-          cur.proBusy = false;
-          render();
-        }
-      }
     });
 
     document.querySelector("#account-open-sync-btn")?.addEventListener("click", async () => {
@@ -28426,7 +28001,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       try {
         snapshot = await invoke<ManagerSnapshot>("account_logout");
         syncViewModeFromSnapshot(snapshot);
-        await syncProLicenseStatus(false);
         void refreshWelfareData(true, true);
         if (modal === cur) {
           cur.devices = null;
@@ -33681,17 +33255,18 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     cur.error = undefined;
     render();
     try {
-      const ok = await callCommand("plugin:pro|save_group_relay_template", {
-        groupId: cur.group.id,
-        template: {
+      const ok = (() => {
+        saveGroupRelayTemplate(cur.group.id, {
           id: cur.editingTemplateId ?? "",
           name: cur.tplNameDraft.trim(),
           description: cur.tplDescDraft.trim(),
           steps: cur.tplStepsDraft,
           createdAtMs: 0,
           updatedAtMs: 0,
-        } satisfies GroupRelayTemplate,
-      });
+        } satisfies GroupRelayTemplate);
+        return true;
+      })();
+      applyOpenProGroupToSnapshot(cur.group.id);
       if (ok && modal === cur) {
         const g = state.groupChats.find((x) => x.id === cur.group.id) ?? cur.group;
         cur.editingTemplateId = null;
@@ -33728,7 +33303,9 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       cur.saving = true;
       render();
       try {
-        await callCommand("plugin:pro|delete_group_relay_template", { groupId: cur.group.id, templateId: tid });
+        deleteGroupRelayTemplate(cur.group.id, tid);
+        applyOpenProGroupToSnapshot(cur.group.id);
+        if (modal === cur) render();
       } finally {
         cur.saving = false;
         if (modal === cur) render();
@@ -33769,7 +33346,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     cur.saving = true;
     render();
     try {
-      const ok = await callCommand("plugin:pro|trigger_group_daily_report", { groupId: cur.group.id });
+      const ok = generateLocalDailyReport(cur.group.id);
       if (ok && snapshot) {
         snapshot = { ...snapshot, notice: t("已生成今日汇报并写入群聊") };
       }
@@ -34425,10 +34002,14 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         mediaEnabled: cur.gwMediaEnabledDraft,
         minAccountIntervalSecs: Math.max(0, Math.min(600, Math.round(cur.gwMinIntervalDraft || 0))),
         errorCooldownSecs: Math.max(5, Math.min(3600, Math.round(cur.gwErrorCooldownDraft || 60))),
+        requestTimeoutSecs: Math.max(5, Math.min(3600, Math.round(cur.gwRequestTimeoutDraft || 90))),
+        maxConcurrency: Math.max(1, Math.min(256, Math.round(cur.gwMaxConcurrencyDraft || 8))),
+        quotaRoutingEnabled: cur.gwQuotaRoutingDraft,
+        quotaLowThresholdPct: Math.max(10, Math.min(100, Math.round(cur.gwQuotaThresholdDraft || 80))),
         apiKey: cur.gwStatus?.apiKey || existingGw?.apiKey || "",
         pools: poolsOverride ?? existingGw?.pools ?? [],
       };
-      const st = await invoke<LocalGatewayStatus>("plugin:pro|update_local_gateway_config", {
+      const st = await invoke<LocalGatewayStatus>("update_local_gateway_config", {
         config: cfg,
         regenerateKey,
       });
@@ -34441,6 +34022,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         cur.gwMediaEnabledDraft = Boolean(st.mediaEnabled);
         cur.gwMinIntervalDraft = st.minAccountIntervalSecs ?? 0;
         cur.gwErrorCooldownDraft = st.errorCooldownSecs ?? 60;
+        cur.gwRequestTimeoutDraft = st.requestTimeoutSecs ?? 90;
+        cur.gwMaxConcurrencyDraft = st.maxConcurrency ?? 8;
+        cur.gwQuotaRoutingDraft = st.quotaRoutingEnabled ?? true;
+        cur.gwQuotaThresholdDraft = st.quotaLowThresholdPct ?? 80;
         showInlineNotice(successNotice || (regenerateKey ? t("网关密钥已重置") : t("网关配置已保存")));
       }
       return true;
@@ -34476,6 +34061,31 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     if (!raw) return;
     const val = Number(raw);
     if (Number.isFinite(val)) modal.gwErrorCooldownDraft = Math.max(5, Math.min(3600, Math.round(val)));
+  });
+  document.querySelector<HTMLInputElement>("#gw-timeout-input")?.addEventListener("input", (ev) => {
+    if (modal.kind !== "settings") return;
+    const raw = (ev.currentTarget as HTMLInputElement).value.trim();
+    if (!raw) return;
+    const val = Number(raw);
+    if (Number.isFinite(val)) modal.gwRequestTimeoutDraft = Math.max(5, Math.min(3600, Math.round(val)));
+  });
+  document.querySelector<HTMLInputElement>("#gw-concurrency-input")?.addEventListener("input", (ev) => {
+    if (modal.kind !== "settings") return;
+    const raw = (ev.currentTarget as HTMLInputElement).value.trim();
+    if (!raw) return;
+    const val = Number(raw);
+    if (Number.isFinite(val)) modal.gwMaxConcurrencyDraft = Math.max(1, Math.min(256, Math.round(val)));
+  });
+  document.querySelector<HTMLInputElement>("#gw-quota-routing-checkbox")?.addEventListener("change", (ev) => {
+    if (modal.kind !== "settings") return;
+    modal.gwQuotaRoutingDraft = (ev.currentTarget as HTMLInputElement).checked;
+  });
+  document.querySelector<HTMLInputElement>("#gw-quota-threshold-input")?.addEventListener("input", (ev) => {
+    if (modal.kind !== "settings") return;
+    const raw = (ev.currentTarget as HTMLInputElement).value.trim();
+    if (!raw) return;
+    const val = Number(raw);
+    if (Number.isFinite(val)) modal.gwQuotaThresholdDraft = Math.max(10, Math.min(100, Math.round(val)));
   });
   document.querySelector<HTMLInputElement>("#gw-port-input")?.addEventListener("input", (ev) => {
     if (modal.kind !== "settings") return;
@@ -34659,7 +34269,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       cur.error = undefined;
       rerenderPreservingScroll();
       try {
-        const res = await invoke<LocalGatewayPoolTestResult>("plugin:pro|test_local_gateway_pool", {
+        const res = await invoke<LocalGatewayPoolTestResult>("test_local_gateway_pool", {
           poolId: id,
         });
         if (modal === cur) cur.gwPoolTestResults[id] = res;
@@ -35215,26 +34825,64 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         let done = false;
         const distributePoolNodes =
           Boolean(proxyPoolId && proxyPoolNodeId === BATCH_BALANCED_NODE_ID);
+        const results: BatchImportAccountsUiResult["results"] = [];
+        let succeeded = 0;
+        let failed = 0;
         try {
-          const res = await invoke<BatchImportAccountsUiResult & { snapshot: ManagerSnapshot }>(
-            "plugin:pro|batch_import_accounts",
-            {
-              providerId: currentModal.providerId,
-              items,
-              proxyUrl: proxyUrl ?? "",
-              timezone,
-              proxyPoolId: proxyPoolId || undefined,
-              proxyPoolNodeId: distributePoolNodes ? undefined : proxyPoolNodeId || undefined,
-              distributePoolNodes: distributePoolNodes || undefined,
-              proxyViaRelay,
-              proxyRelayUrl,
-              proxySkipSystemProxy,
+          for (let i = 0; i < items.length; i += 1) {
+            const item = items[i];
+            const singleProxy = distributePoolNodes
+              ? undefined
+              : proxyPoolNodeId || undefined;
+            const thisProxyPoolId = proxyPoolId || undefined;
+            const prevAccounts = state.accounts;
+            try {
+              const nextSnap = await invoke<ManagerSnapshot>("add_account", {
+                providerId: currentModal.providerId,
+                alias: item.alias || undefined,
+                proxyUrl: proxyUrl ?? "",
+                timezone,
+                rawCookies: item.rawCookies || undefined,
+                proxyPoolId: thisProxyPoolId,
+                proxyPoolNodeId: singleProxy,
+                proxyViaRelay,
+                proxyRelayUrl: proxyRelayUrl || undefined,
+                proxySkipSystemProxy,
+                groupName: normalizeAccountGroupName(currentModal.groupDraft) || undefined,
+              });
+              if (acceptSnapshot(nextSnap)) {
+                const created = snapshot?.accounts.find(
+                  (a) => a.providerId === currentModal.providerId && a.uuid && !prevAccounts.some((old) => old.providerId === currentModal.providerId && old.uuid === a.uuid)
+                );
+                results.push({
+                  index: i,
+                  alias: item.alias || `账号 ${i + 1}`,
+                  ok: true,
+                  uuid: created?.uuid,
+                });
+                succeeded += 1;
+              } else {
+                results.push({
+                  index: i,
+                  alias: item.alias || `账号 ${i + 1}`,
+                  ok: false,
+                  error: t("添加失败"),
+                });
+                failed += 1;
+              }
+            } catch (err) {
+              results.push({
+                index: i,
+                alias: item.alias || `账号 ${i + 1}`,
+                ok: false,
+                error: String(err),
+              });
+              failed += 1;
             }
-          );
-          snapshot = res.snapshot;
+          }
           const batchGroupName = normalizeAccountGroupName(currentModal.groupDraft);
           if (batchGroupName) {
-            const createdKeys = res.results
+            const createdKeys = results
               .filter((r) => r.ok && r.uuid)
               .map((r) => ({ providerId: currentModal.providerId, uuid: r.uuid! }));
             if (createdKeys.length > 0) {
@@ -35250,12 +34898,12 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           }
           syncViewModeFromSnapshot(snapshot);
           currentModal.batchResult = {
-            total: res.total,
-            succeeded: res.succeeded,
-            failed: res.failed,
-            results: res.results,
+            total: items.length,
+            succeeded,
+            failed,
+            results,
           };
-          done = res.failed === 0;
+          done = failed === 0;
         } catch (err) {
           currentModal.error = String(err);
         } finally {
@@ -35533,7 +35181,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
             }
           }
         }
-        if (saved && !isMobilePlatform(state.platform) && hasProExtensions()) {
+        if (saved && !isMobilePlatform(state.platform)) {
           const existingGw = snapshot?.settings.localGateway;
           const nextPools: LocalGatewayPool[] = [...(existingGw?.pools ?? [])];
           const hasPendingPoolDraft = currentModal.gwPoolKeysDraft.length > 0;
@@ -35573,6 +35221,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
             mediaEnabled: currentModal.gwMediaEnabledDraft,
             minAccountIntervalSecs: Math.max(0, Math.min(600, Math.round(currentModal.gwMinIntervalDraft || 0))),
             errorCooldownSecs: Math.max(5, Math.min(3600, Math.round(currentModal.gwErrorCooldownDraft || 60))),
+            requestTimeoutSecs: Math.max(5, Math.min(3600, Math.round(currentModal.gwRequestTimeoutDraft || 90))),
+            maxConcurrency: Math.max(1, Math.min(256, Math.round(currentModal.gwMaxConcurrencyDraft || 8))),
+            quotaRoutingEnabled: currentModal.gwQuotaRoutingDraft,
+            quotaLowThresholdPct: Math.max(10, Math.min(100, Math.round(currentModal.gwQuotaThresholdDraft || 80))),
             apiKey: currentModal.gwStatus?.apiKey || existingGw?.apiKey || "",
             pools: nextPools,
           };
@@ -35587,7 +35239,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
             (currentModal.tab === "gateway" && nextGwCfg.enabled && !nextGwCfg.apiKey);
           if (gwChanged) {
             try {
-              const st = await invoke<LocalGatewayStatus>("plugin:pro|update_local_gateway_config", {
+              const st = await invoke<LocalGatewayStatus>("update_local_gateway_config", {
                 config: nextGwCfg,
                 regenerateKey: false,
               });
@@ -35696,18 +35348,19 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       render();
       let saved = false;
       try {
-        if (hasProExtensions() && hasTemplateDraft) {
-          const tplOk = await callCommand("plugin:pro|save_group_relay_template", {
-            groupId: currentModal.group.id,
-            template: {
+        if (hasTemplateDraft) {
+          const tplOk = (() => {
+            saveGroupRelayTemplate(currentModal.group.id, {
               id: currentModal.editingTemplateId ?? "",
               name: currentModal.tplNameDraft.trim(),
               description: currentModal.tplDescDraft.trim(),
               steps: currentModal.tplStepsDraft,
               createdAtMs: 0,
               updatedAtMs: 0,
-            } satisfies GroupRelayTemplate,
-          });
+            } satisfies GroupRelayTemplate);
+            return true;
+          })();
+          applyOpenProGroupToSnapshot(currentModal.group.id);
           if (!tplOk) {
             return;
           }
@@ -35744,7 +35397,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         if (!knowledgeOk) {
           return;
         }
-        if (hasProExtensions()) {
+        if (true) {
           const latestGroup =
             state.groupChats.find((x) => x.id === currentModal.group.id) ?? currentModal.group;
           const origAuto = latestGroup.automation;
@@ -35761,10 +35414,9 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
             nextAuto.dailyReportUseBrain !== Boolean(origAuto?.dailyReportUseBrain) ||
             nextAuto.dailyReportPushIm !== Boolean(origAuto?.dailyReportPushIm);
           if (currentModal.tab === "automation" || autoChanged) {
-            saved = await callCommand("plugin:pro|update_group_automation", {
-              groupId: currentModal.group.id,
-              automation: currentModal.autoDraft,
-            });
+            updateGroupAutomation(currentModal.group.id, currentModal.autoDraft);
+            applyOpenProGroupToSnapshot(currentModal.group.id);
+            saved = true;
           } else {
             saved = true;
           }
@@ -36109,6 +35761,28 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         cur.saving = false;
         render();
       }
+    }
+  });
+  document.querySelector("#note-to-studio-btn")?.addEventListener("click", async () => {
+    const cur = modal;
+    if (cur.kind !== "note-editor") return;
+    const content = cur.contentDraft.trim();
+    if (!content) return;
+    try {
+      const title = cur.titleDraft.trim() || content.slice(0, 24);
+      const spec = {
+        name: `笔记 · ${title.slice(0, 24)}`,
+        nodes: [
+          { key: "n1", kind: "text", title: "笔记正文", prompt: content },
+        ],
+        edges: [],
+      };
+      const project = createStudioProjectFromSpec(spec, false);
+      upsertStudioProject(project);
+      activateStudioProject(project.id);
+      showInlineNotice(t("已生成工作流「{0}」到创作工作台", project.name));
+    } catch (err) {
+      if (modal === cur) cur.error = String(err);
     }
   });
   document.querySelectorAll<HTMLInputElement>("[data-ai-note-access-toggle]").forEach((cb) => {
@@ -36702,34 +36376,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     });
   });
 
-  document.querySelectorAll<HTMLButtonElement>("[data-appearance-theme]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const m = btn.dataset.appearanceTheme as ThemeMode | undefined;
-      if (!m || themeMode === m) return;
-      themeMode = m;
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, themeMode);
-      } catch {}
-      applyTheme();
-      rerenderPreservingScroll();
-    });
-  });
-  document.querySelectorAll<HTMLButtonElement>("[data-appearance-accent]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const accent = btn.dataset.appearanceAccent;
-      if (accent) updateAppearanceConfig({ accent });
-    });
-  });
-  document.querySelector<HTMLInputElement>("#appearance-custom-accent")?.addEventListener("input", (ev) => {
-    const val = (ev.currentTarget as HTMLInputElement).value;
-    if (/^#[0-9a-fA-F]{6}$/.test(val)) {
-      updateAppearanceConfig({ accent: val }, false);
-      document.querySelectorAll<HTMLElement>("[data-appearance-accent]").forEach((el) => {
-        el.classList.remove("active");
-        el.textContent = "";
-      });
-    }
-  });
   document.querySelectorAll<HTMLButtonElement>("[data-appearance-density]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const d = btn.dataset.appearanceDensity as AppearanceDensity | undefined;
@@ -36819,8 +36465,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         await callCommand("select_group_chat", { groupId: payload });
       } else if (act === "open-appearance") {
         await openSettingsModal("appearance");
-      } else if (act === "cycle-theme") {
-        cycleThemeMode();
+      } else if (act === "open-gateway") {
+        await openSettingsModal("gateway");
       } else if (act === "open-github") {
         await invoke("open_external_url", { url: PROJECT_GITHUB_URL }).catch(() => {});
       } else if (act && snapshot && !isMobilePlatform(snapshot.platform)) {
@@ -37054,7 +36700,6 @@ function shouldDeferStateChangedWhileModalOpen(
   if (
     modal.kind === "account" &&
     !modal.busy &&
-    !modal.proBusy &&
     !modal.devicesBusy &&
     prevSnapshot &&
     accountModalVisualSignature(prevSnapshot) === accountModalVisualSignature(nextSnapshot)
@@ -38345,19 +37990,6 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  void listen<ProLicenseStatusSnapshot>("pro-license-updated", (event) => {
-    const prevSig = JSON.stringify(proLicenseStatus ?? null);
-    const nextSig = JSON.stringify(event.payload ?? null);
-    proPluginAvailable = true;
-    proLicenseStatus = event.payload;
-    if (snapshot && prevSig !== nextSig) {
-      if (modal.kind !== "none" && modal.kind !== "account") {
-        return;
-      }
-      rerenderPreservingScroll();
-    }
-  });
-
   if (pluginsBridge) {
     pluginsBridge.init({
       getSnapshot: () => snapshot,
@@ -38439,6 +38071,7 @@ async function bootstrap(): Promise<void> {
       12000,
       "get_manager_state"
     );
+    importOpenProSnapshot(snapshot.groupChats);
   } catch (error) {
     renderFatalBootstrapError(error);
     return;
@@ -38597,11 +38230,9 @@ async function bootstrap(): Promise<void> {
   syncDesktopLeftPaneWidthToBackend(true);
   scheduleDesktopLayoutSyncAfterZoom();
   void (async () => {
-    await syncProLicenseStatus(Boolean(snapshot?.cloudAccount?.loggedIn));
     if (snapshot?.cloudAccount?.loggedIn) {
       try {
         snapshot = await invoke<ManagerSnapshot>("account_refresh_profile");
-        await syncProLicenseStatus(true);
       } catch {
       }
     }
@@ -38661,6 +38292,9 @@ async function bootstrap(): Promise<void> {
   window.setInterval(() => {
     void maybeAutoCheckForUpdates();
   }, 30 * 60 * 1000);
+  window.setInterval(() => {
+    runOpenProAutomationScheduler();
+  }, 60 * 1000);
   window.setInterval(() => {
     lastWelfareFocusRefreshAt = Date.now();
     void refreshWelfareData(false, true);

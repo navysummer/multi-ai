@@ -90,6 +90,47 @@ cd sync-server && docker compose up -d
 cd sync-server-cf && npx wrangler deploy
 ```
 
+## 项目结构
+
+```
+src/
+  main.ts                  # 应用入口与主导航（设置/账号/群聊/笔记本/代理池/命令面板等 UI 装配）
+  types.ts                 # 前端共享类型（与 Tauri 命令返回值对齐）
+  i18n.ts / locales/       # 国际化与文案
+  styles/
+    index.css              # 样式入口（按级联顺序 @import 各分层）
+    base.css               # 基础与主题变量（天枢阁墨金玉朱砂）
+    wx-mobile.css          # 移动端微信风格
+    liquid-desktop.css     # 桌面 Liquid Glass 设计系统
+    kamo.css               # 顶部胶囊栏 / 主列 / 分栏 / 双列设置
+    liquid-mobile.css      # 移动端 Liquid Glass
+    proxy-hop.css          # 代理链路追踪动画
+    pool-telemetry.css     # 池扇出遥测条
+    ip-purity.css          # IP 纯度卡片
+    tianshuge-neutral.css  # 天枢阁浅色表面中和层
+    studio.css             # 创作工作台
+  features/
+    studio/                # 创作工作台（画布/节点/工作流 spec）
+    groupChat/             # 群聊流式 Markdown 渲染
+    openPro/               # 开源版群聊任务卡/模板本地存储
+  services/
+    mediaUtils.ts          # 媒体/文件纯工具
+    proxyUtils.ts          # 代理池/节点纯工具
+    gateway.ts             # 本地 API 网关纯工具
+    batchCookie.ts         # 批量账号 Cookie 解析
+    uiUtils.ts             # 通用 UI 纯工具
+  extensions/              # 桌面扩展注入
+  proxy_geo.ts             # 代理地理位置/IP 纯度
+  liquid_glass.ts          # 玻璃拟态视觉
+src-tauri/
+  src/
+    lib.rs                 # Tauri 命令与状态装配
+    local_gateway.rs       # OpenAI 兼容本地网关（failover/超时/并发/额度路由）
+    studio.rs              # 创作工作台后端
+    session_manager/       # 会话管理（直聊/群聊/代理/媒体缓存等）
+  logic-check/             # 网关选号策略独立可测 crate（cargo test）
+```
+
 ## 参考与许可
 
 - 技术参考：[qybaihe/botark](https://github.com/qybaihe/botark)（原生协议思路）、[Resinat/Resin](https://github.com/Resinat/Resin)（粘性代理路由）。

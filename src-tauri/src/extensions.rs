@@ -167,8 +167,7 @@ pub async fn execute_studio_mcp_tool(
   }
   #[cfg(not(has_local_extensions))]
   {
-    let _ = (app, mgr, tool_name, args);
-    Err("当前版本未启用创意工作台扩展".to_string())
+    crate::studio::execute_studio_tool(app, mgr, tool_name, args).await
   }
 }
 

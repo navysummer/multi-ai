@@ -11,6 +11,7 @@ mod group_transport;
 mod hot_update;
 #[cfg(desktop)]
 mod im_channel;
+mod local_gateway;
 #[cfg(desktop)]
 mod mcp_bridge;
 mod note_agent;
@@ -29,6 +30,7 @@ mod self_hosted_sync;
 mod session_manager;
 mod singbox_sidecar;
 mod site_adapters;
+mod studio;
 mod storage;
 mod sync_bundle;
 mod updater;
@@ -4682,6 +4684,14 @@ pub fn run() {
       tauri::async_runtime::spawn(async move {
         mgr_for_boot.run_startup_tasks(&app_for_boot).await;
       });
+      #[cfg(desktop)]
+      {
+        let gw_app = app.handle().clone();
+        let gw_mgr = Arc::clone(&session_mgr);
+        tauri::async_runtime::spawn(async move {
+          local_gateway::start_if_enabled(gw_app, gw_mgr).await;
+        });
+      }
 
       Ok(())
     })
@@ -4818,6 +4828,9 @@ pub fn run() {
       stop_desktop_control,
       resolve_desktop_approval,
       get_local_mcp_status,
+      local_gateway::get_local_gateway_status,
+      local_gateway::update_local_gateway_config,
+      local_gateway::test_local_gateway_pool,
       update_local_mcp_server,
       upsert_mcp_server,
       delete_mcp_server,

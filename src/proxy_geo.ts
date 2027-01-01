@@ -1,4 +1,4 @@
-export interface ProxyGeoInfo {
+interface ProxyGeoInfo {
   flag: string;
   code: string;
   regionZh: string;
@@ -9,7 +9,7 @@ export interface ProxyGeoInfo {
   regionLabel: string;
 }
 
-export interface IpPurityReportLike {
+interface IpPurityReportLike {
   ip: string;
   score: number;
   level: string;
@@ -29,7 +29,7 @@ export interface IpPurityReportLike {
   sources: string[];
 }
 
-export interface NetworkDiagLike {
+interface NetworkDiagLike {
   detectedTunIface?: string;
   physicalIface?: string;
   tunBypassStatus: string;
@@ -443,7 +443,7 @@ function latencyTierClass(ms?: number): "fast" | "medium" | "slow" {
   return "slow";
 }
 
-export function getGeoFilterKey(code: string, english = false): string {
+function getGeoFilterKey(code: string, english = false): string {
   const def = GEO_BY_CODE.get(code);
   if (!def) return code;
   return english ? def.filterKeyEn : def.filterKeyZh;
@@ -607,7 +607,7 @@ export function formatIpPurityTierLabel(level: string, english = false): string 
   }
 }
 
-export function formatIpPurityTypeLabel(ipType: string, english = false): string {
+function formatIpPurityTypeLabel(ipType: string, english = false): string {
   switch (ipType) {
     case "residential":
       return english ? "🏠 Residential" : "🏠 住宅 ISP";
@@ -701,7 +701,7 @@ export function renderIpPurityCardHtml(
   `;
 }
 
-export function formatLocalHopDiagText(
+function formatLocalHopDiagText(
   diag: NetworkDiagLike | null | undefined,
   english = false
 ): { text: string; tone: "ok" | "warn" | "neutral" } {
@@ -751,7 +751,7 @@ export function formatLocalHopDiagText(
   }
 }
 
-export function renderNetworkDiagWarningsHtml(
+function renderNetworkDiagWarningsHtml(
   diag: NetworkDiagLike | null | undefined,
   _english = false
 ): string {
@@ -1058,7 +1058,7 @@ export function renderProxyHopTraceHtml(state: ProxyTestStageState, english = fa
   `;
 }
 
-export interface PoolTelemetryStripOptions {
+interface PoolTelemetryStripOptions {
   testing: boolean;
   total: number;
   completed: number;

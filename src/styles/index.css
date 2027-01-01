@@ -1,0 +1,14 @@
+/* 天枢阁 · 样式入口：按原 styles.css 的级联顺序导入各分层模块。
+   注意：@import 顺序不可调整，后导入的规则覆盖先导入的同优先级规则，
+   与拆分前单文件 styles.css 的级联行为完全一致。 */
+
+@import "./base.css";
+@import "./wx-mobile.css";
+@import "./liquid-desktop.css";
+@import "./kamo.css";
+@import "./liquid-mobile.css";
+@import "./proxy-hop.css";
+@import "./pool-telemetry.css";
+@import "./ip-purity.css";
+@import "./tianshuge-neutral.css";
+@import "./studio.css";

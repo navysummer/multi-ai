@@ -1,7 +1,7 @@
 import { english } from "./locales/en";
 import { getAgentPluginsBridge } from "./extensions/plugin_bridge";
 
-export type AppLanguage = "zh-CN" | "en";
+type AppLanguage = "zh-CN" | "en";
 
 const LANGUAGE_STORAGE_KEY = "mai_language";
 const _bridge = getAgentPluginsBridge();
@@ -10,11 +10,11 @@ if (_bridge?.englishEntries) {
 }
 const translations: Readonly<Record<string, string>> = english;
 
-export function isChineseLocale(raw?: string | null): boolean {
+function isChineseLocale(raw?: string | null): boolean {
   return /^zh(?:[-_]|$)/i.test((raw ?? "").trim());
 }
 
-export function resolveAppLanguage(raw?: string | null): AppLanguage {
+function resolveAppLanguage(raw?: string | null): AppLanguage {
   return isChineseLocale(raw) ? "zh-CN" : "en";
 }
 
@@ -554,6 +554,3 @@ export function tBackend(source: string): string {
   return source;
 }
 
-export function tError(err: unknown): string {
-  return tBackend(String(err));
-}

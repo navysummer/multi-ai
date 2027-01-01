@@ -7,7 +7,7 @@ import type {
   ProviderInfo,
 } from "../types";
 
-export interface PluginModalHost {
+interface PluginModalHost {
   getSnapshot(): ManagerSnapshot | null;
   setSnapshot(snap: ManagerSnapshot): void;
   getActiveModalKind(): string;
@@ -35,7 +35,7 @@ export interface PluginModalHost {
   openConfirmDialog?(title: string, message: string): Promise<boolean>;
 }
 
-export interface AgentPluginsBridge {
+interface AgentPluginsBridge {
   readonly englishEntries: Record<string, string>;
 
   init(host: PluginModalHost): void;
@@ -128,8 +128,4 @@ for (const mod of Object.values(localModules)) {
 
 export function getAgentPluginsBridge(): AgentPluginsBridge | null {
   return loadedBridge;
-}
-
-export function hasAgentPluginsBridge(): boolean {
-  return loadedBridge !== null;
 }

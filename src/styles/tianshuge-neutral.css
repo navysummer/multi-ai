@@ -1,0 +1,77 @@
+/* ===== 古风唯一主题「天枢阁」：硬编码浅色表面中和层 =====
+   仅覆盖 data-theme="guofeng" 下的残留浅色表面，确保全界面墨金色板。 */
+:root[data-theme="guofeng"] .modal-card,
+:root[data-theme="guofeng"] .account-modal-card {
+  background: #211a11;
+  border: 1px solid rgba(219, 181, 121, 0.14);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(219, 181, 121, 0.22);
+}
+:root[data-theme="guofeng"] .modal-input,
+:root[data-theme="guofeng"] .modal-select,
+:root[data-theme="guofeng"] .modal-textarea {
+  background: #17130d;
+  color: #f0e6d2;
+  border: 1px solid rgba(219, 181, 121, 0.14);
+}
+:root[data-theme="guofeng"] .modal-input:focus,
+:root[data-theme="guofeng"] .modal-select:focus,
+:root[data-theme="guofeng"] .modal-textarea:focus {
+  border-color: rgba(219, 181, 121, 0.5);
+  background: #211a11;
+}
+:root[data-theme="guofeng"] .btn:not(.primary):not(.danger):not(.danger-outline),
+:root[data-theme="guofeng"] .mini-btn {
+  background: rgba(219, 181, 121, 0.08);
+  color: #d8b97f;
+  border: 1px solid rgba(219, 181, 121, 0.14);
+}
+:root[data-theme="guofeng"] .btn.primary {
+  background: #c9a25f;
+  color: #0f0d0a;
+  border: 1px solid rgba(219, 181, 121, 0.32);
+}
+:root[data-theme="guofeng"] .btn.danger {
+  background: #b0564a;
+  color: #f0e6d2;
+}
+:root[data-theme="guofeng"] .rail-logo-box,
+:root[data-theme="guofeng"] .stage-logo-tile {
+  background: #211a11;
+}
+:root[data-theme="guofeng"] .mobile-tab.active {
+  background: rgba(201, 162, 95, 0.16);
+}
+:root[data-theme="guofeng"] .account-row {
+  background: transparent;
+}
+:root[data-theme="guofeng"] .modal-overlay,
+:root[data-theme="guofeng"] .inline-modal {
+  background: rgba(6, 5, 3, 0.72);
+}
+:root[data-theme="guofeng"] .group-bubble,
+:root[data-theme="guofeng"] .chat-bubble {
+  background: #211a11;
+  border: 1px solid rgba(219, 181, 121, 0.14);
+}
+:root[data-theme="guofeng"] .glass-account-pill,
+:root[data-theme="guofeng"] .glass-icon-pill,
+:root[data-theme="guofeng"] .glass-cmd-pill,
+:root[data-theme="guofeng"] .lg-topbar-chip {
+  background: rgba(23, 19, 13, 0.72);
+  border: 1px solid rgba(219, 181, 121, 0.14);
+  color: #d8b97f;
+}
+:root[data-theme="guofeng"] ::-webkit-scrollbar-track {
+  background: #17130d;
+}
+:root[data-theme="guofeng"] ::-webkit-scrollbar-thumb {
+  background: rgba(219, 181, 121, 0.24);
+  border-radius: 6px;
+}
+:root[data-theme="guofeng"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(219, 181, 121, 0.4);
+}
+:root[data-theme="guofeng"] .appearance-swatch {
+  border-color: rgba(219, 181, 121, 0.32);
+}
+

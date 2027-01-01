@@ -1,0 +1,300 @@
+/* ===== Pool Fan-Out Telemetry Strip & Geo Racing ===== */
+.pool-telemetry-strip {
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(248, 250, 252, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+:root[data-theme="guofeng"] .pool-telemetry-strip {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(30, 41, 59, 0.56);
+}
+
+.pool-telemetry-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pool-fanout-wrap {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pool-fanout-dot.is-local {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  background: rgba(16, 185, 129, 0.15);
+  color: var(--jade);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
+.pool-fanout-link {
+  width: 12px;
+  height: 1.5px;
+  background: color-mix(in srgb, var(--primary) 60%, transparent);
+}
+
+.pool-fanout-relay {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
+  white-space: nowrap;
+}
+
+.pool-fanout-svg {
+  width: 38px;
+  height: 22px;
+  overflow: visible;
+}
+
+.fanout-ray {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.5);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.pool-telemetry-strip.is-testing .fanout-ray {
+  stroke: var(--primary);
+  stroke-dasharray: 10 14;
+  animation: fanoutFlow 820ms linear infinite;
+}
+
+.pool-telemetry-strip.is-testing .fanout-ray.ray-2 {
+  animation-delay: -260ms;
+}
+
+.pool-telemetry-strip.is-testing .fanout-ray.ray-3 {
+  animation-delay: -520ms;
+}
+
+.pool-telemetry-strip.is-done .fanout-ray {
+  stroke: rgba(16, 185, 129, 0.65);
+}
+
+@keyframes fanoutFlow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+.pool-telemetry-progress {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pool-telemetry-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pool-telemetry-status {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.pool-champion-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: #047857;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  white-space: nowrap;
+}
+
+:root[data-theme="guofeng"] .pool-champion-pill {
+  color: #6ee7b7;
+}
+
+.pool-champion-pill.is-waiting {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+.pool-champion-pill.is-err {
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+.pool-progress-track {
+  position: relative;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.pool-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary), #10b981);
+  transition: width 220ms ease;
+}
+
+.pool-telemetry-strip.is-testing .pool-progress-fill {
+  background-size: 200% 100%;
+  animation: poolShimmer 1.4s linear infinite;
+}
+
+@keyframes poolShimmer {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+
+.pool-geo-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.pool-geo-chip {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text-main);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+
+:root[data-theme="guofeng"] .pool-geo-chip {
+  background: rgba(15, 23, 42, 0.55);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.pool-geo-chip:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.pool-geo-chip.active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  color: var(--primary);
+}
+
+.pool-geo-chip b {
+  font-weight: 700;
+}
+
+.pool-geo-chip.fast b { color: var(--jade); }
+.pool-geo-chip.medium b { color: #d97706; }
+.pool-geo-chip.slow b { color: #ea580c; }
+
+.pool-geo-tag {
+  flex: 0 0 auto;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.pool-sub-item {
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 28px;
+  overflow: hidden;
+}
+
+.pool-sub-item.is-probing::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: poolRowScan 1.15s linear infinite;
+}
+
+.pool-sub-item.is-champion {
+  border-color: rgba(16, 185, 129, 0.48) !important;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.08), transparent 65%);
+}
+
+@keyframes poolRowScan {
+  from { background-position: -60% 0; }
+  to { background-position: 160% 0; }
+}
+
+.pool-sub-latency-slot {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+}
+
+.pool-latency-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pool-latency-bar {
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  display: inline-block;
+}
+
+.pool-latency-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 240ms ease;
+}
+
+.pool-latency-bar > i.fast { background: #10b981; }
+.pool-latency-bar > i.medium { background: #f59e0b; }
+.pool-latency-bar > i.slow { background: #f97316; }
+
+:root[data-reduce-motion="true"] .hop-beam,
+:root[data-reduce-motion="true"] .hop-orb,
+:root[data-reduce-motion="true"] .hop-radar-ring,
+:root[data-reduce-motion="true"] .fanout-ray,
+:root[data-reduce-motion="true"] .pool-progress-fill,
+:root[data-reduce-motion="true"] .pool-sub-item.is-probing::after,
+:root[data-perf-mode="true"] .hop-beam,
+:root[data-perf-mode="true"] .hop-orb,
+:root[data-perf-mode="true"] .hop-radar-ring,
+:root[data-perf-mode="true"] .fanout-ray,
+:root[data-perf-mode="true"] .pool-progress-fill,
+:root[data-perf-mode="true"] .pool-sub-item.is-probing::after {
+  animation: none !important;
+}
+

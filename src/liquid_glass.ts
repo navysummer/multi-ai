@@ -1,11 +1,11 @@
-export interface LiquidRect {
+interface LiquidRect {
   x: number;
   y: number;
   w: number;
   h: number;
 }
 
-export interface LiquidLensOptions {
+interface LiquidLensOptions {
   axis: "x" | "y";
   goo?: boolean;
   magnify?: boolean;
@@ -40,7 +40,7 @@ function getReducedMotionQuery(): MediaQueryList | null {
   return cachedReducedMotionQuery;
 }
 
-export function isLiquidReducedMotion(): boolean {
+function isLiquidReducedMotion(): boolean {
   const mq = getReducedMotionQuery();
   return Boolean(mq?.matches) || document.documentElement.dataset.reduceMotion === "true";
 }

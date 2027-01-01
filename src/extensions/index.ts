@@ -1,17 +1,17 @@
 import type { ManagerSnapshot } from "../types";
 
-export interface DesktopExtensionHost {
+interface DesktopExtensionHost {
   rerender(): void;
   syncOverlay(): void;
 }
 
-export interface ExtensionUnreadTargetAccount {
+interface ExtensionUnreadTargetAccount {
   kind: "account";
   providerId: string;
   uuid: string;
 }
 
-export interface ExtensionUnreadTargetGroup {
+interface ExtensionUnreadTargetGroup {
   kind: "group";
   groupId: string;
 }
@@ -39,7 +39,7 @@ export interface DesktopExtensionContext {
   showToast(message: string): void;
 }
 
-export interface DesktopExtensionRailItem {
+interface DesktopExtensionRailItem {
   html: string;
   hasAlert?: boolean;
 }
@@ -64,7 +64,7 @@ export interface DesktopExtensionTab {
   onPlusClick(ctx: DesktopExtensionContext): void;
 }
 
-export interface DesktopExtensionCommandItem {
+interface DesktopExtensionCommandItem {
   label: string;
   tag: string;
   action: string;
@@ -116,12 +116,12 @@ for (const mod of Object.values(localModules)) {
   }
 }
 
+// 开源版创作工作台页签（无 Pro 本地扩展时使用）
+import { studioExtension } from "../features/studio/studioExtension";
+loadedExtensions.push(studioExtension);
+
 export function getDesktopExtensions(): readonly DesktopExtension[] {
   return loadedExtensions;
-}
-
-export function hasProExtensions(): boolean {
-  return loadedExtensions.length > 0;
 }
 
 export function getDesktopExtensionTabs(): DesktopExtensionTab[] {
