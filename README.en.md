@@ -100,4 +100,4 @@ cd sync-server-cf && npx wrangler deploy
 ## Credits & License
 
 - Technical references: [qybaihe/botark](https://github.com/qybaihe/botark) (native protocol ideas), [Resinat/Resin](https://github.com/Resinat/Resin) (sticky proxy routing).
-- Licensed under [Apache-2.0](LICENSE); an independent implementation of Multi-AI (多AI协同), maintained by navysummer. Releases provide both Official builds and pure open-source Community builds (`community-*`); see [PRIVACY.md](PRIVACY.md) for build differences, outbound requests, and SHA-256 verification.
+- Licensed under [Apache-2.0](LICENSE); an independent implementation of Multi-AI (多AI协同), maintained by navysummer. Releases provide a single unified build; see [PRIVACY.md](PRIVACY.md) for outbound requests and SHA-256 verification.

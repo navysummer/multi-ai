@@ -154,4 +154,4 @@ scripts/
 ## 参考与许可
 
 - 技术参考：[qybaihe/botark](https://github.com/qybaihe/botark)（原生协议思路）、[Resinat/Resin](https://github.com/Resinat/Resin)（粘性代理路由）。
-- 本项目基于 [Apache-2.0](LICENSE) 开源，为「多AI协同（Multi-AI）」的独立实现，由 navysummer 维护。Releases 同时提供官方版与纯开源社区版（`community-*`）；构建差异、网络请求清单及校验方式见 [PRIVACY.md](PRIVACY.md)。
+- 本项目基于 [Apache-2.0](LICENSE) 开源，为「多AI协同（Multi-AI）」的独立实现，由 navysummer 维护。Releases 提供统一版本安装包；网络请求清单及校验方式见 [PRIVACY.md](PRIVACY.md)。
