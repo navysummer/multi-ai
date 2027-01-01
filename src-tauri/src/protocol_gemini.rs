@@ -1358,7 +1358,9 @@ pub mod desktop_browser_login {
   use serde::{Deserialize, Serialize};
   use serde_json::{json, Value};
   use sha2::{Digest, Sha256};
-  use std::collections::{HashMap, HashSet};
+  use std::collections::HashSet;
+  #[cfg(any(target_os = "macos", windows))]
+  use std::collections::HashMap;
   use std::path::{Path, PathBuf};
   use std::time::{Duration, SystemTime, UNIX_EPOCH};
   use tokio_tungstenite::tungstenite::Message;
