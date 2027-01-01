@@ -98,11 +98,13 @@ jobs:
             apt_arch: armhf
             multiarch: arm-linux-gnueabihf
             targets: armv7-unknown-linux-gnueabihf
-            build: --target armv7-unknown-linux-gnueabihf --bundles deb,appimage,rpm
+            # No AppImage for ARM32: linuxdeploy cannot cross-deploy
+            # foreign-arch dependencies (Tauri docs), and the armhf
+            # linuxdeploy binary cannot run in the amd64 container.
+            build: --target armv7-unknown-linux-gnueabihf --bundles deb,rpm
             artifact: linux-arm32-bundles
             path: |
               src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/deb/*.deb
-              src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/appimage/*.AppImage
               src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/rpm/*.rpm
     steps:
       - uses: actions/checkout@v7
@@ -763,7 +765,8 @@ jobs:
           for arch in ("x64", "x86", "arm64", "arm32"):
               base = art / f"linux-{arch}"
               shutil.copy2(one(f"linux-{arch}/**/*.deb"), pub / f"multi-ai-linux-{arch}.deb")
-              shutil.copy2(one(f"linux-{arch}/**/*.AppImage"), pub / f"multi-ai-linux-{arch}.AppImage")
+              if arch != "arm32":  # linuxdeploy cannot cross-build ARM32 AppImage
+                  shutil.copy2(one(f"linux-{arch}/**/*.AppImage"), pub / f"multi-ai-linux-{arch}.AppImage")
               shutil.copy2(one(f"linux-{arch}/**/*.rpm"), pub / f"multi-ai-linux-{arch}.rpm")
 
           shutil.copy2(one("android/**/*.apk"), pub / "multi-ai-android-universal-release.apk")
@@ -799,14 +802,14 @@ jobs:
 
           mac = asset("multi-ai-macos-universal.app.tar.gz")
           win = {a: asset(f"multi-ai-windows-{a}-setup.exe") for a in ("x64", "x86", "arm64")}
-          lin = {
-              a: {
-                  "appimage": asset(f"multi-ai-linux-{a}.AppImage"),
+          lin = {}
+          for a in ("x64", "x86", "arm64", "arm32"):
+              lin[a] = {
                   "deb": asset(f"multi-ai-linux-{a}.deb"),
                   "rpm": asset(f"multi-ai-linux-{a}.rpm"),
               }
-              for a in ("x64", "x86", "arm64", "arm32")
-          }
+              if a != "arm32":
+                  lin[a]["appimage"] = asset(f"multi-ai-linux-{a}.AppImage")
           android = asset("multi-ai-android-universal-release.apk")
           ios = asset("multi-ai-ios-unsigned.ipa")
 
@@ -824,7 +827,7 @@ jobs:
               "ios-arm64": ios,
           }
           for a, files in lin.items():
-              platforms[f"linux-{a}"] = files["appimage"]
+              platforms[f"linux-{a}"] = files.get("appimage", files["deb"])
               platforms[f"linux-{a}-deb"] = files["deb"]
               platforms[f"linux-{a}-rpm"] = files["rpm"]
 
@@ -872,7 +875,7 @@ jobs:
           - **支持平台与架构**：
             - macOS：universal（x86_64 + arm64）
             - Windows：x64、x86、ARM64
-            - Linux：x64、x86、ARM64、ARM32（deb / rpm / AppImage）
+            - Linux：x64、x86、ARM64（deb / rpm / AppImage）；ARM32（deb / rpm，linuxdeploy 不支持交叉构建 AppImage）
             - Android：arm64-v8a、armeabi-v7a、x86、x86_64（universal APK）
             - iOS：arm64（unsigned IPA，可自签名安装）
                     - **校验文件**：`SHA256SUMS.txt`；网络请求与隐私清单见仓库 `PRIVACY.md`。
@@ -904,7 +907,6 @@ jobs:
             "$pub_dir/multi-ai-linux-arm64.AppImage"
             "$pub_dir/multi-ai-linux-arm64.rpm"
             "$pub_dir/multi-ai-linux-arm32.deb"
-            "$pub_dir/multi-ai-linux-arm32.AppImage"
             "$pub_dir/multi-ai-linux-arm32.rpm"
             "$pub_dir/multi-ai-android-universal-release.apk"
             "$pub_dir/multi-ai-ios-unsigned.ipa"

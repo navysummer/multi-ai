@@ -473,8 +473,8 @@ pub fn builtin_provider_specs() -> Vec<ProviderSpec> {
       "copilot",
       "Copilot",
       "https://copilot.microsoft.com/",
-      &["copilot.microsoft.com", "microsoft.com", "login.microsoftonline.com", "login.live.com", "account.microsoft.com", "accounts.google.com", "appleid.apple.com", "idmsa.apple.com"],
-      &["https://copilot.microsoft.com"],
+      &["copilot.microsoft.com", "copilot.com", "microsoft.com", "login.microsoftonline.com", "login.live.com", "login.microsoft.com", "account.microsoft.com", "account.live.com", "accounts.google.com", "appleid.apple.com", "idmsa.apple.com"],
+      &["https://copilot.microsoft.com", "https://copilot.com", "https://www.copilot.com"],
       &["cookie", "microsoft", "google", "apple"],
     ),
     builtin_web_provider(
@@ -999,7 +999,7 @@ pub fn is_third_party_login_host(host: &str) -> bool {
   let host = host.to_ascii_lowercase();
   matches!(
     host.as_str(),
-    "accounts.google.com" | "appleid.apple.com" | "idmsa.apple.com" | "github.com" | "www.github.com"
+    "accounts.google.com" | "appleid.apple.com" | "idmsa.apple.com" | "github.com" | "www.github.com" | "login.microsoftonline.com" | "login.live.com" | "login.microsoft.com"
   )
 }
 
@@ -1139,7 +1139,7 @@ pub const WEB_PROVIDER_LOGIN_RULES: &[WebProviderLoginRule] = &[
   WebProviderLoginRule { id: "chatgpt", chat_host_suffixes: &["chatgpt.com"], chat_path_prefixes: &["/"], chat_target: "https://chatgpt.com/" },
   WebProviderLoginRule { id: "claude", chat_host_suffixes: &["claude.ai"], chat_path_prefixes: &["/"], chat_target: "https://claude.ai/" },
   WebProviderLoginRule { id: "metaai", chat_host_suffixes: &["www.meta.ai"], chat_path_prefixes: &["/"], chat_target: "https://www.meta.ai/" },
-  WebProviderLoginRule { id: "copilot", chat_host_suffixes: &["copilot.microsoft.com"], chat_path_prefixes: &["/"], chat_target: "https://copilot.microsoft.com/" },
+  WebProviderLoginRule { id: "copilot", chat_host_suffixes: &["copilot.microsoft.com", "copilot.com"], chat_path_prefixes: &["/"], chat_target: "https://copilot.microsoft.com/" },
   WebProviderLoginRule { id: "perplexity", chat_host_suffixes: &["www.perplexity.ai"], chat_path_prefixes: &["/"], chat_target: "https://www.perplexity.ai/" },
   WebProviderLoginRule { id: "mistral", chat_host_suffixes: &["chat.mistral.ai"], chat_path_prefixes: &["/"], chat_target: "https://chat.mistral.ai/" },
   WebProviderLoginRule { id: "doubao", chat_host_suffixes: &["www.doubao.com"], chat_path_prefixes: &["/"], chat_target: "https://www.doubao.com/chat/" },

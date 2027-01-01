@@ -539,10 +539,13 @@ impl SessionManager {
     outcome
   }
   pub(super) fn uses_native_direct_stage(acc: &AccountRecord) -> bool {
-    acc.provider_id.is_cue()
-      || acc.provider_id.is_dot()
-      || acc.provider_id.is_gemini()
-      || crate::protocol_webai::is_native_webai(acc.provider_id.as_str())
+    // 未入阁（未登录）时必须显示网页登录页，不能走原生舞台隐藏 webview，
+    // 否则添令牌后中间空白、登录页不弹出（ChatGPT/Claude/Grok 等）。
+    (acc.auth_state == AuthState::Authenticated
+      && (acc.provider_id.is_cue()
+        || acc.provider_id.is_dot()
+        || acc.provider_id.is_gemini()
+        || crate::protocol_webai::is_native_webai(acc.provider_id.as_str())))
       || (crate::agent_backend::is_plugin_protocol_capable(&acc.provider_id)
         && (acc.lightweight_chat || !crate::agent_backend::can_switch_plugin_webview(&acc.provider_id)))
       || crate::agent_backend::requires_fingerprint_browser(&acc.provider_id)

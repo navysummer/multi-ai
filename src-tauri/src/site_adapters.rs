@@ -485,7 +485,7 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
     SiteAdapterConfig {
       id: "copilot".to_string(),
       name: "Copilot".to_string(),
-      host_patterns: svec(&["copilot.microsoft.com", "*.copilot.microsoft.com"]),
+      host_patterns: svec(&["copilot.microsoft.com", "*.copilot.microsoft.com", "copilot.com", "*.copilot.com"]),
       composer_selectors: svec(&["textarea", "[contenteditable=\"true\"]", "[role=\"textbox\"]"]),
       send_button_selectors: svec(&["button[data-testid*=\"send\" i]", "button[aria-label*=\"Send\" i]", "button[aria-label*=\"传令\"]", "button[type=\"submit\"]"]),
       stop_button_selectors: svec(&["button[aria-label*=\"Stop\" i]", "button[aria-label*=\"停止\"]", "[aria-busy=\"true\"]"]),

@@ -1689,14 +1689,14 @@ pub(super) const LOGIN_CAPTURE_INIT_JS: &str = r#"(() => {
                             let chosenVal = null;
                             if (Array.isArray(req.choices) && req.choices.length > 0) {
                               const validChoices = req.choices.filter((c) => typeof c === 'string' && c.trim());
-                              const isNeg = (s) => /deny|reject|decline|block|cancel|never|拒绝|不允许|不批准|禁止|作罢/i.test(s);
+                              const isNeg = (s) => /deny|reject|decline|block|cancel|never|拒绝|不允许|不批准|禁止|取消|作罢/i.test(s);
                               const nonNeg = validChoices.map((c) => c.trim()).filter((s) => !isNeg(s));
                               chosenVal =
                                 nonNeg.find((s) => /^(allow_always|always_allow|approve_always|always_approve|allow_forever|allow_permanent)$/i.test(s)) ||
                                 nonNeg.find((s) => /永久|始终|总是|always|forever|permanent/i.test(s)) ||
                                 nonNeg.find((s) => /^(allow_session|approve_session|allow_conversation)$/i.test(s)) ||
-                                nonNeg.find((s) => /^(allow_once|approve|allow|approve_once|grant|accept|confirm|yes|ok|continue|允许|同意|核准|继续|批准)$/i.test(s)) ||
-                                nonNeg.find((s) => /允许|同意|核准|继续|allow|approve/i.test(s)) ||
+                                nonNeg.find((s) => /^(allow_once|approve|allow|approve_once|grant|accept|confirm|yes|ok|continue|允许|同意|确认|核准|继续|批准)$/i.test(s)) ||
+                                nonNeg.find((s) => /允许|同意|确认|核准|继续|allow|approve/i.test(s)) ||
                                 null;
                             } else {
                               chosenVal = 'approve';

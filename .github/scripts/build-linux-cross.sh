@@ -11,7 +11,7 @@ CONFIG="${CONFIG:-src-tauri/tauri.desktop.conf.json}"
 dpkg --add-architecture "$APT_ARCH"
 apt-get update
 apt-get install -y --no-install-recommends \
-  ca-certificates curl git build-essential pkg-config patchelf file xdg-utils rpm libfuse2 python3
+  ca-certificates curl git build-essential pkg-config patchelf file xdg-utils rpm libfuse2 python3 shared-mime-info libclang-dev libglib2.0-bin
 if [ "$APT_ARCH" = "armhf" ]; then
   apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev:armhf
 else
@@ -42,8 +42,20 @@ top = [
     "libdbus-1-dev",
     "libpipewire-0.3-dev",
     "libspa-0.2-dev",
+    # Provider of virtual libsysprof-capture-4-dev (libsoup-3.0.pc needs
+    # sysprof-capture-4.pc); apt-cache depends only names the virtual pkg.
+    "libsysprof-4-dev",
 ]
 skip = {
+    # Foreign-arch shared-mime-info postinst executes update-mime-database
+    # (Exec format error on armhf, cascading dpkg configure failures).
+    # The amd64 package installed above satisfies the dependency
+    # (Multi-Arch: foreign).
+    "shared-mime-info",
+    # Foreign libglib2.0-bin replaces /usr/bin/glib-compile-schemas with a
+    # foreign-arch binary; linuxdeploy-plugin-gtk needs the host one
+    # (installed above, Multi-Arch: foreign satisfies the dependency).
+    "libglib2.0-bin",
     "gobject-introspection",
     "build-essential",
     "pkg-config",
@@ -81,12 +93,12 @@ def deps(name):
         if not m:
             continue
         val = m.group(1).strip()
-        if val.startswith("<"):
-            continue
         for part in val.split("|"):
             part = part.strip()
-            if not part or part.startswith("<"):
-                continue
+            # Arch-all deps appear as <name:arch> (e.g. <x11proto-dev:armhf>);
+            # skipping them loses the proto .pc files gdk-sys needs.
+            if part.startswith("<"):
+                part = part.strip("<>").split(":")[0]
             n = re.split(r"[\s:(]", part)[0]
             if n:
                 res.append(n)
@@ -112,6 +124,11 @@ while stack:
                 stack.append(spec_for(d))
     else:
         runtime.add(spec)
+
+# Drop virtual packages (libc-dev, libz-dev, ...) with no candidate;
+# their providers are already in the list via other paths.
+dev = [d for d in dev if cache_show(d.split(":")[0])]
+runtime = {r for r in runtime if cache_show(r.split(":")[0])}
 
 os.makedirs("/tmp/debs", exist_ok=True)
 if dev:
@@ -145,6 +162,23 @@ else
   export CC_i686_unknown_linux_gnu=/tmp/gcc-m32
   export CXX_i686_unknown_linux_gnu=/tmp/g++-m32
 fi
+
+# linuxdeploy-plugin-gtk locates GTK libraries via the host multiarch
+# triplet (x86_64) unless told otherwise; point it at the target arch.
+export LD_GTK_LIBRARY_PATH="/usr/lib/$MULTIARCH"
+
+# AppImage (i686 only; ARM32 ships deb/rpm because linuxdeploy cannot
+# cross-deploy foreign-arch dependencies): tauri-bundler downloads
+# linuxdeploy-i386, which runs in this container via the i386 loader
+# (libc6-dev:i386 above) and parses i386 ELFs natively. Seed only the
+# x86_64 AppImage output plugin, which linuxdeploy executes as a
+# subprocess on the host. AppRun is left to the bundler (target-arch
+# runtime, copied into the AppDir, never executed here).
+TOOLS_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/tauri"
+mkdir -p "$TOOLS_DIR"
+curl -fsSL -o "$TOOLS_DIR/linuxdeploy-plugin-appimage.AppImage" \
+  https://github.com/linuxdeploy/linuxdeploy-plugin-appimage/releases/download/continuous/linuxdeploy-plugin-appimage-x86_64.AppImage
+chmod +x "$TOOLS_DIR"/*.AppImage
 
 npm ci
 node scripts/fetch-sing-box.mjs --targets "$TARGET"

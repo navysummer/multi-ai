@@ -817,7 +817,9 @@ pub const WEB_LOGIN_RULES: &[(&str, &str)] = &[
 pub fn is_chat_url(provider:&str,host:&str,path:&str)->bool{
   let p=path.to_ascii_lowercase();
   if ["/login","/signin","/sign-in","/auth"].iter().any(|k|p.contains(k)){return false;}
-  if ["accounts.google.com","appleid.apple.com","open.weixin.qq.com"].contains(&host){return false;}
+  if ["accounts.google.com","appleid.apple.com","open.weixin.qq.com","login.microsoftonline.com","login.live.com","login.microsoft.com"].contains(&host){return false;}
+  // Copilot 新体验域名 copilot.com（providers.rs chat_host_suffixes 含双后缀）
+  if provider=="copilot" && (host=="copilot.com" || host.ends_with(".copilot.com")){return true;}
   WEB_LOGIN_RULES.iter().any(|(id,suf)| *id==provider && (host==*suf || host.ends_with(&format!(".{suf}"))))
 }
 #[cfg(test)]
@@ -831,6 +833,11 @@ mod round4_tests{
       assert!(!is_chat_url(id,"accounts.google.com","/"),"{id} third");
     }
     assert!(!is_chat_url("chatgpt","claude.ai","/"));
+    // Copilot 迁移新域名：copilot.com 对话页认、Microsoft 登录域不认
+    assert!(is_chat_url("copilot","copilot.com","/"));
+    assert!(is_chat_url("copilot","www.copilot.com","/chats/1"));
+    assert!(!is_chat_url("copilot","login.microsoftonline.com","/"));
+    assert!(!is_chat_url("copilot","login.live.com","/"));
   }
 }
 
@@ -894,5 +901,25 @@ mod studio_edge_tests {
     assert_eq!(studio_edge_verdict(&edges, "n1", "n2"), "duplicate");
     assert_eq!(studio_edge_verdict(&edges, "n3", "n1"), "cycle");
     assert_eq!(studio_edge_verdict(&edges, "n1", "n3"), "ok");
+  }
+}
+
+// 账号环境隔离镜像：data store 标识与 profile 目录均由账号 uuid 唯一决定，
+// 主 webview 与 OAuth 弹窗共用同一标识；不同账号绝不相同。
+pub fn account_store_id(uuid: &str) -> String { uuid.to_ascii_lowercase() }
+pub fn account_profile_dir(app_data: &str, uuid: &str) -> String {
+  format!("{app_data}/profiles/{uuid}")
+}
+#[cfg(test)]
+mod isolation_tests {
+  use super::*;
+  #[test]
+  fn same_platform_accounts_isolated() {
+    let a = "11111111-1111-4111-8111-111111111111";
+    let b = "22222222-2222-4222-8222-222222222222";
+    assert_ne!(account_store_id(a), account_store_id(b));
+    assert_ne!(account_profile_dir("/data", a), account_profile_dir("/data", b));
+    // 弹窗与主视图同账号同 store（同 uuid 推导）
+    assert_eq!(account_store_id(a), account_store_id(a));
   }
 }

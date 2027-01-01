@@ -3958,7 +3958,8 @@ function computeDesktopOverlayShouldHide(): boolean {
     Boolean(pluginsBridge?.isPluginsModalOpen()) ||
     Boolean(pluginsBridge?.isPluginFpOverlayActive()) ||
     Boolean(findDesktopExtensionTab(desktopTab)?.hidesNativeWebview) ||
-    desktopTab !== "chats" ||
+    // 名录/驿站/札记页右侧同样是令牌舞台，登录 webview 必须可见；
+    // 只有声明 hidesNativeWebview 的扩展页（观星台/造化坊）才隐藏。
     !isDesktopSplitLeftVisible()
   );
 }
@@ -4087,6 +4088,7 @@ function buildDesktopExtensionContext(state: ManagerSnapshot): DesktopExtensionC
 function syncDesktopOverlayActive(): void {
   if (!snapshot || isMobilePlatform(snapshot.platform)) return;
   const shouldHide = computeDesktopOverlayShouldHide();
+  console.info("[login-diag] overlay", { desktopTab, modal: modal.kind, shouldHide });
   if (lastSyncedDesktopOverlayActive === shouldHide) return;
   lastSyncedDesktopOverlayActive = shouldHide;
   desktopOverlaySyncSeq += 1;
@@ -11569,6 +11571,16 @@ async function callCommand(
 ): Promise<boolean> {
   const isNavCmd =
     cmd === "switch_account" || cmd === "select_group_chat" || cmd === "select_provider";
+  // Opening an account (incl. the login page right after adding one from
+  // contacts) must land on the chats tab: on any other desktop tab the
+  // native webview overlay is hidden, so the login page would be invisible.
+  if (
+    (cmd === "switch_account" || cmd === "select_group_chat" || cmd === "add_account") &&
+    snapshot &&
+    !isMobilePlatform(snapshot.platform)
+  ) {
+    desktopTab = "chats";
+  }
   const isGroupSendCmd = cmd === "send_group_message";
   if (isNavCmd) {
     const myGen = ++navSwitchGen;
@@ -23343,6 +23355,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       state.activeAccount?.uuid === uuid &&
       !isMobilePlatform(state.platform)
     ) {
+      // Same account already active but maybe opened from contacts:
+      // return to chats so the (login) webview overlay becomes visible.
+      desktopTab = "chats";
+      syncDesktopOverlayActive();
       rerenderPreservingScroll();
       return;
     }

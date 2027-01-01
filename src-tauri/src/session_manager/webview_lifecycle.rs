@@ -2145,6 +2145,10 @@ impl SessionManager {
     let app_for_popup = app.clone();
     let spec_for_popup = provider_spec.clone();
     let key_for_popup = key.clone();
+    // Popups (OAuth/login) must share the owning account's isolated data
+    // store, never the default shared store, or accounts cross sessions.
+    let popup_uuid = parsed_uuid;
+    let popup_profile_dir = profile_dir.to_path_buf();
     let popup_counter = Arc::new(AtomicU64::new(1));
 
     let alive_load = Arc::clone(&alive_flag);
@@ -2457,9 +2461,22 @@ impl SessionManager {
         popup_builder
       };
       #[cfg(target_os = "macos")]
-      let popup_builder = popup_builder.user_agent(
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
-      );
+      let popup_builder = {
+        let _ = &popup_profile_dir;
+        if platform::macos_supports_persistent_data_stores() {
+          popup_builder.data_store_identifier(*popup_uuid.as_bytes())
+        } else {
+          popup_builder.incognito(true)
+        }
+        .user_agent(
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+        )
+      };
+      #[cfg(not(target_os = "macos"))]
+      let popup_builder = {
+        let _ = popup_uuid;
+        popup_builder.data_directory(popup_profile_dir.clone())
+      };
       let popup_builder = popup_builder
       .title(&popup_title)
       .on_download(move |_wv, event| {
