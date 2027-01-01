@@ -139,69 +139,6 @@ jobs:
             pkg-config \
             rpm
           sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2 || true
-      - name: Install Linux cross-compile dependencies
-        if: matrix.cross
-        env:
-          APT_ARCH: ${{ matrix.apt_arch }}
-        run: |
-          set -euo pipefail
-          sudo dpkg --add-architecture "$APT_ARCH"
-          if [ "$APT_ARCH" = "armhf" ]; then
-            sudo tee /etc/apt/sources.list.d/ubuntu-ports.list >/dev/null <<'EOF'
-          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse
-          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse
-          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-security main restricted universe multiverse
-          EOF
-          fi
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev:$APT_ARCH \
-            libgtk-3-dev:$APT_ARCH \
-            libayatana-appindicator3-dev:$APT_ARCH \
-            librsvg2-dev:$APT_ARCH \
-            libssl-dev:$APT_ARCH \
-            libxdo-dev:$APT_ARCH \
-            libxkbcommon-dev:$APT_ARCH \
-            libxkbcommon-x11-dev:$APT_ARCH \
-            libxcb1-dev:$APT_ARCH \
-            libxcb-randr0-dev:$APT_ARCH \
-            libxcb-shm0-dev:$APT_ARCH \
-            libxcb-shape0-dev:$APT_ARCH \
-            libxcb-xfixes0-dev:$APT_ARCH \
-            libgbm-dev:$APT_ARCH \
-            libdrm-dev:$APT_ARCH \
-            libwayland-dev:$APT_ARCH \
-            libdbus-1-dev:$APT_ARCH \
-            libpipewire-0.3-dev:$APT_ARCH \
-            libspa-0.2-dev:$APT_ARCH \
-            libclang-dev:$APT_ARCH \
-            patchelf file xdg-utils pkg-config rpm
-          if [ "$APT_ARCH" = "armhf" ]; then
-            sudo apt-get install -y gcc-arm-linux-gnueabihf libc6-dev:armhf
-          else
-            sudo apt-get install -y gcc-multilib libc6-dev:i386
-          fi
-          {
-            echo "PKG_CONFIG_ALLOW_CROSS=1"
-            echo "PKG_CONFIG_LIBDIR=/usr/lib/${{ matrix.multiarch }}/pkgconfig:/usr/share/pkgconfig"
-            echo "PKG_CONFIG_PATH="
-          } >> "$GITHUB_ENV"
-          if [ "$APT_ARCH" = "armhf" ]; then
-            {
-              echo "CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc"
-              echo "CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc"
-              echo "CXX_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-g++"
-            } >> "$GITHUB_ENV"
-          else
-            printf '#!/usr/bin/env bash\nexec gcc -m32 "$@"\n' > /tmp/gcc-m32
-            printf '#!/usr/bin/env bash\nexec g++ -m32 "$@"\n' > /tmp/g++-m32
-            chmod +x /tmp/gcc-m32 /tmp/g++-m32
-            {
-              echo "CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_LINKER=/tmp/gcc-m32"
-              echo "CC_i686_unknown_linux_gnu=/tmp/gcc-m32"
-              echo "CXX_i686_unknown_linux_gnu=/tmp/g++-m32"
-            } >> "$GITHUB_ENV"
-          fi
       - name: Check optional private extension overlay
         id: pro_overlay
         env:
@@ -258,6 +195,7 @@ jobs:
           workspaces: ./src-tauri -> target
           key: ${{ matrix.artifact }}
       - run: npm ci
+        if: ${{ !matrix.cross }}
       - name: Fetch sing-box sidecar binaries
         run: node scripts/fetch-sing-box.mjs --targets ${{ matrix.targets }}
       - name: Build social-bridge sidecar binaries
@@ -272,7 +210,7 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: ${{ matrix.os == 'macos' && '13.0' || '' }}
         run: npm run tauri -- build ${{ matrix.build }} --config ${{ steps.pro_overlay.outputs.enabled == 'true' && 'src-tauri/tauri.desktop.pro.conf.json' || 'src-tauri/tauri.desktop.conf.json' }} --ci
       - name: Build official Linux desktop package
-        if: matrix.os == 'linux'
+        if: matrix.os == 'linux' && !matrix.cross
         shell: bash
         env:
           MULTI-AI_EDITION: official
@@ -285,6 +223,63 @@ jobs:
         run: |
           set -o pipefail
           npm run tauri -- build ${{ matrix.build }} --config ${{ steps.pro_overlay.outputs.enabled == 'true' && 'src-tauri/tauri.desktop.pro.conf.json' || 'src-tauri/tauri.desktop.conf.json' }} --ci
+      - name: Build Linux cross package in Debian bookworm container
+        if: matrix.cross
+        env:
+          TARGET: ${{ matrix.targets }}
+          BUILD_ARGS: ${{ matrix.build }}
+          APT_ARCH: ${{ matrix.apt_arch }}
+          MULTIARCH: ${{ matrix.multiarch }}
+          CONFIG: ${{ steps.pro_overlay.outputs.enabled == 'true' && 'src-tauri/tauri.desktop.pro.conf.json' || 'src-tauri/tauri.desktop.conf.json' }}
+          MULTI-AI_EDITION: official
+          MULTI-AI_SERVER_URL: ${{ secrets.MULTI-AI_SERVER_URL }}
+          MULTI-AI_PRO_PUBLIC_KEY_B64: ${{ secrets.MULTI-AI_PRO_PUBLIC_KEY_B64 }}
+          MAI_RELAY_URL: ${{ secrets.MAI_RELAY_URL }}
+        run: |
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD":/work -w /work \
+            -e TARGET -e BUILD_ARGS -e APT_ARCH -e MULTIARCH -e CONFIG \
+            -e MULTI-AI_EDITION -e MULTI-AI_SERVER_URL -e MULTI-AI_PRO_PUBLIC_KEY_B64 -e MAI_RELAY_URL \
+            debian:bookworm bash -euxo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              dpkg --add-architecture "$APT_ARCH"
+              apt-get update
+              apt-get install -y --no-install-recommends ca-certificates curl git build-essential pkg-config patchelf file xdg-utils rpm libfuse2
+              apt-get install -y --no-install-recommends \
+                libwebkit2gtk-4.1-dev:$APT_ARCH libgtk-3-dev:$APT_ARCH libayatana-appindicator3-dev:$APT_ARCH librsvg2-dev:$APT_ARCH \
+                libssl-dev:$APT_ARCH libxdo-dev:$APT_ARCH libxkbcommon-dev:$APT_ARCH libxkbcommon-x11-dev:$APT_ARCH \
+                libxcb1-dev:$APT_ARCH libxcb-randr0-dev:$APT_ARCH libxcb-shm0-dev:$APT_ARCH libxcb-shape0-dev:$APT_ARCH libxcb-xfixes0-dev:$APT_ARCH \
+                libgbm-dev:$APT_ARCH libdrm-dev:$APT_ARCH libwayland-dev:$APT_ARCH libdbus-1-dev:$APT_ARCH \
+                libpipewire-0.3-dev:$APT_ARCH libspa-0.2-dev:$APT_ARCH libclang-dev:$APT_ARCH
+              if [ "$APT_ARCH" = armhf ]; then
+                apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev:armhf
+              else
+                apt-get install -y --no-install-recommends gcc-multilib libc6-dev:i386
+              fi
+              curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+              apt-get install -y --no-install-recommends nodejs
+              curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+              . "$HOME/.cargo/env"
+              rustup target add "$TARGET"
+              export PKG_CONFIG_ALLOW_CROSS=1
+              export PKG_CONFIG_LIBDIR="/usr/lib/$MULTIARCH/pkgconfig:/usr/share/pkgconfig"
+              export PKG_CONFIG_PATH=""
+              if [ "$APT_ARCH" = armhf ]; then
+                export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc
+                export CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc
+                export CXX_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-g++
+              else
+                printf "#!/usr/bin/env bash\nexec gcc -m32 \"$@\"\n" > /tmp/gcc-m32
+                printf "#!/usr/bin/env bash\nexec g++ -m32 \"$@\"\n" > /tmp/g++-m32
+                chmod +x /tmp/gcc-m32 /tmp/g++-m32
+                export CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_LINKER=/tmp/gcc-m32
+                export CC_i686_unknown_linux_gnu=/tmp/gcc-m32
+                export CXX_i686_unknown_linux_gnu=/tmp/g++-m32
+              fi
+              npm ci
+              node scripts/fetch-sing-box.mjs --targets "$TARGET"
+              npm run tauri -- build $BUILD_ARGS --config "$CONFIG" --ci
+            '
       - name: Pack macOS DMG and update archive
         if: matrix.os == 'macos'
         run: |
@@ -456,69 +451,6 @@ jobs:
             pkg-config \
             rpm
           sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2 || true
-      - name: Install Linux cross-compile dependencies
-        if: matrix.cross
-        env:
-          APT_ARCH: ${{ matrix.apt_arch }}
-        run: |
-          set -euo pipefail
-          sudo dpkg --add-architecture "$APT_ARCH"
-          if [ "$APT_ARCH" = "armhf" ]; then
-            sudo tee /etc/apt/sources.list.d/ubuntu-ports.list >/dev/null <<'EOF'
-          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse
-          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse
-          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-security main restricted universe multiverse
-          EOF
-          fi
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev:$APT_ARCH \
-            libgtk-3-dev:$APT_ARCH \
-            libayatana-appindicator3-dev:$APT_ARCH \
-            librsvg2-dev:$APT_ARCH \
-            libssl-dev:$APT_ARCH \
-            libxdo-dev:$APT_ARCH \
-            libxkbcommon-dev:$APT_ARCH \
-            libxkbcommon-x11-dev:$APT_ARCH \
-            libxcb1-dev:$APT_ARCH \
-            libxcb-randr0-dev:$APT_ARCH \
-            libxcb-shm0-dev:$APT_ARCH \
-            libxcb-shape0-dev:$APT_ARCH \
-            libxcb-xfixes0-dev:$APT_ARCH \
-            libgbm-dev:$APT_ARCH \
-            libdrm-dev:$APT_ARCH \
-            libwayland-dev:$APT_ARCH \
-            libdbus-1-dev:$APT_ARCH \
-            libpipewire-0.3-dev:$APT_ARCH \
-            libspa-0.2-dev:$APT_ARCH \
-            libclang-dev:$APT_ARCH \
-            patchelf file xdg-utils pkg-config rpm
-          if [ "$APT_ARCH" = "armhf" ]; then
-            sudo apt-get install -y gcc-arm-linux-gnueabihf libc6-dev:armhf
-          else
-            sudo apt-get install -y gcc-multilib libc6-dev:i386
-          fi
-          {
-            echo "PKG_CONFIG_ALLOW_CROSS=1"
-            echo "PKG_CONFIG_LIBDIR=/usr/lib/${{ matrix.multiarch }}/pkgconfig:/usr/share/pkgconfig"
-            echo "PKG_CONFIG_PATH="
-          } >> "$GITHUB_ENV"
-          if [ "$APT_ARCH" = "armhf" ]; then
-            {
-              echo "CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc"
-              echo "CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc"
-              echo "CXX_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-g++"
-            } >> "$GITHUB_ENV"
-          else
-            printf '#!/usr/bin/env bash\nexec gcc -m32 "$@"\n' > /tmp/gcc-m32
-            printf '#!/usr/bin/env bash\nexec g++ -m32 "$@"\n' > /tmp/g++-m32
-            chmod +x /tmp/gcc-m32 /tmp/g++-m32
-            {
-              echo "CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_LINKER=/tmp/gcc-m32"
-              echo "CC_i686_unknown_linux_gnu=/tmp/gcc-m32"
-              echo "CXX_i686_unknown_linux_gnu=/tmp/g++-m32"
-            } >> "$GITHUB_ENV"
-          fi
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -531,6 +463,7 @@ jobs:
           workspaces: ./src-tauri -> target
           key: ${{ matrix.artifact }}
       - run: npm ci
+        if: ${{ !matrix.cross }}
       - name: Fetch sing-box sidecar binaries
         run: node scripts/fetch-sing-box.mjs --targets ${{ matrix.targets }}
       - name: Build pure open-source desktop package
@@ -540,7 +473,7 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: ${{ matrix.os == 'macos' && '13.0' || '' }}
         run: npm run tauri -- build ${{ matrix.build }} --config src-tauri/tauri.desktop.conf.json --ci
       - name: Build pure open-source Linux desktop package
-        if: matrix.os == 'linux'
+        if: matrix.os == 'linux' && !matrix.cross
         shell: bash
         env:
           MULTI-AI_EDITION: community
@@ -550,6 +483,60 @@ jobs:
         run: |
           set -o pipefail
           npm run tauri -- build ${{ matrix.build }} --config src-tauri/tauri.desktop.conf.json --ci
+      - name: Build Linux cross package in Debian bookworm container
+        if: matrix.cross
+        env:
+          TARGET: ${{ matrix.targets }}
+          BUILD_ARGS: ${{ matrix.build }}
+          APT_ARCH: ${{ matrix.apt_arch }}
+          MULTIARCH: ${{ matrix.multiarch }}
+          CONFIG: ${{ steps.pro_overlay.outputs.enabled == 'true' && 'src-tauri/tauri.desktop.pro.conf.json' || 'src-tauri/tauri.desktop.conf.json' }}
+          MULTI-AI_EDITION: community
+        run: |
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD":/work -w /work \
+            -e TARGET -e BUILD_ARGS -e APT_ARCH -e MULTIARCH -e CONFIG \
+            -e MULTI-AI_EDITION \
+            debian:bookworm bash -euxo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              dpkg --add-architecture "$APT_ARCH"
+              apt-get update
+              apt-get install -y --no-install-recommends ca-certificates curl git build-essential pkg-config patchelf file xdg-utils rpm libfuse2
+              apt-get install -y --no-install-recommends \
+                libwebkit2gtk-4.1-dev:$APT_ARCH libgtk-3-dev:$APT_ARCH libayatana-appindicator3-dev:$APT_ARCH librsvg2-dev:$APT_ARCH \
+                libssl-dev:$APT_ARCH libxdo-dev:$APT_ARCH libxkbcommon-dev:$APT_ARCH libxkbcommon-x11-dev:$APT_ARCH \
+                libxcb1-dev:$APT_ARCH libxcb-randr0-dev:$APT_ARCH libxcb-shm0-dev:$APT_ARCH libxcb-shape0-dev:$APT_ARCH libxcb-xfixes0-dev:$APT_ARCH \
+                libgbm-dev:$APT_ARCH libdrm-dev:$APT_ARCH libwayland-dev:$APT_ARCH libdbus-1-dev:$APT_ARCH \
+                libpipewire-0.3-dev:$APT_ARCH libspa-0.2-dev:$APT_ARCH libclang-dev:$APT_ARCH
+              if [ "$APT_ARCH" = armhf ]; then
+                apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf libc6-dev:armhf
+              else
+                apt-get install -y --no-install-recommends gcc-multilib libc6-dev:i386
+              fi
+              curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+              apt-get install -y --no-install-recommends nodejs
+              curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+              . "$HOME/.cargo/env"
+              rustup target add "$TARGET"
+              export PKG_CONFIG_ALLOW_CROSS=1
+              export PKG_CONFIG_LIBDIR="/usr/lib/$MULTIARCH/pkgconfig:/usr/share/pkgconfig"
+              export PKG_CONFIG_PATH=""
+              if [ "$APT_ARCH" = armhf ]; then
+                export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc
+                export CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc
+                export CXX_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-g++
+              else
+                printf "#!/usr/bin/env bash\nexec gcc -m32 \"$@\"\n" > /tmp/gcc-m32
+                printf "#!/usr/bin/env bash\nexec g++ -m32 \"$@\"\n" > /tmp/g++-m32
+                chmod +x /tmp/gcc-m32 /tmp/g++-m32
+                export CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_LINKER=/tmp/gcc-m32
+                export CC_i686_unknown_linux_gnu=/tmp/gcc-m32
+                export CXX_i686_unknown_linux_gnu=/tmp/g++-m32
+              fi
+              npm ci
+              node scripts/fetch-sing-box.mjs --targets "$TARGET"
+              npm run tauri -- build $BUILD_ARGS --config "$CONFIG" --ci
+            '
       - name: Pack macOS Community DMG and update archive
         if: matrix.os == 'macos'
         run: |
