@@ -20189,7 +20189,7 @@ function renderRightStage(state: ManagerSnapshot, provider: ProviderInfo): strin
     }
   }
 
-  if (!provider.enabled) {
+  if (!provider.enabled && state.activeAccount) {
     return `
       <main class="right-placeholder">
         <div class="stage-card">
@@ -20200,6 +20200,20 @@ function renderRightStage(state: ManagerSnapshot, provider: ProviderInfo): strin
         </div>
       </main>
     `;
+  }
+
+  if (!state.activeAccount) {
+    const hasAccounts = state.accounts.length > 0;
+    return `
+    <main class="right-placeholder">
+      <div class="stage-card stage-welcome-card">
+        <div class="stage-logo-tile stage-welcome-tile">${renderAppLogoSvg("stage-welcome-logo")}</div>
+        <div class="placeholder-title">${tHtml("欢迎使用多AI协同工具-天枢阁")}</div>
+        <div class="placeholder-desc">${hasAccounts ? tHtml("众 AI 已入阁候命。从左侧选择一个令牌进入对话，或去名录再添令牌。") : tHtml("天枢主调度，阁藏众智。汇聚国内外主流 AI，独立隔离入阁、会盟协同、观星多屏、造化创作，皆在一阁之中。先去名录添一枚令牌，开启你的多 AI 协同。")}</div>
+        <button class="btn primary" data-desktop-quick-action="goto-contacts" type="button">${tHtml("+ 去名录添令牌")}</button>
+      </div>
+    </main>
+  `;
   }
 
   return `
@@ -24037,7 +24051,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       ev.stopPropagation();
       const action = btn.dataset.desktopQuickAction;
       desktopQuickMenuOpen = false;
-      if (action === "create-group") {
+      if (action === "goto-contacts") {
+        changeDesktopTab("contacts");
+        rerenderPreservingScroll();
+      } else if (action === "create-group") {
         await openCreateGroupModal(state);
       } else if (action === "new-note") {
         await setModal({
