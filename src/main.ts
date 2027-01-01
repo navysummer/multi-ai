@@ -119,9 +119,11 @@ import {
   closeActiveExtensionModal,
   collectExtensionPreservedInputIds,
   findDesktopExtensionTab,
+  getAllDesktopExtensions,
   getDesktopExtensions,
   getDesktopExtensionTabs,
   hasActiveExtensionModal,
+  setExtensionEnabled,
   type DesktopExtensionContext,
   type DesktopExtensionTab,
   type ExtensionUnreadTarget,
@@ -441,7 +443,8 @@ const BROADCAST_CHANNEL_STORAGE_KEY = "multi_ai_broadcast_channel";
 function getDefaultBroadcastPrompt(): string {
   return t("你好");
 }
-const BROADCAST_PROTOCOL_PROVIDERS: readonly ProviderId[] = ["muse", "hark", "cue", "xiaodou", "dot", "gemini"];
+const BROADCAST_PROTOCOL_PROVIDERS: readonly ProviderId[] = ["muse", "hark", "cue", "xiaodou", "dot", "gemini", "chatgpt", "claude", "grok", "perplexity", "mistral", "deepseek", "kimi", "chatglm"];
+const NATIVE_WEBAI_PROVIDERS: readonly string[] = ["chatgpt", "claude", "grok", "perplexity", "mistral", "deepseek", "kimi", "chatglm"];
 const museNetDraftState: {
   inviteUrl: string;
   hostUuid: string;
@@ -812,6 +815,7 @@ type ModalMode =
       error?: string;
     }
   | { kind: "update" }
+  | { kind: "plugins" }
   | { kind: "thanks"; loading: boolean; data: SpecialThanksInfo | null; error?: string }
   | {
       kind: "sponsors";
@@ -2125,24 +2129,26 @@ const PROVIDER_LOGOS: Record<string, ProviderLogoSpec> = {
   xiaodou: { src: "/logos/xiaodou.png", fullBleed: true },
   dot: { src: "/logos/dot.png", fullBleed: false },
   gemini: { src: "/logos/gemini.svg", fullBleed: true },
+  grok: { src: "/logos/grok.svg", fullBleed: false },
+  instinct: { src: "/logos/instinct.svg", fullBleed: false },
+  chatgpt: { src: "/logos/chatgpt.svg", fullBleed: false },
+  claude: { src: "/logos/claude.svg", fullBleed: false },
+  metaai: { src: "/logos/metaai.svg", fullBleed: false },
+  copilot: { src: "/logos/copilot.svg", fullBleed: false },
+  perplexity: { src: "/logos/perplexity.svg", fullBleed: false },
+  mistral: { src: "/logos/mistral.svg", fullBleed: false },
+  doubao: { src: "/logos/doubao.svg", fullBleed: false },
+  deepseek: { src: "/logos/deepseek.svg", fullBleed: false },
+  qianwen: { src: "/logos/qianwen.svg", fullBleed: false },
+  yuanbao: { src: "/logos/yuanbao.svg", fullBleed: false },
+  kimi: { src: "/logos/kimi.svg", fullBleed: false },
+  yiyan: { src: "/logos/yiyan.svg", fullBleed: false },
+  xinghuo: { src: "/logos/xinghuo.svg", fullBleed: false },
+  chatglm: { src: "/logos/chatglm.svg", fullBleed: false },
+  hailuo: { src: "/logos/hailuo.svg", fullBleed: false },
 };
-
-const UNSUPPORTED_BUILTIN_PROVIDER_IDS = new Set(["grok", "instinct"]);
-
-function isUnsupportedProvider(provider?: ProviderInfo | null): boolean {
-  if (!provider) return false;
-  return !provider.enabled || (!provider.isCustom && UNSUPPORTED_BUILTIN_PROVIDER_IDS.has(provider.id));
-}
-
-function isUnsupportedProviderId(
-  providerId?: string | null,
-  state?: ManagerSnapshot | null
-): boolean {
-  if (!providerId) return false;
-  const prov = state?.providers.find((p) => p.id === providerId);
-  if (prov) return isUnsupportedProvider(prov);
-  return UNSUPPORTED_BUILTIN_PROVIDER_IDS.has(providerId);
-}
+const DOMESTIC_PROVIDER_IDS = new Set(["doubao","deepseek","qianwen","yuanbao","kimi","yiyan","xinghuo","chatglm","hailuo","xiaodou"]);
+const FOREIGN_PROVIDER_IDS = new Set(["chatgpt","claude","metaai","copilot","perplexity","mistral","gemini","grok","muse","hark","cue","dot","instinct"]);
 
 const GROUP_SKILL_PRESETS: Array<Omit<GroupSharedSkill, "id" | "enabled">> = [
   {
@@ -2374,7 +2380,6 @@ const EXTERNAL_AGENT_PRESETS: Array<{
 ];
 
 const ICON_REFRESH = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>`;
-const ICON_COMPUTER_CONTROL = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
 const ICON_EDIT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
 const ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
 const ICON_USER_PLUS = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>`;
@@ -2387,7 +2392,6 @@ const ICON_ACCOUNT_GROUP = `<svg width="14" height="14" viewBox="0 0 24 24" fill
 const ICON_MULTI_SELECT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 2.8 2.8L16.5 9"/></svg>`;
 const ICON_MEGAPHONE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>`;
 const ICON_PIN = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><line x1="12" x2="12" y1="7" y2="13"/><line x1="15" x2="9" y1="10" y2="10"/></svg>`;
-const ICON_SYNC = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
 const ICON_QR_SCAN = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" x2="17" y1="12" y2="12"/></svg>`;
 const ICON_COPY = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 const ICON_QUOTE = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6a4 4 0 0 1-4 4Z"/><path d="M20 17h-4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6a4 4 0 0 1-4 4Z"/></svg>`;
@@ -2620,7 +2624,7 @@ let nativeLanguageUpdate = Promise.resolve();
 
 function syncNativeLanguage(): Promise<void> {
   const language = getLanguage();
-  document.title = t("多AI协同");
+  document.title = t("天枢阁");
   nativeLanguageUpdate = nativeLanguageUpdate
     .then(() => invoke<void>("set_app_language", { language }))
     .catch(() => {});
@@ -3934,6 +3938,7 @@ function computeDesktopOverlayShouldHide(): boolean {
     Boolean(pluginsBridge?.isPluginsModalOpen()) ||
     Boolean(pluginsBridge?.isPluginFpOverlayActive()) ||
     Boolean(findDesktopExtensionTab(desktopTab)?.hidesNativeWebview) ||
+    desktopTab !== "chats" ||
     !isDesktopSplitLeftVisible()
   );
 }
@@ -4040,6 +4045,12 @@ function buildDesktopExtensionContext(state: ManagerSnapshot): DesktopExtensionC
     },
     getUnreadCount(target: ExtensionUnreadTarget): number {
       return getUnreadCount(unreadKeyForExtensionTarget(target));
+    },
+    acceptSnapshot(next: ManagerSnapshot) {
+      if (acceptSnapshot(next)) {
+        syncViewModeFromSnapshot(snapshot!);
+        rerenderPreservingScroll();
+      }
     },
     t,
     tHtml,
@@ -6479,21 +6490,11 @@ async function openWelfareModal(preferredTab?: "lottery" | "wins", force = false
 }
 
 function renderSponsorsTopbarChip(): string {
-  const entry = getSponsorsEntryDisplay();
-  if (!entry) return "";
+  const entry = getSponsorsEntryDisplay() ?? { text: t("赞助商"), badge: "" };
   const badgeHtml = entry.badge
     ? `<span class="welfare-entry-badge accent">${escapeHtml(entry.badge)}</span>`
     : "";
   return `<button id="topbar-sponsors-btn" class="lg-topbar-chip sponsors-chip ${modal.kind === "sponsors" ? "active" : ""}" title="${escapeHtml(entry.text)}" type="button"><span>${escapeHtml(entry.text)}</span>${badgeHtml}</button>`;
-}
-
-function renderWelfareTopbarChip(): string {
-  const entry = getWelfareEntryDisplay();
-  if (!entry) return "";
-  const badgeHtml = entry.badge
-    ? `<span class="welfare-entry-badge ${entry.badgeKind}">${escapeHtml(entry.badge)}</span>`
-    : "";
-  return `<button id="topbar-welfare-btn" class="lg-topbar-chip welfare-chip ${modal.kind === "welfare" ? "active" : ""}" title="${escapeHtml(entry.text)}" type="button"><span>${escapeHtml(entry.text)}</span>${badgeHtml}</button>`;
 }
 
 function renderMobileWelfareEntry(): string {
@@ -6915,7 +6916,7 @@ function bindInlineProxySponsorRoots(): void {
 }
 
 function renderAppLogoSvg(className: string): string {
-  return `<svg class="${className}" viewBox="0 0 512 512" aria-label="${tHtml("多AI协同")}" role="img"><rect x="20" y="20" width="472" height="472" rx="112" fill="#1556E8"/><rect x="127" y="130" width="302" height="210" rx="36" fill="#65DED0"/><rect x="83" y="172" width="302" height="210" rx="36" fill="#F7FAFF"/><circle cx="234" cy="247" r="33" fill="#1556E8"/><path d="M 167 333 C 167 308 190 290 220 290 H 248 C 278 290 301 308 301 333 Q 301 342 292 342 H 176 Q 167 342 167 333 Z" fill="#1556E8"/></svg>`;
+  return `<svg class="${className}" viewBox="0 0 1024 1024" aria-label="${tHtml("天枢阁 · 多AI协同")}" role="img"><rect x="0" y="0" width="1024" height="1024" rx="224" fill="#0f0d0a"/><rect x="8" y="8" width="1008" height="1008" rx="218" stroke="#c9a25f" stroke-opacity="0.35" stroke-width="10"/><polyline points="210,260 390,190 540,270 650,390 730,540 590,660 410,700" stroke="#c9a25f" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/><circle cx="390" cy="190" r="32" fill="#d8b97f"/><circle cx="540" cy="270" r="30" fill="#d8b97f"/><circle cx="650" cy="390" r="34" fill="#d8b97f"/><circle cx="730" cy="540" r="30" fill="#d8b97f"/><circle cx="590" cy="660" r="32" fill="#d8b97f"/><circle cx="410" cy="700" r="28" fill="#d8b97f"/><circle cx="210" cy="260" r="62" fill="#b0564a" stroke="#d8b97f" stroke-width="10"/><circle cx="210" cy="260" r="20" fill="#f0e6d2" fill-opacity="0.85"/><circle cx="820" cy="300" r="14" fill="#6f9b8a" fill-opacity="0.85"/></svg>`;
 }
 
 function normalizeCloudProviderUi(provider?: CloudSyncProvider | null): "self_hosted" | "webdav" {
@@ -7017,15 +7018,13 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
         html: item.html,
         hasAlert: Boolean(item.hasAlert),
       }))
-    : aiPills.map((p) => {
+    : aiPills.filter((p) => p.id === "all" || p.id === "group" || p.id === "external").map((p) => {
     const active = desktopTab === "chats" && isDesktopSplitLeftVisible() && effectiveAiFilter === p.id;
     const prov =
       p.id !== "all" && p.id !== "group" && p.id !== "external"
         ? state.providers.find((x) => x.id === p.id)
         : undefined;
-    const unsupported = Boolean(prov && isUnsupportedProvider(prov));
-    const baseTip = p.count > 0 ? `${p.label} (${p.count})` : p.label;
-    const tip = unsupported ? `${baseTip} · ${t("暂未支持")}` : baseTip;
+    const tip = p.count > 0 ? `${p.label} (${p.count})` : p.label;
     let iconInner = "";
     if (p.id === "all") {
       iconInner = `
@@ -7047,14 +7046,14 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
         ? renderProviderLogo(prov, "lg-dock-provider-logo")
         : `<span class="lg-dock-provider-fallback">${escapeHtml(Array.from(p.label.trim())[0] ?? "A")}</span>`;
       iconInner = `
-        <span class="lg-dock-app-tile ai-prov ${unsupported ? "is-unsupported" : ""}">${logoHtml}</span>
+        <span class="lg-dock-app-tile ai-prov">${logoHtml}</span>
         ${p.hasUnread ? `<span class="lg-dock-dot unread" aria-hidden="true"></span>` : p.hasAlert ? `<span class="lg-dock-dot alert" aria-hidden="true"></span>` : ""}
       `;
     }
     return {
       hasAlert: Boolean(p.hasUnread || p.hasAlert || (p.id === "all" && unreadTotal > 0)),
       html: `
-        <button class="wx-rail-btn ${active ? "active" : ""} ${unsupported ? "is-unsupported" : ""}" data-chat-filter="${escapeHtml(p.id)}" title="${escapeHtml(tip)}" type="button" ${unsupported ? `disabled aria-disabled="true"` : ""}>
+        <button class="wx-rail-btn ${active ? "active" : ""}" data-chat-filter="${escapeHtml(p.id)}" title="${escapeHtml(tip)}" type="button">
           <span class="wx-rail-icon">${iconInner}</span>
         </button>
       `,
@@ -7122,7 +7121,7 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
       </nav>
       ${pagerHtml}
       <div class="wx-rail-footer">
-        ${pluginsBridge ? `<button id="rail-plugins-btn" class="wx-rail-util-btn ${pluginsBridge.isPluginsModalOpen() ? "active" : ""}" title="${tHtml("AI 平台插件")}" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/><circle cx="12" cy="12" r="3"/></svg></button>` : ""}
+        <button id="rail-appearance-btn" class="wx-rail-util-btn" title="${tHtml("外观 · 天枢阁")}" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></button>
         <button id="rail-brain-btn" class="wx-rail-util-btn ${modal.kind === "brain" ? "active" : ""}" title="${tHtml("内置大脑 · 配置主模型与多号大脑")}" type="button">
           <span class="wx-rail-icon">
             ${ICON_BRAIN}
@@ -7138,7 +7137,7 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
         <button id="github-btn" class="wx-rail-util-btn" title="${tHtml("GitHub 开源仓库")}" type="button">
           ${ICON_GITHUB}
         </button>
-        <button id="settings-btn" class="wx-rail-util-btn ${state.globalShortcutError || updateState.result?.hasUpdate || updateState.result?.hotUpdateAvailable || updateState.result?.graceUpdateRequired || updateState.result?.forceUpdateRequired ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">
+        <button id="settings-btn" class="wx-rail-util-btn ${modal.kind === "settings" ? "active" : ""} ${state.globalShortcutError || updateState.result?.hasUpdate || updateState.result?.hotUpdateAvailable || updateState.result?.graceUpdateRequired || updateState.result?.forceUpdateRequired ? "has-warn" : ""}" title="${state.globalShortcutError ? escapeHtml(state.globalShortcutError) : t("设置与外观")}" type="button">
           ${ICON_SETTINGS}
           ${state.globalShortcutError || updateState.result?.hasUpdate || updateState.result?.hotUpdateAvailable || updateState.result?.graceUpdateRequired || updateState.result?.forceUpdateRequired ? `<span class="warn-dot" aria-hidden="true"></span>` : ""}
         </button>
@@ -7253,8 +7252,6 @@ function renderDesktopSplitSocialListCol(
 function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
   const isMac = state.platform === "macos";
   const kbdText = isMac ? "⌘K" : "Ctrl K";
-  const syncInd = getCloudSyncIndicator(state);
-  const remoteCount = (state.remoteHosts ?? []).length;
   const winControls = renderWindowsCaptionControls(state.platform);
 
   const extCtx = buildDesktopExtensionContext(state);
@@ -7285,53 +7282,25 @@ function renderDesktopTopCapsuleBar(state: ManagerSnapshot): string {
     <header class="glass-topbar" data-wx-drag="1">
       <div class="glass-topbar-left" data-wx-drag="1">
         ${renderAppLogoSvg("glass-topbar-brand-img")}
-        <span class="glass-topbar-title">${tHtml("多AI协同")}</span>
+        <span class="glass-topbar-title">${tHtml("天枢阁")}</span>
         <div class="lg-topbar-nav-chips">
           <button class="lg-topbar-chip ${desktopTab === "contacts" ? "active" : ""}" data-desktop-tab="contacts" type="button">${tHtml("通讯录")}</button>
           <button class="lg-topbar-chip ${desktopTab === "pools" ? "active" : ""}" data-desktop-tab="pools" type="button">${tHtml("代理池")}</button>
           <button class="lg-topbar-chip ${desktopTab === "notes" ? "active" : ""}" data-desktop-tab="notes" type="button">${tHtml("笔记本")}</button>
           ${extTabsHtml}
-          ${pluginsBridge ? `<button id="topbar-plugins-btn" class="lg-topbar-chip ${pluginsBridge.isPluginsModalOpen() ? "active" : ""}" title="${tHtml("AI 平台插件")}" type="button">🧩 ${tHtml("插件")}</button>` : ""}
+          <button id="topbar-plugins-btn" class="lg-topbar-chip ${modal.kind === "plugins" || pluginsBridge?.isPluginsModalOpen() ? "active" : ""}" title="${tHtml("插件管理")}" type="button">${tHtml("插件")}</button>
+          <button id="topbar-thanks-btn" class="lg-topbar-chip ${modal.kind === "thanks" ? "active" : ""}" title="${tHtml("特别感谢")}" type="button">${tHtml("特别感谢")}</button>
           ${renderSponsorsTopbarChip()}
-          ${renderWelfareTopbarChip()}
           ${renderAnnouncementsTopbarBtn(false)}
           ${splitModeControlHtml}
         </div>
       </div>
       <div class="glass-topbar-right">
-        ${(() => {
-          const cuEnabled = Boolean(state.settings.computerUse?.enabled);
-          if (!cuEnabled && remoteCount <= 0) return "";
-          const hostCount = remoteCount + (cuEnabled ? 1 : 0);
-          const tip = cuEnabled
-            ? remoteCount > 0
-              ? t("电脑控制已开启 · 共 {0} 台电脑在线（点击管理）", String(hostCount))
-              : t("电脑控制已开启（点击管理设置）")
-            : t("{0} 台远程电脑在线（点击管理）", String(remoteCount));
-          const activeClass = modal.kind === "settings" && modal.tab === "computer" ? "active" : "";
-          const badgeHtml =
-            hostCount > 1
-              ? `<span class="computer-control-count">${hostCount}</span>`
-              : `<span class="computer-control-dot" aria-hidden="true"></span>`;
-          return `<button id="topbar-computer-control-btn" class="glass-icon-pill computer-control-pill ${activeClass}" title="${escapeHtml(tip)}" type="button">${ICON_COMPUTER_CONTROL}${badgeHtml}</button>`;
-        })()}
-        <button id="topbar-refresh-btn" class="glass-icon-pill ${topbarRefreshing ? "spinning" : ""}" title="${tHtml("立即刷新云端配置（赞助商 / 福利活动 / 账号状态）")}" type="button" ${topbarRefreshing ? "disabled" : ""}>${ICON_REFRESH}</button>
+        <button id="topbar-refresh-btn" class="glass-icon-pill ${topbarRefreshing ? "spinning" : ""}" title="${tHtml("立即刷新云端配置")}" type="button" ${topbarRefreshing ? "disabled" : ""}>${ICON_REFRESH}</button>
         <button id="glass-cmd-palette-btn" class="glass-cmd-pill" title="${tHtml("打开快速命令与搜索")}" type="button">
           <span>${tHtml("命令")}</span>
           <span class="glass-cmd-kbd">${kbdText}</span>
         </button>
-        ${(() => {
-          const acct = state.cloudAccount;
-          const loggedIn = Boolean(acct?.loggedIn);
-          const acctName = acct?.username?.trim() || "";
-          const initial = acctName ? acctName[0].toUpperCase() : "U";
-          if (!loggedIn) {
-            return `<button id="open-account-btn" class="glass-account-pill" title="${tHtml("登录或注册多AI协同账号")}" type="button"><span class="glass-account-icon">${ICON_ME}</span><span>${tHtml("登录")}</span></button>`;
-          }
-          return `<button id="open-account-btn" class="glass-account-pill is-logged-in" title="${tHtml("管理多AI协同账号：{0}", acctName)}" type="button"><span class="glass-account-avatar">${escapeHtml(initial)}</span><span class="glass-account-name">${escapeHtml(acctName)}</span></button>`;
-        })()}
-        <button id="sync-btn" class="glass-icon-pill ${syncInd?.dotClass === "online" ? "active" : ""}" title="${escapeHtml(syncInd ? syncInd.tooltip : t("多端加密同步"))}" type="button">${ICON_SYNC}</button>
-        ${updateState.result?.hasUpdate || updateState.result?.hotUpdateAvailable || updateState.result?.graceUpdateRequired || updateState.result?.forceUpdateRequired ? `<button id="check-update-btn" class="lg-topbar-chip active" title="${tHtml("发现新版本")}" type="button">${tHtml("更新")}</button>` : ""}
         ${winControls}
       </div>
     </header>
@@ -7342,9 +7311,8 @@ function renderDesktopPaneToggleGroup(): string {
   return "";
 }
 
-function renderDesktopQuickMenu(state: ManagerSnapshot): string {
+function renderDesktopQuickMenu(_state: ManagerSnapshot): string {
   if (!desktopQuickMenuOpen) return "";
-  const enabledProviders = state.providers.filter((p) => p.enabled);
   return `
     <div id="desktop-quick-backdrop" class="wx-plus-backdrop"></div>
     <div class="wx-plus-menu" role="menu">
@@ -7353,17 +7321,10 @@ function renderDesktopQuickMenu(state: ManagerSnapshot): string {
         <span>${tHtml("发起多 AI 群聊")}</span>
       </button>
       <div class="wx-plus-divider"></div>
-      ${enabledProviders
-        .map((p) => {
-          const unsupported = isUnsupportedProvider(p);
-          return `
-        <button class="wx-plus-item ${unsupported ? "is-unsupported" : ""}" data-desktop-quick-add="${escapeHtml(p.id)}" ${unsupported ? `title="${tHtml("暂未支持")}" disabled aria-disabled="true"` : ""} type="button">
-          <span class="wx-plus-icon">${renderProviderLogo(p, "wx-plus-logo")}</span>
-          <span>${tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(p)))}</span>
-        </button>
-      `;
-        })
-        .join("")}
+      <button class="wx-plus-item" data-desktop-quick-action="goto-contacts" type="button">
+        <span class="wx-plus-icon">${ICON_CONTACTS}</span>
+        <span>${tHtml("去通讯录新增账号")}</span>
+      </button>
       <div class="wx-plus-divider"></div>
       <button class="wx-plus-item" data-desktop-quick-action="custom-provider" type="button">
         <span class="wx-plus-icon">${ICON_PLUS}</span>
@@ -7409,7 +7370,7 @@ function buildDefaultChatPlatformFilterPills(state: ManagerSnapshot): ChatFilter
     ...state.providers.filter((p) => !(p.enabled && p.isPlugin && p.pinToSidebar)),
   ];
   for (const prov of orderedProviders) {
-    if (!prov.enabled || isUnsupportedProvider(prov)) continue;
+    if (!prov.enabled) continue;
     const accs = byProvider.get(prov.id) ?? [];
     if (prov.isCustom && accs.length === 0) continue;
     pills.push({
@@ -7466,7 +7427,6 @@ function buildChatPlatformFilterPills(state: ManagerSnapshot): ChatFilterPill[] 
 }
 
 function resolveEffectiveChatFilter(pills: ChatFilterPill[]): string {
-  if (isUnsupportedProviderId(chatPlatformFilter, snapshot)) return "all";
   return pills.some((p) => p.id === chatPlatformFilter) ? chatPlatformFilter : "all";
 }
 
@@ -7482,22 +7442,20 @@ function matchesChatFilterForHit(hit: GlobalSearchHit, filter: string): boolean 
 function renderChatPlatformFilterBar(state: ManagerSnapshot, variant: "desktop" | "mobile"): string {
   const allPills = buildAllChatPlatformFilterPills(state);
   if (allPills.length <= 2) return "";
-  const rawPills = buildChatPlatformFilterPills(state);
-  const pills = variant === "mobile" ? rawPills.filter((p) => !isUnsupportedProviderId(p.id, state)) : rawPills;
+  const pills = buildChatPlatformFilterPills(state);
   const activeId = resolveEffectiveChatFilter(pills);
   return `
     <div class="wx-chat-filter-bar ${variant === "mobile" ? "is-mobile" : ""}" ${variant === "mobile" ? `data-lg-lens-axis="x"` : ""} role="tablist">
       ${pills
         .map((p) => {
-          const unsupported = isUnsupportedProviderId(p.id, state);
-          const active = !unsupported && p.id === activeId;
+          const active = p.id === activeId;
           const dotHtml =
-            !active && !unsupported && p.hasUnread
+            !active && p.hasUnread
               ? `<span class="wx-filter-dot unread"></span>`
-              : !active && !unsupported && p.hasAlert
+              : !active && p.hasAlert
                 ? `<span class="wx-filter-dot alert"></span>`
                 : "";
-          return `<button class="wx-chat-filter-pill ${active ? "active" : ""} ${unsupported ? "is-unsupported" : ""}" data-chat-filter="${escapeHtml(p.id)}" role="tab" aria-selected="${active}" type="button" ${unsupported ? `disabled aria-disabled="true" title="${tHtml("暂未支持")}"` : ""}>${escapeHtml(p.label)}${dotHtml}</button>`;
+          return `<button class="wx-chat-filter-pill ${active ? "active" : ""}" data-chat-filter="${escapeHtml(p.id)}" role="tab" aria-selected="${active}" type="button">${escapeHtml(p.label)}${dotHtml}</button>`;
         })
         .join("")}
       <button id="chat-filter-config-btn" class="wx-chat-filter-config-btn" type="button" title="${tHtml("自定义显示与排序")}" aria-label="${tHtml("自定义显示与排序")}">${ICON_SETTINGS}</button>
@@ -8391,8 +8349,8 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
         <div class="wx-empty-col">
           <div class="wx-empty-text">${tHtml("当前分类下暂无匹配会话")}</div>
           <div class="wx-empty-actions">
-            ${filterProv && filterProv.enabled && !isUnsupportedProvider(filterProv) ? `<button class="wx-pill-btn primary" data-desktop-quick-add="${escapeHtml(filterProv.id)}" type="button">${tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(filterProv)))}</button>` : ""}
-            <button class="wx-pill-btn ${filterProv && filterProv.enabled && !isUnsupportedProvider(filterProv) ? "" : "primary"}" data-chat-filter="all" type="button">${tHtml("查看全部会话")}</button>
+            ${filterProv && filterProv.enabled ? `<button class="wx-pill-btn primary" data-desktop-quick-action="goto-contacts" type="button">${tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(filterProv)))}</button>` : ""}
+            <button class="wx-pill-btn ${filterProv && filterProv.enabled ? "" : "primary"}" data-chat-filter="all" type="button">${tHtml("查看全部会话")}</button>
           </div>
         </div>
       `;
@@ -8402,7 +8360,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
         <div class="wx-empty-text">${q ? t("未找到匹配的会话或聊天记录") : t("暂无账号或群聊")}</div>
         <div class="wx-empty-actions">
           <button class="wx-pill-btn primary" data-desktop-quick-action="create-group" type="button">${tHtml("+ 发起群聊")}</button>
-          <button class="wx-pill-btn" data-desktop-quick-add="cue" type="button">${tHtml("+ 添加账号")}</button>
+          <button class="wx-pill-btn" data-desktop-quick-action="goto-contacts" type="button">${tHtml("+ 去通讯录添加账号")}</button>
         </div>
       </div>
     `;
@@ -8417,7 +8375,8 @@ function renderDesktopContactsTab(
   query: string
 ): string {
   const q = query.trim().toLowerCase();
-  const enabledProviders = state.providers.filter((p) => p.enabled);
+  const regionRank = (id: string) => (DOMESTIC_PROVIDER_IDS.has(id) ? 1 : FOREIGN_PROVIDER_IDS.has(id) ? 0 : 2);
+  const enabledProviders = state.providers.filter((p) => p.enabled).slice().sort((a, b) => regionRank(a.id) - regionRank(b.id));
   const canReorder =
     modal.kind === "none" && state.conflicts.length === 0 && !busy;
 
@@ -8505,9 +8464,7 @@ function renderDesktopContactsTab(
 
       const renderDesktopContactItemsHtml = () => {
         if (filtered.length === 0) {
-          return isUnsupportedProvider(p)
-            ? `<div class="wx-contact-empty is-unsupported">${tHtml("暂未支持")}</div>`
-            : `<div class="wx-contact-empty" data-desktop-add-provider="${escapeHtml(p.id)}">${tHtml("点击添加第一个 {0} 账号", escapeHtml(localizeProviderShortName(p)))}</div>`;
+          return `<div class="wx-contact-empty" data-desktop-add-provider="${escapeHtml(p.id)}">${tHtml("点击添加第一个 {0} 账号", escapeHtml(localizeProviderShortName(p)))}</div>`;
         }
         if (!hasSubgroups) {
           return filtered
@@ -8550,8 +8507,11 @@ function renderDesktopContactsTab(
           .join("");
       };
 
-      return `
-        <div class="wx-contact-section ${isSelectedProv ? "current-prov" : ""} ${isUnsupportedProvider(p) ? "is-unsupported" : ""}">
+      const region = DOMESTIC_PROVIDER_IDS.has(p.id) ? "国内 AI" : FOREIGN_PROVIDER_IDS.has(p.id) ? "国外 AI" : "其他";
+      const prevRegion = pIdx > 0 ? (DOMESTIC_PROVIDER_IDS.has(enabledProviders[pIdx - 1].id) ? "国内 AI" : FOREIGN_PROVIDER_IDS.has(enabledProviders[pIdx - 1].id) ? "国外 AI" : "其他") : "";
+      const regionHeader = region !== prevRegion ? `<div class="wx-contact-region-head">${tHtml(region)}</div>` : "";
+      return regionHeader + `
+        <div class="wx-contact-section ${isSelectedProv ? "current-prov" : ""}">
           <div class="wx-group-head" data-toggle-desktop-group="${escapeHtml(groupKey)}">
             <span class="wx-chevron">${collapsed ? ICON_CHEVRON_RIGHT : ICON_CHEVRON_DOWN}</span>
             <span class="wx-group-logo-wrap">${renderProviderLogo(p, "wx-group-logo")}</span>
@@ -8565,7 +8525,7 @@ function renderDesktopContactsTab(
               </div>
             ` : ""}
             ${p.isCustom ? `<button class="wx-group-add-btn danger" data-delete-custom-provider="${escapeHtml(p.id)}" title="${tHtml("删除自定义站点「{0}」", escapeHtml(localizeProviderName(p)))}" type="button">${ICON_TRASH}</button>` : ""}
-            <button class="wx-group-add-btn ${isUnsupportedProvider(p) ? "is-unsupported" : ""}" data-desktop-add-provider="${escapeHtml(p.id)}" title="${isUnsupportedProvider(p) ? tHtml("暂未支持") : tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(p)))}" type="button" ${isUnsupportedProvider(p) ? `disabled aria-disabled="true"` : ""}>${ICON_PLUS}</button>
+            <button class="wx-group-add-btn" data-desktop-add-provider="${escapeHtml(p.id)}" title="${tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(p)))}" type="button">${ICON_PLUS}</button>
           </div>
           ${
             collapsed
@@ -8694,7 +8654,7 @@ function renderDesktopContactsTab(
       <button id="open-dashboard-btn" class="wx-tool-chip ${alertCount > 0 ? "has-alert" : ""}" title="${tHtml("额度与登录态总览看板")}" type="button"><span>${tHtml("总览")}</span>${alertCount > 0 ? `<span class="wx-tool-alert-dot">${alertCount > 99 ? "99+" : alertCount}</span>` : ""}</button>
       <button id="open-muse-network-btn" class="wx-tool-chip" title="${tHtml("选择本机 Muse 账号完成官方 Muse Network / 共享空间互联确认")}" type="button"><span>${tHtml("Muse 互联")}</span></button>
       <button class="wx-tool-chip" data-open-account-groups="all" title="${tHtml("账号分组与批量管理")}" type="button"><span>${tHtml("批量管理")}</span></button>
-      ${pluginsBridge ? `<button class="wx-tool-chip" data-desktop-quick-action="plugins" title="${tHtml("AI 平台插件")}" type="button"><span>🧩 ${tHtml("插件")}</span></button>` : ""}
+      <button class="wx-tool-chip" data-desktop-quick-action="plugins" title="${tHtml("插件管理")}" type="button"><span>${tHtml("插件")}</span></button>
       <button class="wx-tool-chip" data-desktop-quick-action="custom-provider" title="${tHtml("添加自定义隔离网页站点")}" type="button">${ICON_PLUS}<span>${tHtml("自定义站点")}</span></button>
     </div>
     <div class="wx-contacts-scroll-body">
@@ -9179,7 +9139,7 @@ function renderDesktopDetailDrawer(
             <span class="wx-brand-tag">${escapeHtml(prov ? localizeProviderShortName(prov) : acc.providerId)}</span>
           </div>
           ${accountEmail ? `<div class="wx-drawer-kv"><span>${tHtml("账号邮箱")}</span><strong title="${escapeHtml(accountEmail)}">${escapeHtml(accountEmail)}</strong></div>` : ""}
-          <div class="wx-drawer-kv"><span>${tHtml("运行模式")}</span><strong>${acc.providerId === "cue" || acc.providerId === "dot" || acc.providerId === "gemini" ? t("⚡ 纯原生协议") : lightweight && prov?.isPlugin && (prov.pluginMode === "protocol" || prov.pluginMode === "local_bridge") ? t("⚡ 插件原生协议") : lightweight ? t("⚡ 轻量原生协议") : t("网页隔离模式")}</strong></div>
+          <div class="wx-drawer-kv"><span>${tHtml("运行模式")}</span><strong>${acc.providerId === "cue" || acc.providerId === "dot" || acc.providerId === "gemini" || NATIVE_WEBAI_PROVIDERS.includes(acc.providerId) ? t("⚡ 纯原生协议") : lightweight && prov?.isPlugin && (prov.pluginMode === "protocol" || prov.pluginMode === "local_bridge") ? t("⚡ 插件原生协议") : lightweight ? t("⚡ 轻量原生协议") : t("网页隔离模式")}</strong></div>
           <div class="wx-drawer-kv"><span>${tHtml("账号状态")}</span><strong class="${presence.state === "offline" || presence.state === "limited" ? "text-warn" : ""}" title="${escapeHtml(`${presence.label}${presence.resetText ? ` (${presence.resetText})` : ""}`)}">${escapeHtml(presence.label)}${presence.resetText ? ` (${escapeHtml(presence.resetText)})` : ""}</strong></div>
           ${(() => {
             const vInfo = computeMuseVideoQuotaInfo(acc);
@@ -10342,22 +10302,21 @@ function effectiveSwitchingKey(state: ManagerSnapshot): AccountKey | null {
 }
 
 function renderProviderLogo(provider: ProviderInfo, extraClass = ""): string {
-  const unsupportedCls = isUnsupportedProvider(provider) ? "icon-unsupported" : "";
   const isDarkUi = typeof document !== "undefined" && document.documentElement.dataset.theme === "guofeng";
   const pluginIcon = provider.isPlugin ? ((isDarkUi && provider.iconDarkDataUrl) ? provider.iconDarkDataUrl : provider.iconDataUrl) : null;
   if (pluginIcon) {
-    const cls = `${extraClass} ${provider.iconFullBleed ? "full-bleed" : ""} ${provider.iconMonoDark ? "mono-dark-logo" : ""} ${unsupportedCls}`.trim();
+    const cls = `${extraClass} ${provider.iconFullBleed ? "full-bleed" : ""} ${provider.iconMonoDark ? "mono-dark-logo" : ""}`.trim();
     return `<img src="${escapeHtml(pluginIcon)}" alt="${escapeHtml(provider.shortName)}" class="${cls}" draggable="false" />`;
   }
   const cfg = PROVIDER_LOGOS[provider.id];
   if (cfg) {
-    const cls = `${extraClass} ${cfg.fullBleed ? "full-bleed" : ""} ${cfg.monoDark ? "mono-dark-logo" : ""} ${unsupportedCls}`.trim();
+    const cls = `${extraClass} ${cfg.fullBleed ? "full-bleed" : ""} ${cfg.monoDark ? "mono-dark-logo" : ""}`.trim();
     return `<img src="${cfg.src}" alt="${escapeHtml(provider.shortName)}" class="${cls}" draggable="false" />`;
   }
   const initial = Array.from(provider.shortName.trim())[0]?.toUpperCase() || "A";
   const color = provider.isCustom ? customProviderBadgeColor(provider.id) : "";
-  const styleAttr = color ? ` style="background:${color};color:#fff"` : "";
-  const tagCls = `group-provider-tag ${extraClass} ${unsupportedCls}`.trim();
+  const styleAttr = color ? ` style="background:${color};color:var(--text-main)"` : "";
+  const tagCls = `group-provider-tag ${extraClass}`.trim();
   return `<span class="${escapeHtml(tagCls)}"${styleAttr}>${escapeHtml(initial)}</span>`;
 }
 
@@ -11858,10 +11817,96 @@ function formatGroupPickerHint(
   return t("支持网页账号与 API / CLI 混合协同（已选 {0}/30）。", selectedCount);
 }
 
+function renderPluginsModal(state: ManagerSnapshot): string {
+  const extCtx = buildDesktopExtensionContext(state);
+  const allExts = getAllDesktopExtensions();
+  const rows = allExts
+    .map((ext) => {
+      const fallbackNames: Record<string, string> = {
+        "open-multiscreen": "多屏工作台",
+        "open-studio": "创作工作台",
+      };
+      const label = ext.desktopTabs?.[0]?.label(extCtx) || fallbackNames[ext.id] || ext.id;
+      const enabled = getDesktopExtensions().some((x) => x.id === ext.id);
+      return `
+        <div class="plugin-row">
+          <div class="plugin-row-main">
+            <div class="plugin-row-title">${escapeHtml(label)}</div>
+            <div class="plugin-row-desc">${escapeHtml(ext.description || t("已注册的桌面扩展页签"))}</div>
+          </div>
+          <label class="plugin-toggle">
+            <input type="checkbox" data-plugin-toggle-id="${escapeHtml(ext.id)}" ${enabled ? "checked" : ""} />
+            <span>${enabled ? tHtml("已启用") : tHtml("已停用")}</span>
+          </label>
+        </div>`;
+    })
+    .join("");
+  const providerPlugins = state.providers.filter((p) => p.isPlugin);
+  const providerRows = providerPlugins
+    .map(
+      (p) => `
+      <div class="plugin-row">
+        <div class="plugin-row-main">
+          <div class="plugin-row-title">${escapeHtml(localizeProviderName(p))}</div>
+          <div class="plugin-row-desc">${escapeHtml(t("第三方 AI 平台插件"))}</div>
+        </div>
+        <span class="plugin-state-pill">${p.enabled ? tHtml("已启用") : tHtml("已停用")}</span>
+      </div>`
+    )
+    .join("");
+  return `
+    <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
+      <div class="modal-card plugin-modal-card">
+        <div class="modal-title">${tHtml("插件管理")}</div>
+        <div class="modal-hint">${tHtml("插件为已注册的扩展页签，启停开关即时生效并持久化到本地；第三方平台插件由账号管理页启用。")}</div>
+        <div class="plugin-list">${rows || `<div class="modal-hint">${tHtml("暂无已注册插件")}</div>`}${providerRows}</div>
+        <div class="modal-footer">
+          <button id="modal-cancel-btn" class="btn primary" type="button">${tHtml("完成")}</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+const MULTISCREEN_STORAGE_KEY = "mai.multiscreen.v1";
+const MULTISCREEN_SPLIT_COUNTS = [2, 3, 4, 6, 9] as const;
+type MultiScreenSplitCount = (typeof MULTISCREEN_SPLIT_COUNTS)[number];
+
+function loadMultiscreenSplitCount(): MultiScreenSplitCount {
+  try {
+    const raw = localStorage.getItem(MULTISCREEN_STORAGE_KEY);
+    if (!raw) return 4;
+    const parsed = JSON.parse(raw) as { count?: number; mode?: number };
+    const c = parsed.count ?? parsed.mode;
+    return (MULTISCREEN_SPLIT_COUNTS as readonly number[]).includes(Number(c))
+      ? (Number(c) as MultiScreenSplitCount)
+      : 4;
+  } catch {
+    return 4;
+  }
+}
+
+function saveMultiscreenSplitCount(count: MultiScreenSplitCount): void {
+  try {
+    const raw = localStorage.getItem(MULTISCREEN_STORAGE_KEY);
+    const prev = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    const cells = Array.isArray(prev.cells) ? prev.cells.slice() : [];
+    while (cells.length < 9) cells.push("");
+    localStorage.setItem(
+      MULTISCREEN_STORAGE_KEY,
+      JSON.stringify({ ...prev, count, mode: count, cells: cells.slice(0, 9) })
+    );
+  } catch {
+  }
+}
+
 function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
   const platform = state.platform;
   if (pluginsBridge?.isPluginsModalOpen()) {
     return pluginsBridge.renderPluginsModal(platform);
+  }
+  if (modal.kind === "plugins") {
+    return renderPluginsModal(state);
   }
   if (modal.kind === "none") {
     if (!isMobilePlatform(platform)) {
@@ -12235,9 +12280,8 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       if (!loggedIn) {
         bodyHtml = `
           <div class="welfare-wins-empty">
-            <div class="welfare-wins-empty-title">${tHtml("登录后查看你的中奖与领奖记录")}</div>
+            <div class="welfare-wins-empty-title">${tHtml("当前未登录，无法查看中奖与领奖记录")}</div>
             <div class="modal-hint" style="margin:4px 0 12px">${tHtml("所有中奖的 Pro 天数、住宅 IP、账号与兑换码都会自动关联到你的多AI协同账号")}</div>
-            <button id="welfare-open-account-btn" class="btn primary mini-test-btn" type="button">${tHtml("前往登录账号")}</button>
           </div>
         `;
       } else if (myWins.length === 0) {
@@ -12298,8 +12342,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
           if (!loggedIn) {
             actionHtml = `
               <div class="welfare-cta-row">
-                <span class="modal-hint" style="margin:0">${tHtml("登录多AI协同账号后即可免费报名")}</span>
-                <button class="btn primary mini-test-btn" data-welfare-open-account="1" type="button">${tHtml("登录后报名")}</button>
+                <span class="modal-hint" style="margin:0">${tHtml("当前未登录，无法免费报名")}</span>
               </div>
             `;
           } else if (entry.joined) {
@@ -13142,6 +13185,17 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <div class="appearance-section">
         <div class="appearance-row-head">
           <div>
+            <div class="appearance-title">${tHtml("分屏数量")}</div>
+            <div class="appearance-sub">${tHtml("多屏工作台的分屏档位（默认 4 分屏），修改后立即生效并与多屏工作台双向同步")}</div>
+          </div>
+          <div class="appearance-seg split-count-seg" role="group" aria-label="${tHtml("分屏数量")}">
+            ${MULTISCREEN_SPLIT_COUNTS.map((n) => `<button class="appearance-seg-btn ${loadMultiscreenSplitCount() === n ? "active" : ""}" data-split-count="${n}" type="button">${tHtml("{0} 分屏", n)}</button>`).join("")}
+          </div>
+        </div>
+      </div>
+      <div class="appearance-section">
+        <div class="appearance-row-head">
+          <div>
             <div class="appearance-title">${tHtml("消息列表排序")}</div>
             <div class="appearance-sub">${desktopChatSortMode === "recent" ? tHtml("有新消息自动跳到最上方；置顶会话始终优先") : isMobile ? tHtml("保持手动长按拖动排定的顺序，不随新消息跳动；置顶会话始终优先") : tHtml("保持手动拖拽排定的顺序，不随新消息跳动；置顶会话始终优先")}</div>
           </div>
@@ -13783,7 +13837,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         <div class="appearance-row-head">
           <div>
             <div class="appearance-title">${tHtml("一键群发消息")}</div>
-            <div class="appearance-sub">${tHtml("手动触发，同时向所选渠道下的所有已登录账号发送一条消息；未登录渠道自动隐藏。")}</div>
+            <div class="appearance-sub">${tHtml("手动触发，同时向所选原生协议渠道下的所有已登录账号发送一条消息；未登录渠道自动隐藏。Instinct / Meta AI / Copilot / 豆包 / 千问 / 元宝 / 文心 / 星火 / 海螺为网页通道，请在多屏工作台或直聊网页端手动发送。")}</div>
           </div>
         </div>
         <label class="setting-row broadcast-channel-row" for="modal-broadcast-channel">
@@ -16222,7 +16276,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                       <div class="ext-agent-main">
                         <div class="ext-agent-title">
                           <span>${escapeHtml(cp.name)}</span>
-                          <span class="group-provider-tag" style="background:${customProviderBadgeColor(cp.id)};color:#fff">${escapeHtml(cp.shortName)}</span>
+                          <span class="group-provider-tag" style="background:${customProviderBadgeColor(cp.id)};color:#f0e6d2">${escapeHtml(cp.shortName)}</span>
                         </div>
                         <div class="ext-agent-sub">${escapeHtml(cp.entryUrl)}</div>
                       </div>
@@ -16847,7 +16901,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       }
     }
     const quickCmds: Array<{ label: string; tag: string; action: string }> = [
-      { label: state.cloudAccount?.loggedIn ? t("管理多AI协同账号与设备") : t("登录 / 注册多AI协同账号"), tag: t("账号"), action: "open-account" },
       { label: t("打开外观与毛玻璃设置"), tag: t("设置"), action: "open-appearance" },
       { label: t("API 网关设置"), tag: t("设置"), action: "open-gateway" },
       { label: t("打开 GitHub 开源仓库"), tag: "GitHub", action: "open-github" },
@@ -17697,13 +17750,12 @@ function renderMobileQuickMenu(state: ManagerSnapshot): string {
     <div class="mobile-quick-menu" role="menu">
       <button class="mobile-quick-item" data-quick-action="create-group" type="button">${ICON_GROUP}<span>${tHtml("发起群聊")}</span></button>
       ${enabledProviders
-        .map((p) => {
-          const unsupported = isUnsupportedProvider(p);
-          return `<button class="mobile-quick-item ${unsupported ? "is-unsupported" : ""}" data-quick-add-provider="${escapeHtml(p.id)}" ${unsupported ? `title="${tHtml("暂未支持")}" disabled aria-disabled="true"` : ""} type="button">${renderProviderLogo(p, "mobile-quick-logo")}<span>${tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(p)))}</span></button>`;
-        })
+        .map(
+          (p) =>
+            `<button class="mobile-quick-item" data-quick-add-provider="${escapeHtml(p.id)}" type="button">${renderProviderLogo(p, "mobile-quick-logo")}<span>${tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(p)))}</span></button>`
+        )
         .join("")}
       <button class="mobile-quick-item" data-quick-action="external" type="button">${ICON_USER_PLUS}<span>${tHtml("API / CLI 成员")}</span></button>
-      <button class="mobile-quick-item" data-quick-action="sync" type="button">${ICON_SYNC}<span>${tHtml("多端加密同步")}</span></button>
     </div>
   `;
 }
@@ -18033,8 +18085,8 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
           <div>${tHtml("当前分类下暂无匹配会话")}</div>
           <div>${q ? t("尝试切换为全部或更换关键词") : t("点击下方按钮切回全部会话")}</div>
           <div class="im-empty-actions">
-            ${filterProv && filterProv.enabled && !isUnsupportedProvider(filterProv) ? `<button class="btn primary" data-quick-add-provider="${escapeHtml(filterProv.id)}" type="button">${tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(filterProv)))}</button>` : ""}
-            <button class="btn ${filterProv && filterProv.enabled && !isUnsupportedProvider(filterProv) ? "" : "primary"}" data-chat-filter="all" type="button">${tHtml("查看全部会话")}</button>
+            ${filterProv && filterProv.enabled ? `<button class="btn primary" data-quick-add-provider="${escapeHtml(filterProv.id)}" type="button">${tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(filterProv)))}</button>` : ""}
+            <button class="btn ${filterProv && filterProv.enabled ? "" : "primary"}" data-chat-filter="all" type="button">${tHtml("查看全部会话")}</button>
           </div>
         </div>
       `;
@@ -18054,7 +18106,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
 
   return `
     <div class="mobile-im-header wx-mob-header">
-      <div class="mobile-im-title">${tHtml("多AI协同")}</div>
+      <div class="mobile-im-title">${tHtml("天枢阁")}</div>
       <div class="mobile-im-header-actions">
         ${renderAnnouncementsTopbarBtn(true)}
         <button id="mobile-chat-multiselect-btn" class="ghost-icon-btn ${chatMultiSelectMode ? "active" : ""}" type="button" title="${tHtml("多选管理")}" aria-label="${tHtml("多选管理")}">${ICON_MULTI_SELECT}</button>
@@ -18262,7 +18314,7 @@ function renderMobileContactsTab(state: ManagerSnapshot): string {
               </div>
             ` : ""}
             ${p.isCustom ? `<button class="qq-head-add-btn danger" data-delete-custom-provider="${escapeHtml(p.id)}" type="button" title="${tHtml("删除自定义站点")}">${ICON_TRASH}</button>` : ""}
-            <button class="qq-head-add-btn ${isUnsupportedProvider(p) ? "is-unsupported" : ""}" data-quick-add-provider="${escapeHtml(p.id)}" type="button" title="${isUnsupportedProvider(p) ? tHtml("暂未支持") : tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(p)))}" aria-label="${tHtml("新增账号")}" ${isUnsupportedProvider(p) ? `disabled aria-disabled="true"` : ""}>${ICON_PLUS}</button>
+            <button class="qq-head-add-btn" data-quick-add-provider="${escapeHtml(p.id)}" type="button" title="${tHtml("新增 {0} 账号", escapeHtml(localizeProviderShortName(p)))}" aria-label="${tHtml("新增账号")}">${ICON_PLUS}</button>
           </div>
           ${
             collapsed
@@ -18362,43 +18414,6 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
     </div>
     <div class="mobile-im-scroll">
       <div class="me-scroll-content">
-        ${(() => {
-          const acct = state.cloudAccount;
-          const loggedIn = Boolean(acct?.loggedIn);
-          const acctName = acct?.username?.trim() || "";
-          const initial = acctName ? acctName[0].toUpperCase() : "D";
-          const expMs = acct?.planExpiresAtMs || 0;
-          const expLabel = formatAccountExpiryLabel(expMs);
-          if (!loggedIn) {
-            return `
-              <button id="open-account-btn" class="me-profile-card is-clickable" type="button">
-                ${renderAppLogoSvg("me-profile-logo")}
-                <div class="me-profile-meta">
-                  <div class="me-profile-name">${tHtml("登录 / 注册多AI协同账号")}</div>
-                  <div class="me-profile-sub">${tHtml("{0} 个账号 · {1} 个群聊 · 多端云同步与设备管理", state.accounts.length, state.groupChats.length)}</div>
-                </div>
-                <span class="me-login-cta">${tHtml("登录")}</span>
-              </button>
-            `;
-          }
-          return `
-            <button id="open-account-btn" class="me-profile-card is-clickable" type="button">
-              <div class="me-profile-avatar">${escapeHtml(initial)}</div>
-              <div class="me-profile-meta">
-                <div class="me-profile-title-row">
-                  <span class="me-profile-name">${escapeHtml(acctName)}</span>
-                </div>
-                <div class="me-profile-sub">${
-                  expLabel
-                    ? tHtml("到期：{0} · {1} 个 AI 账号", expLabel, state.accounts.length)
-                    : tHtml("{0} · {1} 个账号 · {2} 个群聊", acct?.isOfficial ? t("官方服务") : t("自建服务"), state.accounts.length, state.groupChats.length)
-                }</div>
-              </div>
-              <span class="me-cell-arrow">›</span>
-            </button>
-          `;
-        })()}
-
         ${renderMobileMineSponsorZone()}
 
         <div class="me-section-title">${tHtml("账号与协作")}</div>
@@ -18412,7 +18427,7 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
             ${collectDashboardAlertItems(state).length > 0 ? `<span class="me-update-badge">${tHtml("{0} 提醒", collectDashboardAlertItems(state).length)}</span>` : ""}
             <span class="me-cell-arrow">›</span>
           </button>
-          ${pluginsBridge ? `<button id="open-plugins-btn" class="me-cell" type="button"><span class="me-cell-icon">🧩</span><span class="me-cell-main"><span class="me-cell-label">${tHtml("AI 平台插件")}</span><span class="me-cell-sub">${tHtml("安装或管理第三方 AI 平台扩展")}</span></span><span class="me-cell-arrow">›</span></button>` : ""}
+          <button id="open-plugins-btn" class="me-cell" type="button"><span class="me-cell-icon">◈</span><span class="me-cell-main"><span class="me-cell-label">${tHtml("插件管理")}</span><span class="me-cell-sub">${tHtml("启用或停用工作台扩展，状态本地持久化")}</span></span><span class="me-cell-arrow">›</span></button>
           <button id="open-custom-provider-btn" class="me-cell" type="button">
             <span class="me-cell-icon">${ICON_PLUS}</span>
             <span class="me-cell-main">
@@ -18438,25 +18453,6 @@ function renderMobileMeTab(state: ManagerSnapshot): string {
               <span class="me-cell-sub">${tHtml("在对话输入 / 快速调用常用提示词")}</span>
             </span>
             <span class="me-cell-val">${(state.promptTemplates ?? []).length}</span>
-            <span class="me-cell-arrow">›</span>
-          </button>
-          <button id="sync-btn" class="me-cell" type="button">
-            <span class="me-cell-icon">${ICON_SYNC}</span>
-            <span class="me-cell-main">
-              <span class="me-cell-label">${tHtml("多端加密同步")}</span>
-              <span class="me-cell-sub">${(() => {
-                const syncInd = getCloudSyncIndicator(state);
-                return syncInd
-                  ? escapeHtml(syncInd.subtitle)
-                  : tHtml("自建实时同步 / WebDAV / 局域网");
-              })()}</span>
-            </span>
-            ${(() => {
-              const syncInd = getCloudSyncIndicator(state);
-              return syncInd
-                ? `<span class="self-hosted-badge ${syncInd.badgeClass}">${escapeHtml(syncInd.badgeText)}</span>`
-                : "";
-            })()}
             <span class="me-cell-arrow">›</span>
           </button>
           <button id="open-brain-mobile-btn" class="me-cell" type="button">
@@ -18591,7 +18587,7 @@ function renderDesktopControlFloatingBar(): string {
 
 function usesNativeDirectStage(acc: AccountRecord | undefined): boolean {
   if (!acc) return false;
-  if (acc.providerId === "cue" || acc.providerId === "dot" || acc.providerId === "gemini") return true;
+  if (acc.providerId === "cue" || acc.providerId === "dot" || acc.providerId === "gemini" || NATIVE_WEBAI_PROVIDERS.includes(acc.providerId)) return true;
   if (pluginsBridge) {
     const prov = snapshot?.providers.find((p) => p.id === acc.providerId);
     if (prov?.isPlugin) return pluginsBridge.pluginUsesNativeStage(prov, acc);
@@ -23284,8 +23280,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   };
 
   const openAddModalForProvider = async (targetPid: ProviderId) => {
-    if (isUnsupportedProviderId(targetPid, state)) return;
     const targetProv = state.providers.find((p) => p.id === targetPid);
+    if (!targetProv || !targetProv.enabled) return;
     const pluginSettingsDraft: Record<string, string> = {};
     for (const field of targetProv?.pluginSettingsSchema ?? []) {
       pluginSettingsDraft[field.key] = field.defaultValue ?? "";
@@ -23501,7 +23497,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       ev.stopPropagation();
       const action = btn.dataset.quickAction;
       mobileQuickMenuOpen = false;
-      if (action === "create-group") {
+      if (action === "goto-contacts") {
+        desktopTab = "contacts";
+        rerenderPreservingScroll();
+      } else if (action === "create-group") {
         await openCreateGroupModal(state);
       } else if (action === "external") {
         await openExternalAgentsModal();
@@ -23736,7 +23735,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   document.querySelectorAll<HTMLElement>("[data-chat-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.chatFilter;
-      if (!next || isUnsupportedProviderId(next, snapshot)) return;
+      if (!next) return;
       const isDesktop = Boolean(snapshot && !isMobilePlatform(snapshot.platform));
       const leftWasCollapsed = isDesktop && !isDesktopSplitLeftVisible();
       const listWasCollapsed = isDesktop && !desktopSidebarLayout.listVisible;
@@ -24015,8 +24014,8 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           sourceLabelDraft: null,
           previewMode: false,
         });
-      } else if (action === "plugins" && pluginsBridge) {
-        await pluginsBridge.openPluginsModal("installed");
+      } else if (action === "plugins") {
+        await setModal({ kind: "plugins" });
       } else if (action === "custom-provider") {
         await setModal({
           kind: "custom-provider",
@@ -24220,6 +24219,15 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       if (desktopChatSortMode === next) return;
       desktopChatSortMode = next;
       saveDesktopChatSortMode(next);
+      rerenderPreservingScroll();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-split-count]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = Number(btn.dataset.splitCount);
+      if (!(MULTISCREEN_SPLIT_COUNTS as readonly number[]).includes(next)) return;
+      saveMultiscreenSplitCount(next as MultiScreenSplitCount);
       rerenderPreservingScroll();
     });
   });
@@ -24788,6 +24796,32 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     void invoke("open_external_url", { url: PROJECT_GITHUB_URL }).catch(() => {});
   });
 
+  const openPluginsModal = async () => {
+    if (modal.kind !== "none") return;
+    await setModal({ kind: "plugins" });
+  };
+  document.querySelector("#topbar-plugins-btn")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    void openPluginsModal();
+  });
+  document.querySelector("#open-plugins-btn")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    void openPluginsModal();
+  });
+  document.querySelector("#rail-appearance-btn")?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    void openSettingsModal("appearance");
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-plugin-toggle-id]").forEach((input) => {
+    input.addEventListener("change", () => {
+      const id = input.dataset.pluginToggleId;
+      if (!id) return;
+      setExtensionEnabled(id, input.checked);
+      if (!findDesktopExtensionTab(desktopTab)) changeDesktopTab("chats");
+      rerenderPreservingScroll();
+    });
+  });
+
   document.querySelector("#settings-github-btn")?.addEventListener("click", () => {
     void invoke("open_external_url", { url: PROJECT_GITHUB_URL }).catch(() => {});
   });
@@ -25055,15 +25089,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           rerenderPreservingScroll();
         }
       }
-    });
-
-    document.querySelector("#welfare-open-account-btn")?.addEventListener("click", () => {
-      void openAccountModal();
-    });
-    document.querySelectorAll<HTMLButtonElement>("[data-welfare-open-account]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        void openAccountModal();
-      });
     });
 
     document.querySelector<HTMLInputElement>("#welfare-email-input")?.addEventListener("input", (ev) => {
@@ -36448,9 +36473,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const act = btn.dataset.cmdAction;
       const payload = btn.dataset.cmdPayload || "";
       await setModal({ kind: "none" });
-      if (act === "open-account") {
-        await openAccountModal();
-      } else if (act === "switch-account") {
+      if (act === "switch-account") {
         const [pid, uuid] = payload.split("::");
         if (pid && uuid) {
           changeDesktopTab("chats");
@@ -36787,7 +36810,7 @@ function renderFatalBootstrapError(error: unknown): void {
   if (!root) return;
   root.innerHTML = `
     <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;">
-      <div style="max-width:520px;width:100%;background:var(--wx-panel-bg,#fff);border:1px solid var(--wx-border,rgba(0,0,0,0.12));border-radius:14px;padding:22px 24px;box-shadow:0 12px 32px rgba(0,0,0,0.08);">
+      <div style="max-width:520px;width:100%;background:var(--wx-panel-bg,#f0e6d2);border:1px solid var(--wx-border,rgba(0,0,0,0.12));border-radius:14px;padding:22px 24px;box-shadow:0 12px 32px rgba(0,0,0,0.08);">
         <div style="font-size:16px;font-weight:700;margin-bottom:8px;">${tHtml("本地账号数据加载失败")}</div>
         <div style="font-size:12.5px;color:var(--wx-text-sub,#666);line-height:1.55;margin-bottom:12px;">
           ${tHtml("为防止数据被覆盖，应用已停止写入并保留原有 accounts.db / accounts.json.bak 文件。请确认没有其他进程占用或检查磁盘权限后重试。")}

@@ -487,6 +487,16 @@ impl SessionManager {
           approval,
         },
       }
+    } else if crate::protocol_webai::is_native_webai(target_key.provider_id.as_str()) {
+      crate::protocol_webai::send_and_stream_reply(
+        target_key.provider_id.as_str(),
+        proxy_url.as_ref(),
+        &cookie_header,
+        prompt,
+        attachments,
+        progress_tx.clone(),
+      )
+      .await
     } else if crate::agent_backend::is_plugin_protocol_capable(&target_key.provider_id) {
       let app_data_dir = self.app_data_dir().await;
       let backend = crate::agent_backend::resolve_backend(&target_key.provider_id)
@@ -507,7 +517,7 @@ impl SessionManager {
         .await
     } else {
       crate::protocol_client::ProtocolOutcome::FallbackWebView(
-        "本地网关仅支持协议账号（Muse / Hark / Cue / 小豆 / Dot / 协议插件）".to_string(),
+        "本地网关仅支持协议账号（Muse / Hark / Cue / 小豆 / Dot / Gemini / ChatGPT / Claude / Grok / Perplexity / Mistral / DeepSeek / Kimi / 智谱清言 / 协议插件）".to_string(),
       )
     };
 
@@ -531,6 +541,7 @@ impl SessionManager {
     acc.provider_id.is_cue()
       || acc.provider_id.is_dot()
       || acc.provider_id.is_gemini()
+      || crate::protocol_webai::is_native_webai(acc.provider_id.as_str())
       || (crate::agent_backend::is_plugin_protocol_capable(&acc.provider_id)
         && (acc.lightweight_chat || !crate::agent_backend::can_switch_plugin_webview(&acc.provider_id)))
       || crate::agent_backend::requires_fingerprint_browser(&acc.provider_id)
@@ -3251,6 +3262,16 @@ impl SessionManager {
           approval,
         },
       }
+    } else if crate::protocol_webai::is_native_webai(target_key.provider_id.as_str()) {
+      crate::protocol_webai::send_and_stream_reply(
+        target_key.provider_id.as_str(),
+        proxy_url.as_ref(),
+        &cookie_header,
+        prompt_for_proto,
+        attachments,
+        Some(prog_tx.clone()),
+      )
+      .await
     } else if crate::agent_backend::is_plugin_protocol_capable(&target_key.provider_id) {
       let app_data_dir = mgr.app_data_dir().await;
       let backend = crate::agent_backend::resolve_backend(&target_key.provider_id)

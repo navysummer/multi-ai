@@ -2,7 +2,7 @@
 // 作为 DesktopExtension 注入顶栏「创作」页签（笔记本之后、扩展页签之前）。
 
 import { invoke } from "@tauri-apps/api/core";
-import type { ManagerSnapshot } from "../../types";
+import type { LocalGatewayStatus, ManagerSnapshot } from "../../types";
 import type {
   DesktopExtension,
   DesktopExtensionContext,
@@ -21,7 +21,13 @@ import {
 } from "./studioStore";
 
 // ---- 模块级 UI 状态 ----
+type StudioView = "home" | "recent" | "pools" | "assets" | "tasks" | "canvas";
+let gatewayStatus: LocalGatewayStatus | null = null;
+let eventsBound = false;
+let activeCtx: DesktopExtensionContext | null = null;
+
 const ui = {
+  view: "home" as StudioView,
   activeProjectId: "",
   selectedNodeKey: "",
   panX: 0,
@@ -76,6 +82,7 @@ function activeProject(): StudioProjectData | null {
 function setActiveProject(ctx: DesktopExtensionContext, id: string): void {
   ui.activeProjectId = id;
   ui.selectedNodeKey = "";
+  ui.view = "canvas";
   ctx.rerender();
 }
 
@@ -377,47 +384,39 @@ function addNode(ctx: DesktopExtensionContext, kind: StudioNodeData["kind"]): vo
   ctx.rerender();
 }
 
-// ---- 渲染：项目列表（左列） ----
+// ---- 渲染：左侧导航 ----
 function renderList(ctx: DesktopExtensionContext): string {
   const store = loadStudioStore();
-  const projects = store.projects;
-  const nodeCount = (p: StudioProjectData) => p.nodes.length;
+  const nav: Array<{ id: StudioView; label: string; icon: string }> = [
+    { id: "home", label: "我的应用", icon: "◈" },
+    { id: "recent", label: "最近项目", icon: "◷" },
+    { id: "pools", label: "能力池", icon: "⬡" },
+    { id: "assets", label: "素材库", icon: "▣" },
+    { id: "tasks", label: "任务中心", icon: "☰" },
+  ];
   return `
-    <div class="wx-pools-col">
+    <div class="wx-pools-col studio-nav-col">
       <div class="wx-pools-head-card">
         <div>
           <div class="wx-pools-title">${ctx.tHtml("创作工作台")}</div>
-          <div class="wx-pools-sub">${ctx.tHtml("共 {0} 个项目 · 无限画布", projects.length)}</div>
+          <div class="wx-pools-sub">${ctx.tHtml("共 {0} 个画布项目", store.projects.length)}</div>
         </div>
-        <button id="studio-new-project-btn" class="wx-pill-btn primary" type="button">${ctx.tHtml("+ 新建项目")}</button>
+      </div>
+      <div class="studio-nav-list" role="tablist" aria-label="${ctx.tHtml("创作工作台导航")}">
+        ${nav
+          .map(
+            (item) => `
+          <button class="studio-nav-item ${ui.view === item.id ? "active" : ""}" data-studio-nav="${item.id}" type="button">
+            <span class="studio-nav-icon">${item.icon}</span>
+            <span>${ctx.tHtml(item.label)}</span>
+          </button>`
+          )
+          .join("")}
       </div>
       ${
-        projects.length === 0
-          ? `<div class="wx-empty-col">
-               <div class="wx-empty-text">${ctx.tHtml("暂无创作项目，点击新建开始无限画布创作")}</div>
-               <button class="wx-pill-btn primary" data-studio-new="1" type="button">${ctx.tHtml("+ 创建第一个项目")}</button>
-             </div>`
-          : `<div class="wx-note-list">
-              ${projects
-                .map((p) => {
-                  const doneCount = p.nodes.filter((n) => n.status === "done" || n.status === "degraded").length;
-                  const active = p.id === ui.activeProjectId;
-                  return `
-                    <div class="wx-note-card ${active ? "is-pinned" : ""}" data-studio-open="${esc(p.id)}">
-                      <div class="wx-note-card-top">
-                        <span class="wx-note-title">${active ? `<span class="wx-note-pin">●</span>` : ""}${esc(p.name)}</span>
-                        <span class="wx-note-time">${esc(formatTime(p.updatedAtMs))}</span>
-                      </div>
-                      <div class="wx-note-preview">${ctx.tHtml("{0} 节点 · {1} 已完成", nodeCount(p), doneCount)}</div>
-                      <div class="wx-note-meta">
-                        <span class="wx-note-tag">${esc(kindTag(p))}</span>
-                        <button class="wx-note-src" data-studio-delete="${esc(p.id)}" title="${ctx.tHtml("删除项目")}" type="button">${ctx.tHtml("删除")}</button>
-                      </div>
-                    </div>
-                  `;
-                })
-                .join("")}
-            </div>`
+        ui.activeProjectId
+          ? `<button class="studio-nav-back ${ui.view === "canvas" ? "active" : ""}" data-studio-nav="canvas" type="button">← ${ctx.tHtml("返回当前画布")}</button>`
+          : ""
       }
     </div>
   `;
@@ -465,7 +464,7 @@ function statusText(s: StudioNodeData["status"]): string {
   }
 }
 
-function renderStage(ctx: DesktopExtensionContext): string {
+function renderCanvasStage(ctx: DesktopExtensionContext): string {
   const project = activeProject();
   if (!project) {
     return `
@@ -530,6 +529,350 @@ function renderStage(ctx: DesktopExtensionContext): string {
       ${selPanel}
     </div>
   `;
+}
+
+function templateSpec(kind: "short_film" | "img2video" | "vertical_30s" | "blank"): {
+  name: string;
+  nodes: Array<Record<string, unknown>>;
+  edges: Array<Record<string, unknown>>;
+} {
+  if (kind === "blank") return { name: "未命名画布", nodes: [], edges: [] };
+  if (kind === "short_film") {
+    return {
+      name: "短片工作流",
+      nodes: [
+        { key: "n1", kind: "text", title: "创意简报", prompt: "描述短片主题、风格与受众" },
+        { key: "n2", kind: "ai_write", title: "剧本扩写", prompt: "根据简报扩写分镜脚本" },
+        { key: "n3", kind: "ai_image", title: "分镜出图", prompt: "按脚本生成关键分镜图", aspect_ratio: "16:9", candidate_count: 4 },
+        { key: "n4", kind: "pick_image", title: "选图确认", prompt: "从候选分镜中确认主视觉" },
+        { key: "n5", kind: "ai_video", title: "图生视频", prompt: "以选定分镜生成短片镜头", aspect_ratio: "16:9", duration_secs: 5 },
+        { key: "n6", kind: "export", title: "汇总导出", prompt: "汇总上游产物" },
+      ],
+      edges: [
+        { from: "n1", to: "n2" },
+        { from: "n2", to: "n3" },
+        { from: "n3", to: "n4" },
+        { from: "n4", to: "n5" },
+        { from: "n5", to: "n6" },
+      ],
+    };
+  }
+  if (kind === "img2video") {
+    return {
+      name: "图生视频",
+      nodes: [
+        { key: "n1", kind: "asset", title: "参考图", prompt: "选择参考图片" },
+        { key: "n2", kind: "ai_video", title: "图生视频", prompt: "将参考图转成动态视频", aspect_ratio: "16:9", duration_secs: 5 },
+        { key: "n3", kind: "export", title: "导出", prompt: "汇总导出" },
+      ],
+      edges: [
+        { from: "n1", to: "n2" },
+        { from: "n2", to: "n3" },
+      ],
+    };
+  }
+  return {
+    name: "30s 竖屏多镜头",
+    nodes: [
+      { key: "n1", kind: "text", title: "主题脚本", prompt: "30 秒竖屏短视频主题与三段分镜" },
+      { key: "n2", kind: "ai_video", title: "镜头 1 · 10s", prompt: "开场镜头，建立场景", aspect_ratio: "9:16", duration_secs: 10 },
+      { key: "n3", kind: "ai_video", title: "镜头 2 · 10s", prompt: "主体动作镜头", aspect_ratio: "9:16", duration_secs: 10 },
+      { key: "n4", kind: "ai_video", title: "镜头 3 · 10s", prompt: "收尾镜头与行动号召", aspect_ratio: "9:16", duration_secs: 10 },
+      { key: "n5", kind: "ai_write", title: "旁白文案", prompt: "为三段镜头撰写旁白" },
+      { key: "n6", kind: "export", title: "汇总导出", prompt: "汇总三段镜头与文案" },
+    ],
+    edges: [
+      { from: "n1", to: "n2" },
+      { from: "n1", to: "n3" },
+      { from: "n1", to: "n4" },
+      { from: "n1", to: "n5" },
+      { from: "n2", to: "n6" },
+      { from: "n3", to: "n6" },
+      { from: "n4", to: "n6" },
+      { from: "n5", to: "n6" },
+    ],
+  };
+}
+
+function createFromTemplate(ctx: DesktopExtensionContext, kind: "short_film" | "img2video" | "vertical_30s" | "blank"): void {
+  const project = createProjectFromSpec(templateSpec(kind), false);
+  autoLayout(project.nodes, project.edges);
+  upsertStudioProject(project);
+  setActiveProject(ctx, project.id);
+  ctx.showToast(`已创建「${project.name}」`);
+}
+
+function renderProjectCard(ctx: DesktopExtensionContext, p: StudioProjectData): string {
+  const doneCount = p.nodes.filter((n) => n.status === "done" || n.status === "degraded").length;
+  return `
+    <div class="wx-note-card studio-project-card" data-studio-open="${esc(p.id)}">
+      <div class="wx-note-card-top">
+        <span class="wx-note-title">${esc(p.name)}</span>
+        <span class="wx-note-time">${esc(formatTime(p.updatedAtMs))}</span>
+      </div>
+      <div class="wx-note-preview">${ctx.tHtml("{0} 节点 · {1} 已完成", p.nodes.length, doneCount)}</div>
+      <div class="wx-note-meta">
+        <span class="wx-note-tag">${esc(kindTag(p))}</span>
+        <button class="wx-note-src" data-studio-delete="${esc(p.id)}" title="${ctx.tHtml("删除项目")}" type="button">${ctx.tHtml("删除")}</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderHome(ctx: DesktopExtensionContext): string {
+  const store = loadStudioStore();
+  const projects = store.projects;
+  const onlineAccounts = (ctx.snapshot.accounts ?? []).filter((a) => a.authState !== "logged_out").length;
+  const poolCount = ctx.snapshot.settings.localGateway?.pools?.length ?? 0;
+  const ms = (() => {
+    try {
+      const raw = localStorage.getItem("mai.multiscreen.v1");
+      if (raw) {
+        const p = JSON.parse(raw) as { mode?: number };
+        return p.mode === 4 ? 4 : 2;
+      }
+    } catch {}
+    return 2;
+  })();
+  return `
+    <div class="studio-home">
+      <div class="studio-home-head">
+        <div>
+          <div class="studio-home-title">${ctx.tHtml("创作工作台")}</div>
+          <div class="studio-home-sub">${ctx.tHtml("统一编排文本创作、多图筛选、图生视频与多端多 Agent 协作能力（在线账号 {0} · 能力池 {1} 个）", onlineAccounts, poolCount)}</div>
+        </div>
+      </div>
+      <div class="studio-template-row">
+        <button class="studio-pill-btn" data-studio-template="blank" type="button">+ ${ctx.tHtml("新建空白画布")}</button>
+        <button class="studio-pill-btn" data-studio-template="short_film" type="button">+ ${ctx.tHtml("短片模板")}</button>
+        <button class="studio-pill-btn" data-studio-template="img2video" type="button">+ ${ctx.tHtml("图生视频模板")}</button>
+        <button class="studio-pill-btn primary" data-studio-template="vertical_30s" type="button">+ ${ctx.tHtml("30s 竖屏多镜头模板")}</button>
+      </div>
+      <div class="studio-card-grid">
+        <div class="studio-feature-card">
+          <div class="studio-card-head">
+            <span class="studio-card-title">${ctx.tHtml("无限画布工作流")}</span>
+            <span class="studio-card-badge">${ctx.tHtml("DAG 工作流")}</span>
+          </div>
+          <div class="studio-card-desc">${ctx.tHtml("以节点 DAG 编排脚本扩写、并发候选出图、并排选图确认与图生视频合成，全程本地持久化与断点恢复。")}</div>
+          <div class="studio-card-actions">
+            <button class="studio-pill-btn" data-studio-template="short_film" type="button">${ctx.tHtml("新建短片项目")}</button>
+            <button class="studio-pill-btn" data-studio-template="vertical_30s" type="button">${ctx.tHtml("30s 竖屏多镜头")}</button>
+          </div>
+        </div>
+        <div class="studio-feature-card">
+          <div class="studio-card-head">
+            <span class="studio-card-title">${ctx.tHtml("多屏协同工作台")}</span>
+            <span class="studio-card-badge is-jade">${ms} / 4 ${ctx.tHtml("分屏")}</span>
+          </div>
+          <div class="studio-card-desc">${ctx.tHtml("同屏并行操作多个 AI Agent（协议/网页）、群聊与社交指纹账号，适合实时人工对话、接管浏览与对比测试。")}</div>
+          <div class="studio-card-actions">
+            <button class="studio-pill-btn primary" data-studio-open-multiscreen="1" type="button">${ctx.tHtml("打开多屏工作台")}</button>
+          </div>
+        </div>
+      </div>
+      <div class="studio-section-head">
+        <span class="studio-section-title">${ctx.tHtml("最近画布项目 ({0})", projects.length)}</span>
+        <button class="studio-pill-btn" data-studio-nav="recent" type="button">${ctx.tHtml("查看全部")}</button>
+      </div>
+      ${
+        projects.length === 0
+          ? `<div class="studio-empty-inline">${ctx.tHtml("还没有画布项目，点击上方「从短片工作流模板创建」立即体验 6 节点创作流水线。")}</div>`
+          : `<div class="studio-recent-list">${projects.slice(0, 6).map((p) => renderProjectCard(ctx, p)).join("")}</div>`
+      }
+    </div>
+  `;
+}
+
+function renderRecent(ctx: DesktopExtensionContext): string {
+  const projects = loadStudioStore().projects;
+  return `
+    <div class="studio-home">
+      <div class="studio-home-head">
+        <div>
+          <div class="studio-home-title">${ctx.tHtml("最近项目")}</div>
+          <div class="studio-home-sub">${ctx.tHtml("全部画布项目（{0}）", projects.length)}</div>
+        </div>
+        <button class="studio-pill-btn primary" data-studio-template="blank" type="button">+ ${ctx.tHtml("新建空白画布")}</button>
+      </div>
+      ${
+        projects.length === 0
+          ? `<div class="studio-empty-inline">${ctx.tHtml("还没有画布项目，点击上方「从短片工作流模板创建」立即体验 6 节点创作流水线。")}</div>`
+          : `<div class="studio-recent-list">${projects.map((p) => renderProjectCard(ctx, p)).join("")}</div>`
+      }
+    </div>
+  `;
+}
+
+function renderPools(ctx: DesktopExtensionContext): string {
+  const snap = ctx.snapshot;
+  const gwCfg = snap.settings.localGateway;
+  const pools = gwCfg?.pools ?? [];
+  const accMap = new Map(snap.accounts.map((a) => [`${a.providerId}:${a.uuid}`, a]));
+  const statMap = new Map((gatewayStatus?.poolStats ?? []).map((st) => [st.poolId, st]));
+  const poolsHtml =
+    pools.length === 0
+      ? `<div class="studio-empty-inline">${ctx.tHtml("暂无网关账号池，可在「设置 → API 网关」中创建账号池。")}</div>`
+      : pools
+          .map((pool) => {
+            const stat = statMap.get(pool.id);
+            const members = pool.accountKeys
+              .map((k) => {
+                const acc = accMap.get(k) ?? accMap.get(k.replace(/::/g, ":"));
+                return acc ? `${acc.alias} (${acc.providerId})` : k;
+              })
+              .join("、");
+            const strategy = pool.strategy === "failover" ? "主备容灾" : pool.strategy === "least_used" ? "最少使用" : "轮询";
+            const usage = stat
+              ? `${stat.requests} 请求 · 成功率 ${stat.requests > 0 ? Math.round((stat.success / stat.requests) * 100) : 100}% · 冷却 ${stat.coolingAccounts}`
+              : ctx.t("暂无运行数据");
+            return `<div class="studio-info-card">
+              <div class="studio-info-head">
+                <span class="studio-info-title">${esc(pool.name)}</span>
+                <span class="studio-card-badge ${pool.enabled ? "is-jade" : ""}">${pool.enabled ? ctx.tHtml("启用") : ctx.tHtml("停用")}</span>
+              </div>
+              <div class="studio-info-kv"><span>${ctx.tHtml("模型别名")}</span><strong>${esc(pool.modelAlias)}</strong></div>
+              <div class="studio-info-kv"><span>${ctx.tHtml("调度策略")}</span><strong>${esc(strategy)}</strong></div>
+              <div class="studio-info-kv"><span>${ctx.tHtml("账号")}</span><strong>${esc(members || "—")}</strong></div>
+              <div class="studio-info-kv"><span>${ctx.tHtml("用量")}</span><strong>${esc(usage)}</strong></div>
+            </div>`;
+          })
+          .join("");
+  const accountsHtml = snap.accounts
+    .map((a) => {
+      const prov = snap.providers.find((p) => p.id === a.providerId);
+      const quota = a.quotaText || ctx.t("未获取额度");
+      return `<div class="studio-info-card">
+        <div class="studio-info-head">
+          <span class="studio-info-title">${esc(a.alias || a.uuid)}</span>
+          <span class="studio-card-badge">${esc(prov?.shortName || a.providerId)}</span>
+        </div>
+        <div class="studio-info-kv"><span>${ctx.tHtml("状态")}</span><strong>${esc(a.authState === "authenticated" ? ctx.t("已登录") : a.authState === "logged_out" ? ctx.t("未登录") : ctx.t("未知"))}</strong></div>
+        <div class="studio-info-kv"><span>${ctx.tHtml("额度")}</span><strong>${esc(quota)}</strong></div>
+      </div>`;
+    })
+    .join("");
+  return `
+    <div class="studio-home">
+      <div class="studio-home-head">
+        <div>
+          <div class="studio-home-title">${ctx.tHtml("能力池")}</div>
+          <div class="studio-home-sub">${ctx.tHtml("网关账号池 {0} 个 · 账号能力 {1} 个", pools.length, snap.accounts.length)}</div>
+        </div>
+        <button class="studio-pill-btn" data-studio-refresh-pools="1" type="button">${ctx.tHtml("刷新用量")}</button>
+      </div>
+      <div class="studio-section-title">${ctx.tHtml("网关账号池")}</div>
+      <div class="studio-card-grid">${poolsHtml}</div>
+      <div class="studio-section-title">${ctx.tHtml("账号能力")}</div>
+      <div class="studio-card-grid">${accountsHtml || `<div class="studio-empty-inline">${ctx.tHtml("暂无账号，请先在通讯录中登录账号。")}</div>`}</div>
+    </div>
+  `;
+}
+
+function renderAssets(ctx: DesktopExtensionContext): string {
+  const store = loadStudioStore();
+  const items: Array<{ projectId: string; projectName: string; nodeKey: string; kind: string; title: string; value: string; nodeKind: string }> = [];
+  for (const p of store.projects) {
+    for (const n of p.nodes) {
+      const value = n.outputPath || n.output || "";
+      if (!value.trim()) continue;
+      const isVideo = n.kind === "ai_video";
+      const isImage = n.kind === "ai_image" || n.kind === "pick_image" || n.kind === "asset";
+      items.push({
+        projectId: p.id,
+        projectName: p.name,
+        nodeKey: n.key,
+        kind: isVideo ? "视频" : isImage ? "图片" : "文本",
+        title: n.title || kindLabel(n.kind),
+        value,
+        nodeKind: n.kind,
+      });
+    }
+  }
+  const cards = items
+    .map((it) => {
+      const isImageUrl = /^(https?:|data:|blob:|\/)/i.test(it.value) && it.kind === "图片";
+      const preview = isImageUrl
+        ? `<img class="studio-asset-img" src="${esc(it.value)}" alt="${esc(it.title)}" loading="lazy" />`
+        : `<div class="studio-asset-text">${esc(it.value.slice(0, 240))}</div>`;
+      return `<div class="studio-asset-card">
+        <div class="studio-asset-preview">${preview}</div>
+        <div class="studio-asset-meta">
+          <div class="studio-info-head">
+            <span class="studio-info-title">${esc(it.title)}</span>
+            <span class="studio-card-badge">${esc(it.kind)}</span>
+          </div>
+          <div class="studio-asset-src">${esc(it.projectName)}</div>
+          <div class="studio-card-actions">
+            <button class="studio-pill-btn" data-studio-open="${esc(it.projectId)}" type="button">${ctx.tHtml("打开项目")}</button>
+            <button class="studio-pill-btn danger" data-studio-delete-asset="${esc(it.projectId)}|${esc(it.nodeKey)}" type="button">${ctx.tHtml("删除")}</button>
+          </div>
+        </div>
+      </div>`;
+    })
+    .join("");
+  return `
+    <div class="studio-home">
+      <div class="studio-home-head">
+        <div>
+          <div class="studio-home-title">${ctx.tHtml("素材库")}</div>
+          <div class="studio-home-sub">${ctx.tHtml("画布节点产物与本地存储资产（{0}）", items.length)}</div>
+        </div>
+      </div>
+      ${items.length === 0 ? `<div class="studio-empty-inline">${ctx.tHtml("暂无生成产物，运行画布工作流后产物会自动归档到这里。")}</div>` : `<div class="studio-asset-grid">${cards}</div>`}
+    </div>
+  `;
+}
+
+function renderTasks(ctx: DesktopExtensionContext): string {
+  const projects = loadStudioStore().projects;
+  const running = projects.filter((p) => p.running);
+  const withRun = projects.filter((p) => p.lastRunId || p.nodes.some((n) => n.status !== "idle"));
+  const cards = (withRun.length ? withRun : running)
+    .map((p) => {
+      const done = p.nodes.filter((n) => n.status === "done").length;
+      const failed = p.nodes.filter((n) => n.status === "error").length;
+      const active = p.nodes.filter((n) => n.status === "running").length;
+      return `<div class="studio-info-card">
+        <div class="studio-info-head">
+          <span class="studio-info-title">${esc(p.name)}</span>
+          <span class="studio-card-badge ${p.running ? "is-jade" : failed > 0 ? "is-danger" : ""}">${p.running ? ctx.tHtml("运行中") : failed > 0 ? ctx.tHtml("有失败节点") : ctx.tHtml("已完成")}</span>
+        </div>
+        <div class="studio-info-kv"><span>${ctx.tHtml("任务 ID")}</span><strong>${esc(p.lastRunId || "—")}</strong></div>
+        <div class="studio-info-kv"><span>${ctx.tHtml("节点状态")}</span><strong>${ctx.tHtml("{0} 完成 · {1} 运行 · {2} 失败 / 共 {3}", done, active, failed, p.nodes.length)}</strong></div>
+        <div class="studio-card-actions">
+          <button class="studio-pill-btn" data-studio-open="${esc(p.id)}" type="button">${ctx.tHtml("查看画布")}</button>
+        </div>
+      </div>`;
+    })
+    .join("");
+  return `
+    <div class="studio-home">
+      <div class="studio-home-head">
+        <div>
+          <div class="studio-home-title">${ctx.tHtml("任务中心")}</div>
+          <div class="studio-home-sub">${ctx.tHtml("画布运行与任务状态（{0} 条记录）", withRun.length)}</div>
+        </div>
+      </div>
+      ${cards ? `<div class="studio-card-grid">${cards}</div>` : `<div class="studio-empty-inline">${ctx.tHtml("暂无任务运行记录，打开画布并点击「运行工作流」开始创作。")}</div>`}
+    </div>
+  `;
+}
+
+function renderStage(ctx: DesktopExtensionContext): string {
+  if (ui.view === "canvas" && activeProject()) return renderCanvasStage(ctx);
+  if (ui.view === "recent") return renderRecent(ctx);
+  if (ui.view === "pools") return renderPools(ctx);
+  if (ui.view === "assets") return renderAssets(ctx);
+  if (ui.view === "tasks") return renderTasks(ctx);
+  return renderHome(ctx);
+}
+
+async function refreshGatewayStatus(ctx: DesktopExtensionContext): Promise<void> {
+  try {
+    gatewayStatus = await invoke<LocalGatewayStatus>("get_local_gateway_status");
+  } catch {}
+  ctx.rerender();
 }
 
 function renderNodePanel(ctx: DesktopExtensionContext, node: StudioNodeData): string {
@@ -609,44 +952,94 @@ function importJsonFromFile(ctx: DesktopExtensionContext): void {
 }
 
 // ---- 事件绑定 ----
-function bindEvents(ctx: DesktopExtensionContext): void {
+function bindEvents(initialCtx: DesktopExtensionContext): void {
+  activeCtx = initialCtx;
+  if (eventsBound) return;
+  eventsBound = true;
+  const curCtx = () => activeCtx ?? initialCtx;
   document.addEventListener("click", (ev) => {
     const target = ev.target as HTMLElement | null;
     if (!target) return;
+
+    const navBtn = target.closest<HTMLElement>("[data-studio-nav]");
+    if (navBtn) {
+      const next = (navBtn.dataset.studioNav || "home") as StudioView;
+      ui.view = next;
+      curCtx().rerender();
+      if (next === "pools") void refreshGatewayStatus(curCtx());
+      return;
+    }
+
+    const tplBtn = target.closest<HTMLElement>("[data-studio-template]");
+    if (tplBtn) {
+      const kind = (tplBtn.dataset.studioTemplate || "blank") as "short_film" | "img2video" | "vertical_30s" | "blank";
+      createFromTemplate(curCtx(), kind);
+      return;
+    }
+
+    if (target.closest<HTMLElement>("[data-studio-open-multiscreen]")) {
+      curCtx().setActiveTab("multiscreen");
+      return;
+    }
+
+    if (target.closest<HTMLElement>("[data-studio-refresh-pools]")) {
+      void refreshGatewayStatus(curCtx());
+      return;
+    }
+
+    const delAsset = target.closest<HTMLElement>("[data-studio-delete-asset]");
+    if (delAsset) {
+      const [pid, nodeKey] = (delAsset.dataset.studioDeleteAsset || "").split("|");
+      const project = pid ? getStudioProject(pid) : null;
+      const node = project?.nodes.find((n) => n.key === nodeKey);
+      if (project && node) {
+        node.output = undefined;
+        node.outputPath = undefined;
+        node.status = "idle";
+        persistProject(project);
+        curCtx().rerender();
+        curCtx().showToast("已删除该产物");
+      }
+      return;
+    }
 
     const newBtn = target.closest<HTMLElement>("[data-studio-new]");
     if (newBtn) {
       const project = createProjectFromSpec({ name: `未命名项目 ${Date.now().toString(36).slice(-4)}` }, false);
       upsertStudioProject(project);
-      setActiveProject(ctx, project.id);
+      setActiveProject(curCtx(), project.id);
       return;
     }
 
-    const openBtn = target.closest<HTMLElement>("[data-studio-open]");
-    if (openBtn) {
-      setActiveProject(ctx, openBtn.dataset.studioOpen ?? "");
-      return;
-    }
-
+    // 删除按钮位于 data-studio-open 卡片内部，必须先于打开判断，避免冒泡跳转画布。
     const delBtn = target.closest<HTMLElement>("[data-studio-delete]");
     if (delBtn) {
       const id = delBtn.dataset.studioDelete ?? "";
       if (window.confirm("确认删除该项目？")) {
         deleteStudioProject(id);
-        if (ui.activeProjectId === id) ui.activeProjectId = "";
-        ctx.rerender();
+        if (ui.activeProjectId === id) {
+          ui.activeProjectId = "";
+          if (ui.view === "canvas") ui.view = "recent";
+        }
+        curCtx().rerender();
       }
+      return;
+    }
+
+    const openBtn = target.closest<HTMLElement>("[data-studio-open]");
+    if (openBtn) {
+      setActiveProject(curCtx(), openBtn.dataset.studioOpen ?? "");
       return;
     }
 
     const addBtn = target.closest<HTMLElement>("[data-studio-add]");
     if (addBtn) {
-      addNode(ctx, (addBtn.dataset.studioAdd ?? "text") as StudioNodeData["kind"]);
+      addNode(curCtx(), (addBtn.dataset.studioAdd ?? "text") as StudioNodeData["kind"]);
       return;
     }
 
     if (target.closest<HTMLElement>("[data-studio-run]")) {
-      void runWorkflow(ctx);
+      void runWorkflow(curCtx());
       return;
     }
 
@@ -655,7 +1048,7 @@ function bindEvents(ctx: DesktopExtensionContext): void {
       if (project) {
         autoLayout(project.nodes, project.edges);
         persistProject(project);
-        ctx.rerender();
+        curCtx().rerender();
       }
       return;
     }
@@ -705,17 +1098,17 @@ function bindEvents(ctx: DesktopExtensionContext): void {
     }
 
     if (target.closest<HTMLElement>("[data-studio-post-group]")) {
-      void postWorkflowToGroup(ctx);
+      void postWorkflowToGroup(curCtx());
       return;
     }
 
     if (target.closest<HTMLElement>("[data-studio-save-note]")) {
-      void saveWorkflowToNote(ctx);
+      void saveWorkflowToNote(curCtx());
       return;
     }
 
     if (target.closest<HTMLElement>("[data-studio-import-json]")) {
-      importJsonFromFile(ctx);
+      importJsonFromFile(curCtx());
       return;
     }
 
@@ -725,7 +1118,7 @@ function bindEvents(ctx: DesktopExtensionContext): void {
       const node = project?.nodes.find((n) => n.key === runNode.dataset.studioRunNode);
       if (project && node) {
         const upstream = new Map<string, string>();
-        void runSingleNode(ctx, project, node, upstream);
+        void runSingleNode(curCtx(), project, node, upstream);
       }
       return;
     }
@@ -739,7 +1132,7 @@ function bindEvents(ctx: DesktopExtensionContext): void {
         project.edges = project.edges.filter((e) => e.from !== key && e.to !== key);
         if (ui.selectedNodeKey === key) ui.selectedNodeKey = "";
         persistProject(project);
-        ctx.rerender();
+        curCtx().rerender();
       }
       return;
     }
@@ -748,7 +1141,7 @@ function bindEvents(ctx: DesktopExtensionContext): void {
     const nodeEl = target.closest<HTMLElement>("[data-studio-node]");
     if (nodeEl) {
       ui.selectedNodeKey = nodeEl.dataset.studioNode ?? "";
-      ctx.rerender();
+      curCtx().rerender();
       return;
     }
   });
@@ -791,7 +1184,7 @@ function bindEvents(ctx: DesktopExtensionContext): void {
         node.x = Math.max(0, Math.round(worldX));
         node.y = Math.max(0, Math.round(worldY));
         persistProject(project);
-        ctx.rerender();
+        curCtx().rerender();
       }
       return;
     }
@@ -865,9 +1258,10 @@ function targetWithin(el: HTMLElement | null, id: string): HTMLElement | null {
 function studioTab(): DesktopExtensionTab {
   return {
     id: "studio",
-    label: () => "创作",
+    label: () => "创作工作台",
     railLabel: () => "创作",
     searchPlaceholder: () => "搜索创作项目...",
+    hidesNativeWebview: true,
     plusTitle: () => "新建创作项目",
     onSelect: () => {},
     renderList,
@@ -883,6 +1277,7 @@ function studioTab(): DesktopExtensionTab {
 // ---- 扩展导出 ----
 export const studioExtension: DesktopExtension = {
   id: "open-studio",
+  description: "创作工作台：无限画布 DAG、能力池、素材库与任务中心。",
   desktopTabs: [studioTab()],
   init: () => {},
   bindEvents,
@@ -903,5 +1298,6 @@ export const studioExtension: DesktopExtension = {
 export function activateStudioProject(projectId: string): void {
   ui.activeProjectId = projectId;
   ui.selectedNodeKey = "";
+  ui.view = "canvas";
   document.querySelector<HTMLElement>('[data-desktop-tab="studio"]')?.click();
 }

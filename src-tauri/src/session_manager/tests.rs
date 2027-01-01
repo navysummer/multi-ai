@@ -132,6 +132,27 @@
   }
 
   #[test]
+  fn grok_instinct_provider_login_metadata_and_callbacks() {
+    let grok = resolve_provider(&ProviderId::parse("grok").unwrap()).unwrap();
+    assert!(grok.info.callback_origins.iter().any(|o| o == "https://x.com"));
+    assert!(grok.info.callback_origins.iter().any(|o| o == "https://grok.com"));
+    assert!(grok.info.callback_origins.iter().any(|o| o == "https://www.grok.com"));
+    assert!(grok.info.verified_methods.iter().any(|m| m == "cookie"));
+    let google = Url::parse("https://accounts.google.com/o/oauth2/v2/auth").unwrap();
+    assert_eq!(
+      classify_top_level_url(&grok, &google, false),
+      NavigationDecision::AllowHttps
+    );
+    let instinct = resolve_provider(&ProviderId::parse("instinct").unwrap()).unwrap();
+    assert!(instinct.info.callback_origins.iter().any(|o| o == "https://app.instinct.com"));
+    assert!(instinct.info.callback_origins.iter().any(|o| o == "https://instinct.com"));
+    assert_eq!(
+      classify_top_level_url(&instinct, &google, false),
+      NavigationDecision::AllowHttps
+    );
+  }
+
+  #[test]
   fn muse_connector_oauth_url_detection() {
     for allowed in [
       "https://api.notion.com/v1/oauth/authorize?client_id=abc&redirect_uri=https://muse.ai/cb&response_type=code",

@@ -771,7 +771,10 @@ impl SessionManager {
           let app_handle = app.clone();
           tauri::async_runtime::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_millis(850)).await;
-            if let Some(probe) = Self::eval_identity_probe(&wv).await {
+            if let Some(mut probe) = Self::eval_identity_probe(&wv).await {
+              mgr
+                .apply_web_provider_login_probe(&app_handle, &key, &wv, &mut probe)
+                .await;
               if probe.is_auth {
                 let resolved_identity = if !probe.email.is_empty() {
                   Some(probe.email)
@@ -5243,10 +5246,13 @@ impl SessionManager {
           }
           break;
         };
-        let Some(probe) = Self::eval_identity_probe(&main_wv).await else {
+        let Some(mut probe) = Self::eval_identity_probe(&main_wv).await else {
           next_delay_ms = Some(if tick_count < 6 { 800 } else { 6500 });
           continue;
         };
+        mgr
+          .apply_web_provider_login_probe(&app, &key, &main_wv, &mut probe)
+          .await;
 
         if let Some(idx) = probe.pending_hotkey {
           let mgr_hotkey = Arc::clone(&mgr);
@@ -5308,6 +5314,17 @@ impl SessionManager {
         };
 
         if probe.is_auth {
+          if key.provider_id.is_grok() || key.provider_id.is_instinct() {
+            if let Ok(cur_url) = main_wv.url() {
+              if !crate::providers::is_web_provider_chat_url(&key.provider_id, &cur_url) {
+                if let Some(target) = crate::providers::web_provider_chat_target(&key.provider_id) {
+                  if let Ok(target_url) = Url::parse(target) {
+                    let _ = main_wv.navigate(target_url);
+                  }
+                }
+              }
+            }
+          }
           has_confirmed_auth = true;
           consecutive_auth_ticks = consecutive_auth_ticks.saturating_add(1);
           consecutive_logged_out = 0;
@@ -5463,6 +5480,49 @@ impl SessionManager {
         }
       }
     });
+  }
+
+  /// Grok / Instinct 网页登录成功判定：cookie + 当前 URL 双判定（权威来源），
+  /// 覆盖前端 probe 因 httpOnly cookie 不可见导致的误判。
+  #[cfg(desktop)]
+  pub(super) async fn apply_web_provider_login_probe(
+    &self,
+    app: &AppHandle,
+    key: &AccountKey,
+    webview: &tauri::Webview,
+    probe: &mut DesktopProbeResult,
+  ) {
+    if !(key.provider_id.is_grok() || key.provider_id.is_instinct()) {
+      return;
+    }
+    let Ok(url) = webview.url() else {
+      return;
+    };
+    let cookie_header = self
+      .read_protocol_cookie_header_for_key(app, key)
+      .await
+      .unwrap_or_default();
+    let outcome = if key.provider_id.is_grok() {
+      crate::providers::grok_login_outcome(&url, &cookie_header)
+    } else {
+      crate::providers::instinct_login_outcome(&url, &cookie_header)
+    };
+    match outcome {
+      crate::providers::WebLoginProbeOutcome::Authenticated => {
+        probe.is_auth = true;
+        probe.logged_out = false;
+        probe.stale_session = false;
+        probe.page_error.clear();
+        probe.page_diag.clear();
+      }
+      _ => {
+        probe.is_auth = false;
+        probe.logged_out = false;
+        probe.stale_session = false;
+        probe.page_error.clear();
+        probe.page_diag.clear();
+      }
+    }
   }
 
   #[cfg(desktop)]

@@ -23,6 +23,7 @@ mod protocol_dot;
 mod protocol_gemini;
 mod protocol_hark;
 mod protocol_muse;
+mod protocol_webai;
 mod protocol_xiaodou;
 mod providers;
 mod proxy_bridge;

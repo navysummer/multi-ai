@@ -32,6 +32,7 @@ export interface DesktopExtensionContext {
   closeHostModal(): Promise<void>;
   clearUnread?(target: ExtensionUnreadTarget): boolean;
   getUnreadCount?(target: ExtensionUnreadTarget): number;
+  acceptSnapshot?(snap: ManagerSnapshot): void;
   t(text: string, ...args: Array<string | number>): string;
   tHtml(text: string, ...args: Array<string | number>): string;
   escapeHtml(value: string): string;
@@ -73,6 +74,7 @@ interface DesktopExtensionCommandItem {
 
 export interface DesktopExtension {
   id: string;
+  description?: string;
   preservedInputIds?: string[];
   desktopTabs?: DesktopExtensionTab[];
   init?(host: DesktopExtensionHost): void;
@@ -116,12 +118,44 @@ for (const mod of Object.values(localModules)) {
   }
 }
 
-// 开源版创作工作台页签（无 Pro 本地扩展时使用）
+// 开源版页签（无 Pro 本地扩展时使用）：多屏工作台在创作工作台之前。
 import { studioExtension } from "../features/studio/studioExtension";
-loadedExtensions.push(studioExtension);
+import { multiscreenExtension } from "../features/multiscreen/multiscreenExtension";
+loadedExtensions.push(multiscreenExtension, studioExtension);
+
+const EXTENSION_STATE_KEY = "mai.extensions.enabled.v1";
+
+function loadDisabledExtensionIds(): Set<string> {
+  try {
+    const raw = localStorage.getItem(EXTENSION_STATE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as unknown;
+    return new Set(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+let disabledExtensionIds = loadDisabledExtensionIds();
+
+export function isExtensionEnabled(id: string): boolean {
+  return !disabledExtensionIds.has(id);
+}
+
+export function setExtensionEnabled(id: string, enabled: boolean): void {
+  if (enabled) disabledExtensionIds.delete(id);
+  else disabledExtensionIds.add(id);
+  try {
+    localStorage.setItem(EXTENSION_STATE_KEY, JSON.stringify([...disabledExtensionIds]));
+  } catch {}
+}
+
+export function getAllDesktopExtensions(): readonly DesktopExtension[] {
+  return loadedExtensions;
+}
 
 export function getDesktopExtensions(): readonly DesktopExtension[] {
-  return loadedExtensions;
+  return loadedExtensions.filter((ext) => isExtensionEnabled(ext.id));
 }
 
 export function getDesktopExtensionTabs(): DesktopExtensionTab[] {

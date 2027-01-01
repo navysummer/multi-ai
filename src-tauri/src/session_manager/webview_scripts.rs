@@ -2226,7 +2226,11 @@ pub(super) const IDENTITY_PROBE_JS: &str = r#"(() => {
       host === 'app.hark.com' || host.endsWith('.hark.com') ||
       host === 'cue.im' || host.endsWith('.cue.im') ||
       host === 'manus.im' || host.endsWith('.manus.im') ||
-      host === 'doubao.com' || host.endsWith('.doubao.com');
+      host === 'doubao.com' || host.endsWith('.doubao.com') ||
+      host === 'x.com' || host.endsWith('.x.com') ||
+      host === 'twitter.com' || host.endsWith('.twitter.com') ||
+      host === 'grok.com' || host.endsWith('.grok.com') ||
+      host === 'instinct.com' || host.endsWith('.instinct.com');
     const isMetaAccountCenter = host === 'accountscenter.meta.com';
     const isExternalLoginHost =
       host === 'meta.com' || host.endsWith('.meta.com') ||
@@ -2344,6 +2348,50 @@ pub(super) const IDENTITY_PROBE_JS: &str = r#"(() => {
     }
     if (!isPrimary) {
       return makeLoading();
+    }
+    const isGrokLoginHost =
+      host === 'x.com' || host.endsWith('.x.com') ||
+      host === 'twitter.com' || host.endsWith('.twitter.com') ||
+      host === 'grok.com' || host.endsWith('.grok.com');
+    const isInstinctLoginHost = host === 'instinct.com' || host.endsWith('.instinct.com');
+    if (isGrokLoginHost || isInstinctLoginHost) {
+      if (/^\/(?:login|signin|signup|auth|sso|verify-phone|oauth|i\/flow\/login|i\/flow\/signup|account\/login_challenge|account\/begin_password_reset)(?:\/|$)/.test(path)) {
+        return makeLoading();
+      }
+      if (document.readyState !== 'complete') {
+        return makeLoading();
+      }
+      const rawCookie = document.cookie || '';
+      const hasCookie = (name) => new RegExp('(?:^|;\\s*)' + name + '=[^;]+').test(rawCookie);
+      let webAuthed = false;
+      if (isGrokLoginHost) {
+        let twidUser = false;
+        const twidMatch = rawCookie.match(/(?:^|;\s*)twid=([^;]+)/);
+        if (twidMatch) {
+          let decoded = twidMatch[1];
+          try { decoded = decodeURIComponent(decoded); } catch (_) {}
+          const um = decoded.match(/(?:^|&)u=([^&]+)/);
+          twidUser = Boolean(um && um[1] && um[1] !== '0');
+        }
+        webAuthed = hasCookie('auth_token') || (hasCookie('ct0') && twidUser);
+      } else {
+        const names = ['auth_token', 'session', 'sessionid', 'sid', 'token', 'connect.sid', '__session', 'next-auth.session-token', 'instinct_session', 'sso'];
+        for (const part of rawCookie.split(';')) {
+          const idx = part.indexOf('=');
+          if (idx < 0) continue;
+          const k = part.slice(0, idx).trim().toLowerCase();
+          const v = part.slice(idx + 1).trim();
+          if (!v) continue;
+          if (names.includes(k) || ((k.includes('session') || k.includes('auth') || k.includes('token')) && !k.includes('csrf') && !k.includes('state') && !k.includes('nonce'))) {
+            webAuthed = true;
+            break;
+          }
+        }
+      }
+      if (!webAuthed) {
+        return makeLoading();
+      }
+      return JSON.stringify({ auth: true, loggedOut: false, staleSession: false, pageError: '', pageDiag: '', typed: typed || phone, email: '', displayName: '', avatar: '', quotaText: '', quotaPct: null, quotaDetail: null, pendingHotkey, videoLimitHit: false, videoLimitReason: '' });
     }
     if (host === 'doubao.com' || host.endsWith('.doubao.com')) {
       if (document.readyState !== 'complete') {

@@ -53,6 +53,8 @@ function emptyStore(): StudioStoreData {
   return { version: VERSION, projects: [] };
 }
 
+const SEED_PROJECT_NAME_RE = /^(示例项目|测试项目|测试画布|demo|sample|seed)(?:[\s_\-\d].*)?$/i;
+
 export function loadStudioStore(): StudioStoreData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -61,7 +63,15 @@ export function loadStudioStore(): StudioStoreData {
     if (parsed.version !== VERSION || !Array.isArray(parsed.projects)) {
       return emptyStore();
     }
-    return { version: VERSION, projects: parsed.projects };
+    const cleaned = parsed.projects.filter(
+      (p) => p && typeof p.id === "string" && !SEED_PROJECT_NAME_RE.test(String(p.name ?? "").trim())
+    );
+    if (cleaned.length !== parsed.projects.length) {
+      const next = { version: VERSION, projects: cleaned };
+      saveStudioStore(next);
+      return next;
+    }
+    return { version: VERSION, projects: cleaned };
   } catch {
     return emptyStore();
   }

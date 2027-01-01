@@ -23,6 +23,35 @@ const DOT_PRODUCT_SKU: &str = "aeon";
 const DOT_DESKTOP_USER_AGENT: &str = "Codex Desktop/26.1123.101703 (Mac OS; arm64)";
 const DOT_DESKTOP_ORIGINATOR: &str = "Codex Desktop";
 const DOT_MAX_UPLOAD_BYTES: usize = 20 * 1024 * 1024;
+const DOT_TBO_PAGE_LIMIT: usize = 10;
+const DOT_TBO_MAX_PAGES: usize = 50;
+
+fn dot_tbo_encode_component(raw: &str) -> String {
+  let mut out = String::with_capacity(raw.len());
+  for b in raw.bytes() {
+    if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+      out.push(b as char);
+    } else {
+      out.push_str(&format!("%{b:02X}"));
+    }
+  }
+  out
+}
+
+/// 构造与 ChatGPT 网页端一致的 Dot /tbo 列表请求路径。
+/// 网页现行请求：GET /backend-api/tbo?cursor=null&limit=10&include_room_preview=false
+fn dot_tbo_list_path(cursor: Option<&str>) -> String {
+  let cursor_raw = cursor.map(str::trim).filter(|s| !s.is_empty()).unwrap_or("null");
+  format!(
+    "/tbo?cursor={}&limit={}&include_room_preview=false",
+    dot_tbo_encode_component(cursor_raw),
+    DOT_TBO_PAGE_LIMIT
+  )
+}
+
+fn dot_profiles_next_cursor(val: &Value) -> Option<String> {
+  non_empty_str(val.get("cursor"))
+}
 
 static DOT_DEVICE_ID: OnceLock<String> = OnceLock::new();
 
@@ -197,15 +226,26 @@ pub fn select_dot_profile(
   Some(pool[0].clone())
 }
 
+/// ChatGPT 网页端 CodexRequest 现行请求头（与官方前端 X3q9.d 保持一致）。
+/// 之前误用了 Codex Desktop 的 originator / window-type，可能导致 /backend-api/tbo
+/// 被路由到不提供 Dot 路由的桌面端分支而返回 404。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DotHeaderVariant { Full, NoAccountId, NoExperimentHeaders }
+impl DotHeaderVariant {
+  fn label(self) -> &'static str { match self { Self::Full => "full", Self::NoAccountId => "no-account-id", Self::NoExperimentHeaders => "no-experiment-headers" } }
+}
 fn build_backend_api_headers(session: &DotSessionInfo) -> reqwest::header::HeaderMap {
+  build_backend_api_headers_variant(session, DotHeaderVariant::Full)
+}
+fn build_backend_api_headers_variant(session: &DotSessionInfo, variant: DotHeaderVariant) -> reqwest::header::HeaderMap {
   let mut h = reqwest::header::HeaderMap::new();
   h.insert(
     reqwest::header::USER_AGENT,
-    reqwest::header::HeaderValue::from_static(DOT_DESKTOP_USER_AGENT),
+    reqwest::header::HeaderValue::from_static(crate::protocol_client::CHROME_UA),
   );
   h.insert(
     reqwest::header::HeaderName::from_static("originator"),
-    reqwest::header::HeaderValue::from_static(DOT_DESKTOP_ORIGINATOR),
+    reqwest::header::HeaderValue::from_static("Codex Browser"),
   );
   h.insert(
     reqwest::header::HeaderName::from_static("x-openai-web-frontend"),
@@ -213,15 +253,24 @@ fn build_backend_api_headers(session: &DotSessionInfo) -> reqwest::header::Heade
   );
   h.insert(
     reqwest::header::HeaderName::from_static("x-openai-codex-window-type"),
-    reqwest::header::HeaderValue::from_static("electron"),
+    reqwest::header::HeaderValue::from_static("browser"),
   );
+  if variant != DotHeaderVariant::NoExperimentHeaders {
+    h.insert(reqwest::header::HeaderName::from_static("x-openai-rate-limit-join-workspace"), reqwest::header::HeaderValue::from_static("1"));
+    h.insert(reqwest::header::HeaderName::from_static("x-openai-rejoin-pro-cta"), reqwest::header::HeaderValue::from_static("1"));
+  }
   h.insert(
     reqwest::header::HeaderName::from_static("oai-language"),
     reqwest::header::HeaderValue::from_static("en"),
   );
   if let Ok(did) = reqwest::header::HeaderValue::from_str(dot_device_id()) {
-    h.insert(reqwest::header::HeaderName::from_static("oai-did"), did);
+    h.insert(reqwest::header::HeaderName::from_static("oai-did"), did.clone());
+    h.insert(reqwest::header::HeaderName::from_static("oai-device-id"), did);
   }
+  h.insert(
+    reqwest::header::REFERER,
+    reqwest::header::HeaderValue::from_static("https://chatgpt.com/dots"),
+  );
   h.insert(
     reqwest::header::ACCEPT,
     reqwest::header::HeaderValue::from_static("application/json"),
@@ -231,16 +280,77 @@ fn build_backend_api_headers(session: &DotSessionInfo) -> reqwest::header::Heade
   {
     h.insert(reqwest::header::AUTHORIZATION, auth);
   }
-  if let Some(ref aid) = session.account_id {
-    if let Ok(v) = reqwest::header::HeaderValue::from_str(aid) {
-      h.insert(
-        reqwest::header::HeaderName::from_static("chatgpt-account-id"),
-        v,
-      );
+  if variant != DotHeaderVariant::NoAccountId {
+    if let Some(ref aid) = session.account_id {
+      if let Ok(v) = reqwest::header::HeaderValue::from_str(aid) {
+        h.insert(reqwest::header::HeaderName::from_static("chatgpt-account-id"), v);
+      }
     }
   }
   h
 }
+
+/// 脱敏：只保留尾 4 位。
+pub fn dot_mask_tail(raw: Option<&str>) -> String {
+  match raw.map(str::trim).filter(|v| !v.is_empty()) {
+    None => "absent".to_string(),
+    Some(v) => { let tail: String = v.chars().rev().take(4).collect::<String>().chars().rev().collect(); format!("present(***{tail},len={})", v.chars().count()) }
+  }
+}
+
+/// 404 detail 分类（纯逻辑，logic-check 镜像测试）。
+pub fn dot_classify_404(detail: &str) -> &'static str {
+  let d = detail.to_ascii_lowercase();
+  if d.contains("workspace") { "workspace_unsupported" }
+  else if d.contains("not enabled") || d.contains("not available") || d.contains("no access") || d.contains("permission") || d.contains("subscription") || d.contains("upgrade") { "account_not_enabled" }
+  else if d.contains("not found") || d.is_empty() { "route_not_found" }
+  else { "unknown" }
+}
+
+fn dot_detail_summary(parsed: &Value, raw: &str) -> String {
+  let detail = parsed.get("detail");
+  let text = match detail {
+    Some(Value::String(v)) => v.clone(),
+    Some(v) => non_empty_str(v.get("message")).or_else(|| non_empty_str(v.get("code"))).unwrap_or_else(|| v.to_string()),
+    None => non_empty_str(parsed.get("message")).unwrap_or_else(|| raw.trim().to_string()),
+  };
+  text.chars().take(300).collect()
+}
+
+fn dot_diagnostic_block(method: &reqwest::Method, url: &str, status: u16, detail: &str, session: &DotSessionInfo, attempts: &[&str]) -> String {
+  format!(
+    "\n--- Dot 诊断（可复制反馈）---\nrequest: {method} {url}\nstatus: {status}\nclassification: {}\ndetail: {detail}\naccount_id: {}\naccess_token: present(len={})\nplan_type: {}\nheader_variants_tried: {}\nheaders: authorization,chatgpt-account-id(full变体),oai-device-id,oai-did,oai-language,originator,x-openai-web-frontend,x-openai-codex-window-type,referer,user-agent\n---",
+    dot_classify_404(detail), dot_mask_tail(session.account_id.as_deref()), session.access_token.len(),
+    session.plan_type.as_deref().unwrap_or("unknown"), attempts.join(",")
+  )
+}
+
+// 降级记忆：同一账号 24h 内 404 后直接走网页；版本号变化时重新尝试原生。
+const DOT_FALLBACK_VERSION: u64 = 2;
+fn dot_fallback_file() -> PathBuf { std::env::temp_dir().join("multi-ai-dot-fallback.json") }
+fn dot_fallback_key(session: &DotSessionInfo) -> String {
+  let raw = session.account_id.clone().or_else(|| session.email.clone()).unwrap_or_default();
+  format!("{:x}", Sha256::digest(raw.as_bytes()))[..16].to_string()
+}
+fn dot_fallback_recent(session: &DotSessionInfo) -> bool {
+  let Ok(text) = fs::read_to_string(dot_fallback_file()) else { return false };
+  let Ok(val) = serde_json::from_str::<Value>(&text) else { return false };
+  let Some(entry) = val.get(dot_fallback_key(session)) else { return false };
+  if entry.get("version").and_then(|v| v.as_u64()).unwrap_or(0) < DOT_FALLBACK_VERSION { return false; }
+  let ts = entry.get("ts_ms").and_then(|v| v.as_u64()).unwrap_or(0);
+  let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+  now.saturating_sub(ts) < 24 * 60 * 60 * 1000
+}
+fn dot_fallback_remember(session: &DotSessionInfo) {
+  let mut val: Value = fs::read_to_string(dot_fallback_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| serde_json::json!({}));
+  let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+  if let Some(obj) = val.as_object_mut() { obj.insert(dot_fallback_key(session), serde_json::json!({"version": DOT_FALLBACK_VERSION, "ts_ms": now})); }
+  let _ = fs::write(dot_fallback_file(), val.to_string());
+}
+static DOT_LAST_GET_DIAGNOSTIC: OnceLock<std::sync::Mutex<Option<String>>> = OnceLock::new();
+fn dot_store_get_diagnostic(msg: String) { if let Ok(mut g) = DOT_LAST_GET_DIAGNOSTIC.get_or_init(|| std::sync::Mutex::new(None)).lock() { *g = Some(msg); } }
+fn dot_take_get_diagnostic() -> Option<String> { DOT_LAST_GET_DIAGNOSTIC.get().and_then(|m| m.lock().ok()).and_then(|mut g| g.take()) }
+
 
 async fn backend_api_json(
   client: &reqwest::Client,
@@ -250,11 +360,53 @@ async fn backend_api_json(
   path: &str,
   body: Option<Value>,
 ) -> ProtocolOutcome<Value> {
+  backend_api_json_with_not_found(client, proxy_url, session, method, path, body, false).await
+}
+
+async fn backend_api_json_with_not_found(
+  client: &reqwest::Client,
+  proxy_url: Option<&Url>,
+  session: &DotSessionInfo,
+  method: reqwest::Method,
+  path: &str,
+  body: Option<Value>,
+  not_found_as_ok: bool,
+) -> ProtocolOutcome<Value> {
+  // /tbo 404 变体矩阵：full → 不带 account-id → 不带实验头，定位是请求构造还是账号未开通。
+  let variants: &[DotHeaderVariant] = if path.starts_with("/tbo") {
+    &[DotHeaderVariant::Full, DotHeaderVariant::NoAccountId, DotHeaderVariant::NoExperimentHeaders]
+  } else { &[DotHeaderVariant::Full] };
+  let mut last: Option<ProtocolOutcome<Value>> = None;
+  let mut tried: Vec<&str> = Vec::new();
+  for variant in variants {
+    tried.push(variant.label());
+    let outcome = backend_api_json_inner(client, proxy_url, session, method.clone(), path, body.clone(), not_found_as_ok, *variant, &tried).await;
+    match outcome {
+      ProtocolOutcome::FallbackWebView(ref m) if m.contains("HTTP 404") && tried.len() < variants.len() => { last = Some(outcome); }
+      other => return other,
+    }
+  }
+  if path.starts_with("/tbo") { dot_fallback_remember(session); }
+  last.unwrap_or_else(|| ProtocolOutcome::FallbackWebView("Dot 接口请求失败".to_string()))
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn backend_api_json_inner(
+  client: &reqwest::Client,
+  proxy_url: Option<&Url>,
+  session: &DotSessionInfo,
+  method: reqwest::Method,
+  path: &str,
+  body: Option<Value>,
+  not_found_as_ok: bool,
+  variant: DotHeaderVariant,
+  tried: &[&str],
+) -> ProtocolOutcome<Value> {
   let url = format!("{DOT_BACKEND_API_BASE}{path}");
   let send_with = |cli: &reqwest::Client| {
     let mut req = cli
       .request(method.clone(), &url)
-      .headers(build_backend_api_headers(session));
+      .headers(build_backend_api_headers_variant(session, variant));
     if let Some(ref json_body) = body {
       req = req.json(json_body);
     }
@@ -334,6 +486,25 @@ async fn backend_api_json(
     .unwrap_or_else(|| "当前账号暂无 Dot 权限或需要 Plus / Pro 订阅".to_string());
     return ProtocolOutcome::FallbackWebView(msg);
   }
+  if status.as_u16() == 404 {
+    if not_found_as_ok {
+      return ProtocolOutcome::Ok(Value::Null);
+    }
+    // 官方网页仍使用 /backend-api/tbo；404 通常为当前账号未开通 Dot、当前选中工作区账号不支持，
+    // 或上游接口调整。不裸报错，保留网页通道兜底并给出可操作提示。
+    let detail = dot_detail_summary(&parsed, &raw);
+    let class = dot_classify_404(&detail);
+    let hint = match class {
+      "account_not_enabled" => "当前账号可能未开通 Dot 或订阅不支持",
+      "workspace_unsupported" => "当前工作区账号不支持 Dot，请切换个人账号",
+      "route_not_found" => "接口路由未找到，可能账号未开通 Dot 或上游调整",
+      _ => "原因待诊断",
+    };
+    return ProtocolOutcome::FallbackWebView(format!(
+      "Dot 原生接口 {path} 暂不可用（HTTP 404，{hint}），已自动切换为网页通道，请继续在网页中操作。{}",
+      dot_diagnostic_block(&method, &url, 404, &detail, session, tried)
+    ));
+  }
   if !status.is_success() {
     let snip: String = raw.trim().chars().take(180).collect();
     let msg = if snip.is_empty() {
@@ -351,22 +522,63 @@ async fn fetch_dot_profiles(
   proxy_url: Option<&Url>,
   session: &DotSessionInfo,
 ) -> ProtocolOutcome<Vec<DotProfile>> {
-  let val = match backend_api_json(
-    client,
-    proxy_url,
-    session,
-    reqwest::Method::GET,
-    "/tbo?limit=25&include_room_preview=false",
-    None,
-  )
-  .await
+  // 防御性补齐 account_id：历史 OAuth 凭据可能未落盘 account_id，先从 access_token JWT 提取。
+  let session_fallback;
+  let session = if session
+    .account_id
+    .as_deref()
+    .map(str::trim)
+    .unwrap_or("")
+    .is_empty()
   {
-    ProtocolOutcome::Ok(v) => v,
-    ProtocolOutcome::NeedsAuth(m) => return ProtocolOutcome::NeedsAuth(m),
-    ProtocolOutcome::FallbackWebView(m) => return ProtocolOutcome::FallbackWebView(m),
-    ProtocolOutcome::NeedsApproval { .. } => unreachable!(),
+    let mut patched = session.clone();
+    let (jwt_acc, jwt_plan) = parse_jwt_auth_claims(&patched.access_token);
+    if patched.account_id.as_deref().map(str::trim).unwrap_or("").is_empty() {
+      patched.account_id = jwt_acc;
+    }
+    if patched.plan_type.as_deref().map(str::trim).unwrap_or("").is_empty() {
+      patched.plan_type = jwt_plan;
+    }
+    session_fallback = patched;
+    &session_fallback
+  } else {
+    session
   };
-  ProtocolOutcome::Ok(parse_dot_profiles(&val))
+
+  let mut all_profiles: Vec<DotProfile> = Vec::new();
+  let mut seen_ids: HashSet<String> = HashSet::new();
+  let mut seen_cursors: HashSet<String> = HashSet::new();
+  let mut cursor: Option<String> = None;
+  for _page in 0..DOT_TBO_MAX_PAGES {
+    let path = dot_tbo_list_path(cursor.as_deref());
+    // 账号尚未创建 Dot 时官方网页同样可能先返回 404，交由后续 POST /tbo 创建流程处理。
+    let val = match backend_api_json_with_not_found(
+      client,
+      proxy_url,
+      session,
+      reqwest::Method::GET,
+      &path,
+      None,
+      true,
+    )
+    .await
+    {
+      ProtocolOutcome::Ok(v) => { if v.is_null() { dot_store_get_diagnostic(format!("GET {} 返回 404（已尝试全部请求变体）", path)); } v }
+      ProtocolOutcome::NeedsAuth(m) => return ProtocolOutcome::NeedsAuth(m),
+      ProtocolOutcome::FallbackWebView(m) => return ProtocolOutcome::FallbackWebView(m),
+      ProtocolOutcome::NeedsApproval { .. } => unreachable!(),
+    };
+    for profile in parse_dot_profiles(&val) {
+      if seen_ids.insert(profile.id.clone()) {
+        all_profiles.push(profile);
+      }
+    }
+    match dot_profiles_next_cursor(&val) {
+      Some(next) if seen_cursors.insert(next.clone()) => cursor = Some(next),
+      _ => break,
+    }
+  }
+  ProtocolOutcome::Ok(all_profiles)
 }
 
 async fn create_dot_profile(
@@ -390,7 +602,10 @@ async fn create_dot_profile(
   {
     ProtocolOutcome::Ok(v) => v,
     ProtocolOutcome::NeedsAuth(m) => return ProtocolOutcome::NeedsAuth(m),
-    ProtocolOutcome::FallbackWebView(m) => return ProtocolOutcome::FallbackWebView(m),
+    ProtocolOutcome::FallbackWebView(m) => {
+      let extra = dot_take_get_diagnostic().map(|g| format!("\n前置 {g}")).unwrap_or_default();
+      return ProtocolOutcome::FallbackWebView(format!("{m}{extra}"));
+    }
     ProtocolOutcome::NeedsApproval { .. } => unreachable!(),
   };
   match parse_single_dot_profile(&val) {
@@ -2564,10 +2779,23 @@ fn parse_jwt_profile_claims(jwt: &str) -> (Option<String>, Option<String>, Optio
 
 impl DotOAuthCredentials {
   pub fn to_session_info(&self) -> DotSessionInfo {
+    let (jwt_acc, jwt_plan) = parse_jwt_auth_claims(&self.access_token);
+    let account_id = self
+      .account_id
+      .clone()
+      .map(|s| s.trim().to_string())
+      .filter(|s| !s.is_empty())
+      .or(jwt_acc);
+    let plan_type = self
+      .plan_type
+      .clone()
+      .map(|s| s.trim().to_string())
+      .filter(|s| !s.is_empty())
+      .or(jwt_plan);
     DotSessionInfo {
       access_token: self.access_token.clone(),
-      account_id: self.account_id.clone(),
-      plan_type: self.plan_type.clone(),
+      account_id,
+      plan_type,
       display_name: self.display_name.clone(),
       email: self.email.clone(),
       avatar_url: self.avatar_url.clone(),
@@ -2914,7 +3142,40 @@ pub async fn resolve_session_info(
         }
       }
     }
-    return ProtocolOutcome::Ok(creds.to_session_info());
+    let mut session = creds.to_session_info();
+    if session
+      .account_id
+      .as_deref()
+      .map(str::trim)
+      .unwrap_or("")
+      .is_empty()
+    {
+      let (jwt_acc, jwt_plan) = parse_jwt_auth_claims(&session.access_token);
+      if session.account_id.as_deref().map(str::trim).unwrap_or("").is_empty() {
+        session.account_id = jwt_acc;
+      }
+      if session.plan_type.as_deref().map(str::trim).unwrap_or("").is_empty() {
+        session.plan_type = jwt_plan;
+      }
+    }
+    if session
+      .account_id
+      .as_deref()
+      .map(str::trim)
+      .unwrap_or("")
+      .is_empty()
+      && has_dot_auth_cookie(cookie_header)
+    {
+      if let ProtocolOutcome::Ok(web_session) = fetch_session_info(proxy_url, cookie_header).await {
+        if session.account_id.as_deref().map(str::trim).unwrap_or("").is_empty() {
+          session.account_id = web_session.account_id;
+        }
+        if session.plan_type.as_deref().map(str::trim).unwrap_or("").is_empty() {
+          session.plan_type = web_session.plan_type;
+        }
+      }
+    }
+    return ProtocolOutcome::Ok(session);
   }
   if has_dot_auth_cookie(cookie_header) {
     return fetch_session_info(proxy_url, cookie_header).await;
@@ -4254,6 +4515,9 @@ async fn send_and_stream_with_session(
     Err(e) => return ProtocolOutcome::FallbackWebView(e),
   };
 
+  if dot_fallback_recent(session) {
+    return ProtocolOutcome::FallbackWebView("Dot 原生接口此前返回 404（24 小时内已记住降级状态），直接使用网页通道。如已开通 Dot，请稍后重试或删除临时文件 multi-ai-dot-fallback.json 后重试。".to_string());
+  }
   match fetch_dot_profiles(&client, proxy_url, session).await {
     ProtocolOutcome::NeedsAuth(m) => return ProtocolOutcome::NeedsAuth(m),
     ProtocolOutcome::NeedsApproval { .. } => unreachable!(),

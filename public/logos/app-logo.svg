@@ -1,7 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect x="20" y="20" width="472" height="472" rx="112" fill="#1556E8" />
-  <rect x="127" y="130" width="302" height="210" rx="36" fill="#65DED0" />
-  <rect x="83" y="172" width="302" height="210" rx="36" fill="#F7FAFF" />
-  <circle cx="234" cy="247" r="33" fill="#1556E8" />
-  <path d="M 167 333 C 167 308 190 290 220 290 H 248 C 278 290 301 308 301 333 Q 301 342 292 342 H 176 Q 167 342 167 333 Z" fill="#1556E8" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="#0f0d0a"/>
+  <rect x="8" y="8" width="1008" height="1008" rx="218" stroke="#c9a25f" stroke-opacity="0.35" stroke-width="10"/>
+  <polyline points="210,260 390,190 540,270 650,390 730,540 590,660 410,700" stroke="#c9a25f" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="390" cy="190" r="32" fill="#d8b97f"/>
+  <circle cx="540" cy="270" r="30" fill="#d8b97f"/>
+  <circle cx="650" cy="390" r="34" fill="#d8b97f"/>
+  <circle cx="730" cy="540" r="30" fill="#d8b97f"/>
+  <circle cx="590" cy="660" r="32" fill="#d8b97f"/>
+  <circle cx="410" cy="700" r="28" fill="#d8b97f"/>
+  <circle cx="210" cy="260" r="62" fill="#b0564a" stroke="#d8b97f" stroke-width="10"/>
+  <circle cx="210" cy="260" r="20" fill="#f0e6d2" fill-opacity="0.85"/>
+  <circle cx="820" cy="300" r="14" fill="#6f9b8a" fill-opacity="0.85"/>
 </svg>

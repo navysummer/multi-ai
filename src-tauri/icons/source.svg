@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <!-- 方案 A 北斗枢星：墨黑圆角底、鎏金北斗七星连线、天枢星最大朱砂点睛 -->
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="#0f0d0a"/>
+  <rect x="8" y="8" width="1008" height="1008" rx="218" stroke="#c9a25f" stroke-opacity="0.35" stroke-width="10"/>
+  <polyline points="210,260 390,190 540,270 650,390 730,540 590,660 410,700" stroke="#c9a25f" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="390" cy="190" r="32" fill="#d8b97f"/>
+  <circle cx="540" cy="270" r="30" fill="#d8b97f"/>
+  <circle cx="650" cy="390" r="34" fill="#d8b97f"/>
+  <circle cx="730" cy="540" r="30" fill="#d8b97f"/>
+  <circle cx="590" cy="660" r="32" fill="#d8b97f"/>
+  <circle cx="410" cy="700" r="28" fill="#d8b97f"/>
+  <circle cx="210" cy="260" r="62" fill="#b0564a" stroke="#d8b97f" stroke-width="10"/>
+  <circle cx="210" cy="260" r="20" fill="#f0e6d2" fill-opacity="0.85"/>
+  <circle cx="820" cy="300" r="14" fill="#6f9b8a" fill-opacity="0.85"/>
+</svg>

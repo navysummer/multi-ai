@@ -113,8 +113,8 @@
 }
 
 :root[data-theme="guofeng"] .glass-seg-btn.active {
-  background: rgba(255, 255, 255, 0.14);
-  color: #f8fafc;
+  background: rgba(240, 230, 210, 0.14);
+  color: #17130d;
 }
 
 .glass-seg-btn.icon-pill {
@@ -173,21 +173,21 @@
 .glass-icon-pill.computer-control-pill {
   position: relative;
   color: var(--primary);
-  border-color: rgba(37, 99, 235, 0.34);
-  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(201, 162, 95, 0.34);
+  background: rgba(201, 162, 95, 0.08);
 }
 
 .glass-icon-pill.computer-control-pill:hover,
 .glass-icon-pill.computer-control-pill.active {
   color: #1d4ed8;
-  border-color: rgba(37, 99, 235, 0.55);
-  background: rgba(37, 99, 235, 0.14);
+  border-color: rgba(201, 162, 95, 0.55);
+  background: rgba(201, 162, 95, 0.14);
 }
 
 :root[data-theme="guofeng"] .glass-icon-pill.computer-control-pill {
-  color: #60a5fa;
+  color: #6f9b8a;
   border-color: rgba(96, 165, 250, 0.38);
-  background: rgba(59, 130, 246, 0.14);
+  background: rgba(201, 162, 95, 0.14);
 }
 
 .glass-icon-pill.computer-control-pill .computer-control-dot {
@@ -197,7 +197,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #22c55e;
+  background: #6f9b8a;
   box-shadow: 0 0 0 1.5px var(--wx-card-bg);
 }
 
@@ -210,7 +210,7 @@
   padding: 0 3px;
   border-radius: 999px;
   background: var(--primary);
-  color: #fff;
+  color: #f0e6d2;
   font-size: 9px;
   font-weight: 700;
   line-height: 14px;
@@ -276,8 +276,8 @@
 }
 
 :root[data-theme="guofeng"] .lg-dock-domain-btn.active {
-  background: rgba(255, 255, 255, 0.14);
-  color: #f8fafc;
+  background: rgba(240, 230, 210, 0.14);
+  color: #17130d;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
@@ -397,33 +397,33 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
+  color: #f0e6d2;
   box-shadow: 0 3px 8px rgba(15, 23, 42, 0.16);
 }
 
 .lg-dock-app-tile.tiktok {
-  background: linear-gradient(135deg, #111827, #1f2937);
+  background: linear-gradient(135deg, #0f0d0a, #17130d);
 }
 .lg-dock-app-tile.whatsapp {
-  background: linear-gradient(135deg, #16a34a, #22c55e);
+  background: linear-gradient(135deg, #6f9b8a, #6f9b8a);
 }
 .lg-dock-app-tile.telegram {
-  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  background: linear-gradient(135deg, #6f9b8a, #6f9b8a);
 }
 .lg-dock-app-tile.instagram {
-  background: linear-gradient(135deg, #f97316, #db2777);
+  background: linear-gradient(135deg, #b0564a, #b0564a);
 }
 .lg-dock-app-tile.facebook {
-  background: linear-gradient(135deg, #1877f2, #3b82f6);
+  background: linear-gradient(135deg, #6f9b8a, #6f9b8a);
 }
 .lg-dock-app-tile.x {
-  background: linear-gradient(135deg, #09090b, #27272a);
+  background: linear-gradient(135deg, #0f0d0a, #211a11);
 }
 .lg-dock-app-tile.social-all {
-  background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 65%, #38bdf8));
+  background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 65%, #6f9b8a));
 }
 .lg-dock-app-tile.ai-prov {
-  background: rgba(255, 255, 255, 0.78);
+  background: rgba(240, 230, 210, 0.78);
   border: 1px solid var(--wx-border);
   color: var(--wx-text);
   box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
@@ -431,10 +431,10 @@
   padding: 0;
 }
 :root[data-theme="guofeng"] .lg-dock-app-tile.ai-prov {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(240, 230, 210, 0.09);
 }
 .lg-dock-app-tile.ext-api {
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: linear-gradient(135deg, #6f9b8a, #6f9b8a);
   font-size: 9.5px;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -462,8 +462,8 @@
   justify-content: center;
   font-size: 13px;
   font-weight: 800;
-  background: linear-gradient(135deg, #64748b, #475569);
-  color: #ffffff;
+  background: linear-gradient(135deg, #a39272, #a39272);
+  color: #f0e6d2;
 }
 .icon-unsupported,
 .lg-dock-app-tile.is-unsupported,
@@ -538,11 +538,11 @@
   background: var(--primary);
 }
 .lg-dock-dot.alert {
-  background: #ef4444;
+  background: #b0564a;
 }
 .lg-dock-dot.running {
-  background: #10b981;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.75);
+  background: #6f9b8a;
+  box-shadow: 0 0 6px rgba(111, 155, 138, 0.75);
 }
 
 .lg-topbar-nav-chips {
@@ -621,8 +621,8 @@
   padding: 0 14px;
   border: none;
   border-radius: 999px;
-  background: linear-gradient(135deg, #a855f7, #ec4899);
-  color: #ffffff;
+  background: linear-gradient(135deg, #6f9b8a, #b0564a);
+  color: #f0e6d2;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -972,18 +972,31 @@
 /* Quick Command Palette Modal */
 .wx-desktop > .inline-modal .cmd-palette-card {
   width: min(560px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  overflow: hidden;
 }
 
 .cmd-palette-list {
-  max-height: 360px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(360px, calc(100vh - 190px));
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  padding-bottom: 6px;
+}
+
+.cmd-palette-card > .modal-footer {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  padding-top: 8px;
+  border-top: 1px solid rgba(219, 181, 121, 0.14);
 }
 
 .cmd-palette-item {

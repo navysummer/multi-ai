@@ -67,6 +67,14 @@ impl ProviderId {
     self.0 == "gemini"
   }
 
+  pub fn is_grok(&self) -> bool {
+    self.0 == "grok"
+  }
+
+  pub fn is_instinct(&self) -> bool {
+    self.0 == "instinct"
+  }
+
   pub fn is_api(&self) -> bool {
     self.0 == "api"
   }
@@ -83,7 +91,7 @@ impl ProviderId {
   pub fn is_builtin(&self) -> bool {
     matches!(
       self.as_str(),
-      "muse" | "hark" | "cue" | "xiaodou" | "dot" | "gemini" | "instinct" | "grok"
+      "muse" | "hark" | "cue" | "xiaodou" | "dot" | "gemini" | "instinct" | "grok" | "chatgpt" | "claude" | "metaai" | "copilot" | "perplexity" | "mistral" | "doubao" | "deepseek" | "qianwen" | "yuanbao" | "kimi" | "yiyan" | "xinghuo" | "chatglm" | "hailuo"
     )
   }
 
@@ -277,8 +285,25 @@ impl ProviderSpec {
   }
 }
 
-fn builtin_web_provider(id: &str, name: &str, entry: &str, allowed_hosts: &[&str]) -> ProviderSpec {
+fn builtin_web_provider(
+  id: &str,
+  name: &str,
+  entry: &str,
+  allowed_hosts: &[&str],
+  callback_origins: &[&str],
+  verified_methods: &[&str],
+) -> ProviderSpec {
   let entry_url = Url::parse(entry).expect("valid built-in provider entry");
+  let callbacks = if callback_origins.is_empty() {
+    vec![entry_url.origin().ascii_serialization()]
+  } else {
+    callback_origins.iter().map(ToString::to_string).collect()
+  };
+  let methods = if verified_methods.is_empty() {
+    vec!["cookie".to_string()]
+  } else {
+    verified_methods.iter().map(ToString::to_string).collect()
+  };
   ProviderSpec {
     info: ProviderInfo {
       id: ProviderId(id.to_string()),
@@ -288,23 +313,23 @@ fn builtin_web_provider(id: &str, name: &str, entry: &str, allowed_hosts: &[&str
       status_text: "网页隔离".to_string(),
       entry_url: entry.to_string(),
       homepage_url: entry.to_string(),
-      callback_origins: vec![entry_url.origin().ascii_serialization()],
-      verified_methods: vec!["cookie".to_string()],
+      callback_origins: callbacks,
+      verified_methods: methods,
       is_custom: false,
-        is_plugin: false,
-        plugin_mode: None,
-        plugin_auth_type: None,
-        plugin_browser: None,
-        login_url: None,
-        prefers_fingerprint_browser: false,
-        require_fingerprint_browser: false,
-        icon_data_url: None,
-        icon_dark_data_url: None,
-        icon_full_bleed: None,
-        icon_mono_dark: false,
-        accent_color: None,
-        pin_to_sidebar: false,
-        plugin_settings_schema: Vec::new(),
+      is_plugin: false,
+      plugin_mode: None,
+      plugin_auth_type: None,
+      plugin_browser: None,
+      login_url: None,
+      prefers_fingerprint_browser: false,
+      require_fingerprint_browser: false,
+      icon_data_url: None,
+      icon_dark_data_url: None,
+      icon_full_bleed: None,
+      icon_mono_dark: false,
+      accent_color: None,
+      pin_to_sidebar: false,
+      plugin_settings_schema: Vec::new(),
     },
     allowed_hosts: allowed_hosts.iter().map(ToString::to_string).collect(),
     cookie_hosts_override: None,
@@ -377,15 +402,168 @@ pub fn builtin_provider_specs() -> Vec<ProviderSpec> {
       ],
       cookie_hosts_override: None,
     },
-    builtin_web_provider("instinct", "Instinct", "https://app.instinct.com/", &["instinct.com"]),
+    builtin_web_provider(
+      "instinct",
+      "Instinct",
+      "https://app.instinct.com/",
+      &[
+        "instinct.com",
+        "accounts.google.com",
+        "appleid.apple.com",
+        "idmsa.apple.com",
+        "github.com",
+      ],
+      &[
+        "https://app.instinct.com",
+        "https://instinct.com",
+        "https://www.instinct.com",
+      ],
+      &["cookie", "email", "google", "apple", "github"],
+    ),
     builtin_web_provider(
       "grok",
       "Grok Bot",
-      "https://x.com/i/chat",
+      "https://grok.com/",
       &[
-        "x.com", "twitter.com", "grok.com", "x.ai", "cursor.com", "accounts.google.com",
-        "appleid.apple.com", "idmsa.apple.com", "github.com",
+        "grok.com",
+        "www.grok.com",
+        "accounts.x.ai",
+        "x.com",
+        "twitter.com",
+        "x.ai",
+        "cursor.com",
+        "accounts.google.com",
+        "appleid.apple.com",
+        "idmsa.apple.com",
+        "github.com",
       ],
+      &[
+        "https://x.com",
+        "https://twitter.com",
+        "https://grok.com",
+        "https://www.grok.com",
+      ],
+      &["cookie", "email", "google", "apple", "github"],
+    ),
+    builtin_web_provider(
+      "chatgpt",
+      "ChatGPT",
+      "https://chatgpt.com/",
+      &["chatgpt.com", "openai.com", "auth.openai.com", "auth0.openai.com", "accounts.google.com", "appleid.apple.com", "idmsa.apple.com", "github.com", "login.microsoftonline.com"],
+      &["https://chatgpt.com"],
+      &["cookie", "email", "google", "apple", "microsoft"],
+    ),
+    builtin_web_provider(
+      "claude",
+      "Claude",
+      "https://claude.ai/",
+      &["claude.ai", "anthropic.com", "accounts.google.com", "appleid.apple.com", "idmsa.apple.com"],
+      &["https://claude.ai"],
+      &["cookie", "email", "google"],
+    ),
+    builtin_web_provider(
+      "metaai",
+      "Meta AI",
+      "https://www.meta.ai/",
+      &["meta.ai", "facebook.com", "instagram.com", "accounts.google.com", "appleid.apple.com", "idmsa.apple.com"],
+      &["https://www.meta.ai", "https://meta.ai"],
+      &["cookie", "email"],
+    ),
+    builtin_web_provider(
+      "copilot",
+      "Copilot",
+      "https://copilot.microsoft.com/",
+      &["copilot.microsoft.com", "microsoft.com", "login.microsoftonline.com", "login.live.com", "account.microsoft.com", "accounts.google.com", "appleid.apple.com", "idmsa.apple.com"],
+      &["https://copilot.microsoft.com"],
+      &["cookie", "microsoft", "google", "apple"],
+    ),
+    builtin_web_provider(
+      "perplexity",
+      "Perplexity",
+      "https://www.perplexity.ai/",
+      &["perplexity.ai", "accounts.google.com", "appleid.apple.com", "idmsa.apple.com", "github.com"],
+      &["https://www.perplexity.ai", "https://perplexity.ai"],
+      &["cookie", "email", "google", "apple"],
+    ),
+    builtin_web_provider(
+      "mistral",
+      "Mistral",
+      "https://chat.mistral.ai/",
+      &["chat.mistral.ai", "mistral.ai", "auth.mistral.ai", "accounts.google.com", "appleid.apple.com", "idmsa.apple.com", "github.com", "login.microsoftonline.com"],
+      &["https://chat.mistral.ai"],
+      &["cookie", "email", "google", "microsoft"],
+    ),
+    builtin_web_provider(
+      "doubao",
+      "豆包",
+      "https://www.doubao.com/chat/",
+      &["doubao.com", "bytedance.com", "open.weixin.qq.com", "passport.bytedance.com"],
+      &["https://www.doubao.com"],
+      &["cookie", "phone", "wechat"],
+    ),
+    builtin_web_provider(
+      "deepseek",
+      "DeepSeek",
+      "https://chat.deepseek.com/",
+      &["deepseek.com", "open.weixin.qq.com"],
+      &["https://chat.deepseek.com"],
+      &["cookie", "phone", "wechat", "email"],
+    ),
+    builtin_web_provider(
+      "qianwen",
+      "千问",
+      "https://www.qianwen.com/",
+      &["qianwen.com", "tongyi.aliyun.com", "aliyun.com", "passport.aliyun.com", "open.weixin.qq.com"],
+      &["https://www.qianwen.com"],
+      &["cookie", "phone", "wechat"],
+    ),
+    builtin_web_provider(
+      "yuanbao",
+      "元宝",
+      "https://yuanbao.tencent.com/",
+      &["yuanbao.tencent.com", "tencent.com", "open.weixin.qq.com", "graph.qq.com"],
+      &["https://yuanbao.tencent.com"],
+      &["cookie", "wechat", "qq"],
+    ),
+    builtin_web_provider(
+      "kimi",
+      "Kimi",
+      "https://www.kimi.com/",
+      &["kimi.com", "moonshot.cn", "open.weixin.qq.com"],
+      &["https://www.kimi.com", "https://kimi.com"],
+      &["cookie", "phone", "wechat"],
+    ),
+    builtin_web_provider(
+      "yiyan",
+      "文心一言",
+      "https://yiyan.baidu.com/",
+      &["yiyan.baidu.com", "baidu.com", "passport.baidu.com", "open.weixin.qq.com"],
+      &["https://yiyan.baidu.com"],
+      &["cookie", "phone", "wechat"],
+    ),
+    builtin_web_provider(
+      "xinghuo",
+      "讯飞星火",
+      "https://xinghuo.xfyun.cn/",
+      &["xinghuo.xfyun.cn", "xfyun.cn", "open.weixin.qq.com"],
+      &["https://xinghuo.xfyun.cn"],
+      &["cookie", "phone", "wechat"],
+    ),
+    builtin_web_provider(
+      "chatglm",
+      "智谱清言",
+      "https://chatglm.cn/",
+      &["chatglm.cn", "zhipuai.cn", "bigmodel.cn", "open.weixin.qq.com"],
+      &["https://chatglm.cn"],
+      &["cookie", "phone", "wechat"],
+    ),
+    builtin_web_provider(
+      "hailuo",
+      "MiniMax海螺",
+      "https://hailuoai.com/",
+      &["hailuoai.com", "minimax.io", "minimaxi.com", "open.weixin.qq.com"],
+      &["https://hailuoai.com"],
+      &["cookie", "phone", "wechat"],
     ),
     ProviderSpec {
       info: ProviderInfo {
@@ -764,7 +942,10 @@ pub fn classify_top_level_url(spec: &ProviderSpec, url: &Url, allow_blank: bool)
     return NavigationDecision::Deny;
   };
   if host_matches(host, "accounts.google.com") {
-    return NavigationDecision::ExternalGoogleOAuth;
+    let allows_embedded_google = spec.info.id.is_grok() || spec.info.id.is_instinct();
+    if !allows_embedded_google {
+      return NavigationDecision::ExternalGoogleOAuth;
+    }
   }
   if spec
     .allowed_hosts
@@ -788,4 +969,212 @@ pub fn is_verified_callback_origin(spec: &ProviderSpec, url: &Url) -> bool {
     .callback_origins
     .iter()
     .any(|allowed| allowed.eq_ignore_ascii_case(&origin))
+}
+
+/// Grok / Instinct 登录探测的纯逻辑结果（与前端 IDENTITY_PROBE_JS 和 logic-check 保持同步）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebLoginProbeOutcome {
+  Authenticated,
+  LoginPage,
+  ThirdPartyLogin,
+  Loading,
+}
+
+pub fn is_grok_host(host: &str) -> bool {
+  let host = host.to_ascii_lowercase();
+  matches!(
+    host.as_str(),
+    "x.com" | "www.x.com" | "twitter.com" | "www.twitter.com" | "mobile.twitter.com" | "grok.com" | "www.grok.com"
+  ) || host.ends_with(".x.com")
+    || host.ends_with(".twitter.com")
+    || host.ends_with(".grok.com")
+}
+
+pub fn is_instinct_host(host: &str) -> bool {
+  let host = host.to_ascii_lowercase();
+  host == "instinct.com" || host.ends_with(".instinct.com")
+}
+
+pub fn is_third_party_login_host(host: &str) -> bool {
+  let host = host.to_ascii_lowercase();
+  matches!(
+    host.as_str(),
+    "accounts.google.com" | "appleid.apple.com" | "idmsa.apple.com" | "github.com" | "www.github.com"
+  )
+}
+
+pub fn is_web_login_path(path: &str) -> bool {
+  let p = path.to_ascii_lowercase();
+  let p = p.split(['?', '#']).next().unwrap_or("");
+  const PREFIXES: &[&str] = &[
+    "/login",
+    "/signin",
+    "/signup",
+    "/auth",
+    "/sso",
+    "/verify-phone",
+    "/oauth",
+    "/i/flow/login",
+    "/i/flow/signup",
+    "/account/login_challenge",
+    "/account/begin_password_reset",
+  ];
+  PREFIXES.iter().any(|pre| p == *pre || p.starts_with(&format!("{pre}/")))
+    || p.starts_with("/i/flow/login")
+    || p.starts_with("/i/flow/signup")
+}
+
+fn cookie_nonempty(cookie_header: &str, name: &str) -> bool {
+  cookie_header.split(';').any(|part| {
+    let Some((k, v)) = part.split_once('=') else {
+      return false;
+    };
+    k.trim().eq_ignore_ascii_case(name) && !v.trim().is_empty()
+  })
+}
+
+fn x_twid_has_user(cookie_header: &str) -> bool {
+  for part in cookie_header.split(';') {
+    let Some((k, v)) = part.split_once('=') else {
+      continue;
+    };
+    if !k.trim().eq_ignore_ascii_case("twid") {
+      continue;
+    }
+    let decoded = v.trim().replace("%3D", "=").replace("%3d", "=");
+    for seg in decoded.split('&') {
+      if let Some(uid) = seg.strip_prefix("u=") {
+        return !uid.is_empty() && uid != "0";
+      }
+    }
+  }
+  false
+}
+
+fn x_cookie_authed(cookie_header: &str) -> bool {
+  cookie_nonempty(cookie_header, "auth_token")
+    || (cookie_nonempty(cookie_header, "ct0") && x_twid_has_user(cookie_header))
+}
+
+fn instinct_cookie_authed(cookie_header: &str) -> bool {
+  const NAMES: &[&str] = &[
+    "auth_token",
+    "session",
+    "sessionid",
+    "sid",
+    "token",
+    "connect.sid",
+    "__session",
+    "next-auth.session-token",
+    "instinct_session",
+    "sso",
+  ];
+  cookie_header.split(';').any(|part| {
+    let Some((k, v)) = part.split_once('=') else {
+      return false;
+    };
+    let name = k.trim().to_ascii_lowercase();
+    if v.trim().is_empty() {
+      return false;
+    }
+    if NAMES.iter().any(|n| *n == name) {
+      return true;
+    }
+    (name.contains("session") || name.contains("auth") || name.contains("token"))
+      && !name.contains("csrf")
+      && !name.contains("state")
+      && !name.contains("nonce")
+  })
+}
+
+pub fn grok_login_outcome(url: &Url, cookie_header: &str) -> WebLoginProbeOutcome {
+  let Some(host) = url.host_str() else {
+    return WebLoginProbeOutcome::Loading;
+  };
+  if is_third_party_login_host(host) {
+    return WebLoginProbeOutcome::ThirdPartyLogin;
+  }
+  if !is_grok_host(host) {
+    return WebLoginProbeOutcome::Loading;
+  }
+  if is_web_login_path(url.path()) {
+    return WebLoginProbeOutcome::LoginPage;
+  }
+  if x_cookie_authed(cookie_header) {
+    WebLoginProbeOutcome::Authenticated
+  } else {
+    WebLoginProbeOutcome::Loading
+  }
+}
+
+pub fn instinct_login_outcome(url: &Url, cookie_header: &str) -> WebLoginProbeOutcome {
+  let Some(host) = url.host_str() else {
+    return WebLoginProbeOutcome::Loading;
+  };
+  if is_third_party_login_host(host) {
+    return WebLoginProbeOutcome::ThirdPartyLogin;
+  }
+  if !is_instinct_host(host) {
+    return WebLoginProbeOutcome::Loading;
+  }
+  if is_web_login_path(url.path()) {
+    return WebLoginProbeOutcome::LoginPage;
+  }
+  if instinct_cookie_authed(cookie_header) {
+    WebLoginProbeOutcome::Authenticated
+  } else {
+    WebLoginProbeOutcome::Loading
+  }
+}
+
+pub struct WebProviderLoginRule {
+  pub id: &'static str,
+  pub chat_host_suffixes: &'static [&'static str],
+  pub chat_path_prefixes: &'static [&'static str],
+  pub chat_target: &'static str,
+}
+pub const WEB_PROVIDER_LOGIN_RULES: &[WebProviderLoginRule] = &[
+  WebProviderLoginRule { id: "grok", chat_host_suffixes: &["grok.com"], chat_path_prefixes: &["/"], chat_target: "https://grok.com/" },
+  WebProviderLoginRule { id: "instinct", chat_host_suffixes: &["instinct.com"], chat_path_prefixes: &["/"], chat_target: "https://app.instinct.com/" },
+  WebProviderLoginRule { id: "chatgpt", chat_host_suffixes: &["chatgpt.com"], chat_path_prefixes: &["/"], chat_target: "https://chatgpt.com/" },
+  WebProviderLoginRule { id: "claude", chat_host_suffixes: &["claude.ai"], chat_path_prefixes: &["/"], chat_target: "https://claude.ai/" },
+  WebProviderLoginRule { id: "metaai", chat_host_suffixes: &["www.meta.ai"], chat_path_prefixes: &["/"], chat_target: "https://www.meta.ai/" },
+  WebProviderLoginRule { id: "copilot", chat_host_suffixes: &["copilot.microsoft.com"], chat_path_prefixes: &["/"], chat_target: "https://copilot.microsoft.com/" },
+  WebProviderLoginRule { id: "perplexity", chat_host_suffixes: &["www.perplexity.ai"], chat_path_prefixes: &["/"], chat_target: "https://www.perplexity.ai/" },
+  WebProviderLoginRule { id: "mistral", chat_host_suffixes: &["chat.mistral.ai"], chat_path_prefixes: &["/"], chat_target: "https://chat.mistral.ai/" },
+  WebProviderLoginRule { id: "doubao", chat_host_suffixes: &["www.doubao.com"], chat_path_prefixes: &["/"], chat_target: "https://www.doubao.com/chat/" },
+  WebProviderLoginRule { id: "deepseek", chat_host_suffixes: &["chat.deepseek.com"], chat_path_prefixes: &["/"], chat_target: "https://chat.deepseek.com/" },
+  WebProviderLoginRule { id: "qianwen", chat_host_suffixes: &["www.qianwen.com"], chat_path_prefixes: &["/"], chat_target: "https://www.qianwen.com/" },
+  WebProviderLoginRule { id: "yuanbao", chat_host_suffixes: &["yuanbao.tencent.com"], chat_path_prefixes: &["/"], chat_target: "https://yuanbao.tencent.com/" },
+  WebProviderLoginRule { id: "kimi", chat_host_suffixes: &["www.kimi.com"], chat_path_prefixes: &["/"], chat_target: "https://www.kimi.com/" },
+  WebProviderLoginRule { id: "yiyan", chat_host_suffixes: &["yiyan.baidu.com"], chat_path_prefixes: &["/"], chat_target: "https://yiyan.baidu.com/" },
+  WebProviderLoginRule { id: "xinghuo", chat_host_suffixes: &["xinghuo.xfyun.cn"], chat_path_prefixes: &["/"], chat_target: "https://xinghuo.xfyun.cn/" },
+  WebProviderLoginRule { id: "chatglm", chat_host_suffixes: &["chatglm.cn"], chat_path_prefixes: &["/"], chat_target: "https://chatglm.cn/" },
+  WebProviderLoginRule { id: "hailuo", chat_host_suffixes: &["hailuoai.com"], chat_path_prefixes: &["/"], chat_target: "https://hailuoai.com/" },
+];
+pub fn web_provider_login_rule(provider: &ProviderId) -> Option<&'static WebProviderLoginRule> {
+  WEB_PROVIDER_LOGIN_RULES.iter().find(|r| r.id == provider.as_str())
+}
+pub fn web_provider_chat_target(provider: &ProviderId) -> Option<&'static str> {
+  web_provider_login_rule(provider).map(|r| r.chat_target)
+}
+
+pub fn is_web_provider_chat_url(provider: &ProviderId, url: &Url) -> bool {
+  let Some(host) = url.host_str() else { return false; };
+  if is_web_login_path(url.path()) || is_third_party_login_host(host) {
+    return false;
+  }
+  let Some(rule) = web_provider_login_rule(provider) else { return false; };
+  let host_l = host.to_ascii_lowercase();
+  let host_ok = rule.chat_host_suffixes.iter().any(|suf| {
+    host_l == *suf || host_l.ends_with(&format!(".{suf}"))
+  }) || (provider.is_grok() && (host_l == "x.com" || host_l.ends_with(".x.com")));
+  if !host_ok {
+    return false;
+  }
+  if provider.is_grok() && host_l.ends_with("x.com") {
+    return url.path().to_ascii_lowercase().starts_with("/i/grok");
+  }
+  let path = url.path().to_ascii_lowercase();
+  rule.chat_path_prefixes.iter().any(|p| path.starts_with(p))
 }

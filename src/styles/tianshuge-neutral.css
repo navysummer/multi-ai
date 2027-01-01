@@ -75,3 +75,77 @@
   border-color: rgba(219, 181, 121, 0.32);
 }
 
+
+
+/* 古风 checkbox 定制（设置 / 插件弹窗 / 全站原生 checkbox） */
+:root[data-theme="guofeng"] input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgba(216, 185, 127, 0.55);
+  border-radius: 4px;
+  background: #17130d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  vertical-align: middle;
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+:root[data-theme="guofeng"] input[type="checkbox"]:hover {
+  border-color: #d8b97f;
+}
+:root[data-theme="guofeng"] input[type="checkbox"]:checked {
+  background-color: #c9a25f;
+  border-color: #d8b97f;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%230f0d0a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 12px;
+  box-shadow: 0 0 0 2px rgba(201, 162, 95, 0.18);
+}
+:root[data-theme="guofeng"] input[type="checkbox"]:focus-visible {
+  outline: none;
+  border-color: #d8b97f;
+  box-shadow: 0 0 0 2px rgba(201, 162, 95, 0.35);
+}
+:root[data-theme="guofeng"] input[type="checkbox"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+:root[data-theme="guofeng"] .plugin-toggle {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(219, 181, 121, 0.14);
+  background: rgba(23, 19, 13, 0.55);
+}
+:root[data-theme="guofeng"] .plugin-row:hover {
+  border-color: rgba(219, 181, 121, 0.32);
+  background: rgba(33, 26, 17, 0.82);
+}
+
+:root[data-theme="guofeng"] #account-logout-btn,
+:root[data-theme="guofeng"] .btn.danger {
+  background: #b0564a;
+  border-color: #b0564a;
+  color: #f0e6d2;
+  box-shadow: 0 2px 6px rgba(176, 86, 74, 0.22);
+}
+:root[data-theme="guofeng"] #account-logout-btn:hover:not(:disabled),
+:root[data-theme="guofeng"] .btn.danger:hover:not(:disabled) {
+  background: #96463b;
+  border-color: #96463b;
+  box-shadow: 0 3px 10px rgba(176, 86, 74, 0.28);
+}
+:root[data-theme="guofeng"] .studio-project-card .wx-note-src {
+  background: transparent;
+  border-color: transparent;
+  color: #a39272;
+}
+:root[data-theme="guofeng"] .studio-project-card .wx-note-src:hover {
+  color: #b0564a;
+  border-color: rgba(176, 86, 74, 0.45);
+  background: rgba(176, 86, 74, 0.1);
+}

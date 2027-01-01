@@ -335,3 +335,533 @@ mod tests {
     assert_eq!(Strategy::parse("bogus"), Strategy::RoundRobin);
   }
 }
+
+/// 托盘图标平台策略（与 src-tauri/src/lib.rs 中 TrayIconBuilder 条件分支保持一致）。
+/// macOS 使用单色模板图标并启用 template 标记；Windows/Linux 使用彩色简化版。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrayIconVariant {
+  MacTemplate,
+  Color,
+}
+
+pub fn tray_icon_variant(target_os: &str) -> TrayIconVariant {
+  match target_os.trim().to_ascii_lowercase().as_str() {
+    "macos" | "darwin" => TrayIconVariant::MacTemplate,
+    _ => TrayIconVariant::Color,
+  }
+}
+
+pub fn tray_icon_asset_name(target_os: &str) -> &'static str {
+  match tray_icon_variant(target_os) {
+    TrayIconVariant::MacTemplate => "trayTemplate.png",
+    TrayIconVariant::Color => "tray-icon.png",
+  }
+}
+
+/// 本轮新增内置网页平台所需的 site adapter id 清单（与 site_adapters.rs 同步）。
+pub const REQUIRED_BUILTIN_SITE_ADAPTER_IDS: &[&str] = &["grok", "instinct"];
+
+pub fn all_required_site_adapters_present(ids: &[&str]) -> bool {
+  REQUIRED_BUILTIN_SITE_ADAPTER_IDS
+    .iter()
+    .all(|need| ids.iter().any(|id| id == need))
+}
+
+#[cfg(test)]
+mod round3_tests {
+  use super::*;
+
+  #[test]
+  fn tray_variant_by_platform() {
+    assert_eq!(tray_icon_variant("macos"), TrayIconVariant::MacTemplate);
+    assert_eq!(tray_icon_variant("darwin"), TrayIconVariant::MacTemplate);
+    assert_eq!(tray_icon_variant("windows"), TrayIconVariant::Color);
+    assert_eq!(tray_icon_variant("linux"), TrayIconVariant::Color);
+    assert_eq!(tray_icon_asset_name("macos"), "trayTemplate.png");
+    assert_eq!(tray_icon_asset_name("windows"), "tray-icon.png");
+  }
+
+  #[test]
+  fn grok_and_instinct_adapters_required() {
+    assert!(all_required_site_adapters_present(&["muse", "grok", "instinct"]));
+    assert!(!all_required_site_adapters_present(&["muse", "grok"]));
+    assert!(!all_required_site_adapters_present(&["instinct"]));
+  }
+}
+
+/// Dot 原生接口 HTTP 状态码降级策略：404 视为端点迁移/不可用，切换网页通道。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DotHttpFallback {
+  None,
+  NeedsAuth,
+  WebView,
+}
+
+pub fn dot_http_fallback(status: u16) -> DotHttpFallback {
+  match status {
+    404 | 403 => DotHttpFallback::WebView,
+    401 => DotHttpFallback::NeedsAuth,
+    _ => DotHttpFallback::None,
+  }
+}
+
+pub const DOT_TBO_PAGE_LIMIT: usize = 10;
+
+fn dot_tbo_encode_component(raw: &str) -> String {
+  let mut out = String::with_capacity(raw.len());
+  for b in raw.bytes() {
+    if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+      out.push(b as char);
+    } else {
+      out.push_str(&format!("%{b:02X}"));
+    }
+  }
+  out
+}
+
+/// 与 protocol_dot.rs 保持同步：ChatGPT 网页现行 GET /tbo 参数。
+pub fn dot_tbo_list_path(cursor: Option<&str>) -> String {
+  let cursor_raw = cursor.map(str::trim).filter(|s| !s.is_empty()).unwrap_or("null");
+  format!(
+    "/tbo?cursor={}&limit={}&include_room_preview=false",
+    dot_tbo_encode_component(cursor_raw),
+    DOT_TBO_PAGE_LIMIT
+  )
+}
+
+#[cfg(test)]
+mod dot_round3_tests {
+  use super::*;
+
+  #[test]
+  fn dot_404_falls_back_to_webview() {
+    assert_eq!(dot_http_fallback(404), DotHttpFallback::WebView);
+    assert_eq!(dot_http_fallback(403), DotHttpFallback::WebView);
+    assert_eq!(dot_http_fallback(401), DotHttpFallback::NeedsAuth);
+    assert_eq!(dot_http_fallback(200), DotHttpFallback::None);
+  }
+
+  #[test]
+  fn dot_tbo_list_path_matches_web_params() {
+    assert_eq!(
+      dot_tbo_list_path(None),
+      "/tbo?cursor=null&limit=10&include_room_preview=false"
+    );
+    assert_eq!(
+      dot_tbo_list_path(Some("")),
+      "/tbo?cursor=null&limit=10&include_room_preview=false"
+    );
+    assert_eq!(
+      dot_tbo_list_path(Some("abc/def+1")),
+      "/tbo?cursor=abc%2Fdef%2B1&limit=10&include_room_preview=false"
+    );
+  }
+}
+
+/// Grok / Instinct 登录探测纯逻辑（与 providers.rs / IDENTITY_PROBE_JS 保持同步）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoginProbeOutcome {
+  Authenticated,
+  LoginPage,
+  ThirdPartyLogin,
+  Loading,
+}
+
+fn parse_login_url(url: &str) -> Option<(String, String)> {
+  let rest = url
+    .strip_prefix("https://")
+    .or_else(|| url.strip_prefix("http://"))?;
+  let authority = rest.split(['/', '?', '#']).next()?;
+  let host = authority
+    .rsplit('@')
+    .next()?
+    .split(':')
+    .next()?
+    .to_ascii_lowercase();
+  if host.is_empty() {
+    return None;
+  }
+  let after = &rest[authority.len()..];
+  let raw_path = after.split(['?', '#']).next().unwrap_or("");
+  let path = if raw_path.is_empty() { "/" } else { raw_path };
+  Some((host, path.to_ascii_lowercase()))
+}
+
+pub fn is_grok_host(host: &str) -> bool {
+  let host = host.to_ascii_lowercase();
+  matches!(
+    host.as_str(),
+    "x.com"
+      | "www.x.com"
+      | "twitter.com"
+      | "www.twitter.com"
+      | "mobile.twitter.com"
+      | "grok.com"
+      | "www.grok.com"
+  ) || host.ends_with(".x.com")
+    || host.ends_with(".twitter.com")
+    || host.ends_with(".grok.com")
+}
+
+pub fn is_instinct_host(host: &str) -> bool {
+  let host = host.to_ascii_lowercase();
+  host == "instinct.com" || host.ends_with(".instinct.com")
+}
+
+pub fn is_third_party_login_host(host: &str) -> bool {
+  let host = host.to_ascii_lowercase();
+  matches!(
+    host.as_str(),
+    "accounts.google.com"
+      | "appleid.apple.com"
+      | "idmsa.apple.com"
+      | "github.com"
+      | "www.github.com"
+  )
+}
+
+pub fn is_web_login_path(path: &str) -> bool {
+  let p = path.to_ascii_lowercase();
+  let p = p.split(['?', '#']).next().unwrap_or("");
+  const PREFIXES: &[&str] = &[
+    "/login",
+    "/signin",
+    "/signup",
+    "/auth",
+    "/sso",
+    "/verify-phone",
+    "/oauth",
+    "/i/flow/login",
+    "/i/flow/signup",
+    "/account/login_challenge",
+    "/account/begin_password_reset",
+  ];
+  PREFIXES.iter().any(|pre| p == *pre || p.starts_with(&format!("{pre}/")))
+    || p.starts_with("/i/flow/login")
+    || p.starts_with("/i/flow/signup")
+}
+
+fn cookie_nonempty(cookie_header: &str, name: &str) -> bool {
+  cookie_header.split(';').any(|part| {
+    let Some((k, v)) = part.split_once('=') else {
+      return false;
+    };
+    k.trim().eq_ignore_ascii_case(name) && !v.trim().is_empty()
+  })
+}
+
+fn x_twid_has_user(cookie_header: &str) -> bool {
+  for part in cookie_header.split(';') {
+    let Some((k, v)) = part.split_once('=') else {
+      continue;
+    };
+    if !k.trim().eq_ignore_ascii_case("twid") {
+      continue;
+    }
+    let decoded = v.trim().replace("%3D", "=").replace("%3d", "=");
+    for seg in decoded.split('&') {
+      if let Some(uid) = seg.strip_prefix("u=") {
+        return !uid.is_empty() && uid != "0";
+      }
+    }
+  }
+  false
+}
+
+fn x_cookie_authed(cookie_header: &str) -> bool {
+  cookie_nonempty(cookie_header, "auth_token")
+    || (cookie_nonempty(cookie_header, "ct0") && x_twid_has_user(cookie_header))
+}
+
+fn instinct_cookie_authed(cookie_header: &str) -> bool {
+  const NAMES: &[&str] = &[
+    "auth_token",
+    "session",
+    "sessionid",
+    "sid",
+    "token",
+    "connect.sid",
+    "__session",
+    "next-auth.session-token",
+    "instinct_session",
+    "sso",
+  ];
+  cookie_header.split(';').any(|part| {
+    let Some((k, v)) = part.split_once('=') else {
+      return false;
+    };
+    let name = k.trim().to_ascii_lowercase();
+    if v.trim().is_empty() {
+      return false;
+    }
+    if NAMES.iter().any(|n| *n == name) {
+      return true;
+    }
+    (name.contains("session") || name.contains("auth") || name.contains("token"))
+      && !name.contains("csrf")
+      && !name.contains("state")
+      && !name.contains("nonce")
+  })
+}
+
+pub fn grok_login_outcome(url: &str, cookie_header: &str) -> LoginProbeOutcome {
+  let Some((host, path)) = parse_login_url(url) else {
+    return LoginProbeOutcome::Loading;
+  };
+  if is_third_party_login_host(&host) {
+    return LoginProbeOutcome::ThirdPartyLogin;
+  }
+  if !is_grok_host(&host) {
+    return LoginProbeOutcome::Loading;
+  }
+  if is_web_login_path(&path) {
+    return LoginProbeOutcome::LoginPage;
+  }
+  if x_cookie_authed(cookie_header) {
+    LoginProbeOutcome::Authenticated
+  } else {
+    LoginProbeOutcome::Loading
+  }
+}
+
+pub fn instinct_login_outcome(url: &str, cookie_header: &str) -> LoginProbeOutcome {
+  let Some((host, path)) = parse_login_url(url) else {
+    return LoginProbeOutcome::Loading;
+  };
+  if is_third_party_login_host(&host) {
+    return LoginProbeOutcome::ThirdPartyLogin;
+  }
+  if !is_instinct_host(&host) {
+    return LoginProbeOutcome::Loading;
+  }
+  if is_web_login_path(&path) {
+    return LoginProbeOutcome::LoginPage;
+  }
+  if instinct_cookie_authed(cookie_header) {
+    LoginProbeOutcome::Authenticated
+  } else {
+    LoginProbeOutcome::Loading
+  }
+}
+
+
+/// Grok 对话页判定镜像（与 providers.rs is_web_provider_chat_url grok 分支一致）：
+/// grok.com 非登录页为对话页；x.com 仅 /i/grok，/i/chat 是 X 私信页不是 Grok。
+pub fn is_grok_chat_url(url: &str) -> bool {
+  let Some((host, path)) = parse_login_url(url) else { return false };
+  if is_web_login_path(&path) || !is_grok_host(&host) { return false; }
+  if host == "grok.com" || host.ends_with(".grok.com") { return true; }
+  path.starts_with("/i/grok")
+}
+
+#[cfg(test)]
+mod grok_instinct_login_tests {
+  use super::*;
+
+  #[test]
+  fn login_pages_are_not_authenticated() {
+    assert_eq!(
+      grok_login_outcome(
+        "https://x.com/i/flow/login",
+        "auth_token=abc; ct0=def; twid=u%3D12345"
+      ),
+      LoginProbeOutcome::LoginPage
+    );
+    assert_eq!(
+      grok_login_outcome("https://x.com/login", "auth_token=abc"),
+      LoginProbeOutcome::LoginPage
+    );
+    assert_eq!(
+      instinct_login_outcome("https://app.instinct.com/login", "session=abc"),
+      LoginProbeOutcome::LoginPage
+    );
+  }
+
+  #[test]
+  fn x_home_with_auth_cookie_is_authenticated() {
+    assert_eq!(
+      grok_login_outcome(
+        "https://x.com/home",
+        "auth_token=abc; ct0=def; twid=u%3D12345"
+      ),
+      LoginProbeOutcome::Authenticated
+    );
+  }
+
+  #[test]
+  fn third_party_login_pages_are_not_authenticated() {
+    assert_eq!(
+      grok_login_outcome(
+        "https://accounts.google.com/o/oauth2/v2/auth",
+        "auth_token=abc; ct0=def; twid=u%3D12345"
+      ),
+      LoginProbeOutcome::ThirdPartyLogin
+    );
+    assert_eq!(
+      grok_login_outcome(
+        "https://github.com/login/oauth/authorize",
+        "auth_token=abc"
+      ),
+      LoginProbeOutcome::ThirdPartyLogin
+    );
+    assert_eq!(
+      instinct_login_outcome(
+        "https://appleid.apple.com/auth/authorize",
+        "session=abc"
+      ),
+      LoginProbeOutcome::ThirdPartyLogin
+    );
+  }
+
+  #[test]
+  fn grok_domain_is_authenticated() {
+    assert_eq!(
+      grok_login_outcome("https://grok.com/", "auth_token=abc"),
+      LoginProbeOutcome::Authenticated
+    );
+    assert_eq!(
+      grok_login_outcome("https://www.grok.com/chat", "auth_token=abc"),
+      LoginProbeOutcome::Authenticated
+    );
+    assert_eq!(
+      grok_login_outcome("https://grok.com/login", "auth_token=abc"),
+      LoginProbeOutcome::LoginPage
+    );
+  }
+
+  #[test]
+  fn ct0_twid_fallback_requires_real_user() {
+    assert_eq!(
+      grok_login_outcome("https://x.com/home", "ct0=def; twid=u%3D12345"),
+      LoginProbeOutcome::Authenticated
+    );
+    assert_eq!(
+      grok_login_outcome("https://x.com/home", "ct0=def; twid=u%3D0"),
+      LoginProbeOutcome::Loading
+    );
+    assert_eq!(
+      grok_login_outcome("https://x.com/home", "ct0=def"),
+      LoginProbeOutcome::Loading
+    );
+  }
+
+
+  #[test]
+  fn grok_chat_url_excludes_x_dm_page() {
+    assert!(is_grok_chat_url("https://grok.com/"));
+    assert!(is_grok_chat_url("https://www.grok.com/chat/abc"));
+    assert!(is_grok_chat_url("https://x.com/i/grok"));
+    assert!(!is_grok_chat_url("https://x.com/i/chat"));
+    assert!(!is_grok_chat_url("https://x.com/home"));
+    assert!(!is_grok_chat_url("https://grok.com/login"));
+  }
+
+  #[test]
+  fn instinct_cookie_and_url_are_authenticated() {
+    assert_eq!(
+      instinct_login_outcome("https://app.instinct.com/", "session=abc"),
+      LoginProbeOutcome::Authenticated
+    );
+    assert_eq!(
+      instinct_login_outcome("https://instinct.com/chat", "auth_token=abc"),
+      LoginProbeOutcome::Authenticated
+    );
+    assert_eq!(
+      instinct_login_outcome("https://app.instinct.com/", ""),
+      LoginProbeOutcome::Loading
+    );
+  }
+}
+
+// Dot 404 纯逻辑镜像（与 protocol_dot.rs dot_classify_404 / dot_mask_tail 一致）
+pub fn dot_classify_404(detail: &str) -> &'static str {
+  let d = detail.to_ascii_lowercase();
+  if d.contains("workspace") { "workspace_unsupported" }
+  else if d.contains("not enabled") || d.contains("not available") || d.contains("no access") || d.contains("permission") || d.contains("subscription") || d.contains("upgrade") { "account_not_enabled" }
+  else if d.contains("not found") || d.is_empty() { "route_not_found" }
+  else { "unknown" }
+}
+pub fn dot_mask_tail(raw: Option<&str>) -> String {
+  match raw.map(str::trim).filter(|v| !v.is_empty()) {
+    None => "absent".to_string(),
+    Some(v) => { let tail: String = v.chars().rev().take(4).collect::<String>().chars().rev().collect(); format!("present(***{tail},len={})", v.chars().count()) }
+  }
+}
+pub fn dot_variant_order() -> [&'static str; 3] { ["full", "no-account-id", "no-experiment-headers"] }
+
+#[cfg(test)]
+mod dot404_tests {
+  use super::*;
+  #[test] fn classify() {
+    assert_eq!(dot_classify_404("Not Found"), "route_not_found");
+    assert_eq!(dot_classify_404(""), "route_not_found");
+    assert_eq!(dot_classify_404("workspace not supported"), "workspace_unsupported");
+    assert_eq!(dot_classify_404("Dot is not enabled for this account"), "account_not_enabled");
+    assert_eq!(dot_classify_404("weird"), "unknown");
+  }
+  #[test] fn mask() {
+    assert_eq!(dot_mask_tail(None), "absent");
+    assert_eq!(dot_mask_tail(Some("acct_12345678")), "present(***5678,len=13)");
+  }
+  #[test] fn variants() { assert_eq!(dot_variant_order()[0], "full"); }
+}
+
+// 第四轮登录判定规则表镜像（与 providers.rs WEB_PROVIDER_LOGIN_RULES 一致）
+pub const WEB_LOGIN_RULES: &[(&str, &str)] = &[
+  ("grok","grok.com"),("instinct","instinct.com"),("chatgpt","chatgpt.com"),("claude","claude.ai"),
+  ("metaai","www.meta.ai"),("copilot","copilot.microsoft.com"),("perplexity","www.perplexity.ai"),
+  ("mistral","chat.mistral.ai"),("doubao","www.doubao.com"),("deepseek","chat.deepseek.com"),
+  ("qianwen","www.qianwen.com"),("yuanbao","yuanbao.tencent.com"),("kimi","www.kimi.com"),
+  ("yiyan","yiyan.baidu.com"),("xinghuo","xinghuo.xfyun.cn"),("chatglm","chatglm.cn"),("hailuo","hailuoai.com"),
+];
+pub fn is_chat_url(provider:&str,host:&str,path:&str)->bool{
+  let p=path.to_ascii_lowercase();
+  if ["/login","/signin","/sign-in","/auth"].iter().any(|k|p.contains(k)){return false;}
+  if ["accounts.google.com","appleid.apple.com","open.weixin.qq.com"].contains(&host){return false;}
+  WEB_LOGIN_RULES.iter().any(|(id,suf)| *id==provider && (host==*suf || host.ends_with(&format!(".{suf}"))))
+}
+#[cfg(test)]
+mod round4_tests{
+  use super::*;
+  #[test] fn all_platforms_chat_and_login(){
+    assert_eq!(WEB_LOGIN_RULES.len(),17);
+    for (id,host) in WEB_LOGIN_RULES{
+      assert!(is_chat_url(id,host,"/"),"{id} chat");
+      assert!(!is_chat_url(id,host,"/login"),"{id} login");
+      assert!(!is_chat_url(id,"accounts.google.com","/"),"{id} third");
+    }
+    assert!(!is_chat_url("chatgpt","claude.ai","/"));
+  }
+}
+
+// 原生协议引擎镜像（protocol_webai.rs extract_stream_text 核心分支）
+pub fn webai_extract(provider:&str,raw:&str)->String{
+  let mut out=String::new(); let mut last=String::new();
+  for line in raw.lines(){
+    let data=line.trim().strip_prefix("data:").map(|s|s.trim()).unwrap_or(line.trim());
+    if data.is_empty()||data=="[DONE]"{continue;}
+    // 极简字段提取（镜像测试用，不依赖 serde）
+    let grab=|key:&str|->Option<String>{
+      let pat=format!("\"{key}\":\""); let i=data.find(&pat)?+pat.len();
+      let rest=&data[i..]; let end=rest.find('"')?; Some(rest[..end].to_string())
+    };
+    match provider{
+      "claude"|"deepseek"|"mistral"=>{ if let Some(t)=grab("text").or_else(||grab("content")){out.push_str(&t);} }
+      "kimi"=>{ if data.contains("\"cmpl\""){ if let Some(t)=grab("text"){out.push_str(&t);} } }
+      "chatgpt"|"perplexity"|"grok"|"chatglm"=>{ if let Some(t)=grab("answer").or_else(||grab("token")).or_else(||grab("text")){ if t.len()>last.len(){last=t;} } }
+      _=>{}
+    }
+  }
+  if out.is_empty(){last}else{out}
+}
+pub const NATIVE_WEBAI:&[&str]=&["chatgpt","claude","grok","perplexity","mistral","deepseek","kimi","chatglm"];
+#[cfg(test)]
+mod webai_tests{
+  use super::*;
+  #[test] fn extract_each(){
+    assert_eq!(webai_extract("claude","data: {\"delta\":{\"text\":\"你\"}}\ndata: {\"delta\":{\"text\":\"好\"}}"),"你好");
+    assert_eq!(webai_extract("kimi","data: {\"event\":\"cmpl\",\"text\":\"hi\"}"),"hi");
+    assert_eq!(webai_extract("perplexity","data: {\"answer\":\"a\"}\ndata: {\"answer\":\"abc\"}"),"abc");
+    assert_eq!(NATIVE_WEBAI.len(),8);
+  }
+}

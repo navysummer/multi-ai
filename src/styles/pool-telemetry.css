@@ -11,7 +11,7 @@
 }
 
 :root[data-theme="guofeng"] .pool-telemetry-strip {
-  border-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(240, 230, 210, 0.1);
   background: rgba(30, 41, 59, 0.56);
 }
 
@@ -36,9 +36,9 @@
   align-items: center;
   justify-content: center;
   font-size: 10px;
-  background: rgba(16, 185, 129, 0.15);
+  background: rgba(111, 155, 138, 0.15);
   color: var(--jade);
-  border: 1px solid rgba(16, 185, 129, 0.45);
+  border: 1px solid rgba(111, 155, 138, 0.45);
 }
 
 .pool-fanout-link {
@@ -86,7 +86,7 @@
 }
 
 .pool-telemetry-strip.is-done .fanout-ray {
-  stroke: rgba(16, 185, 129, 0.65);
+  stroke: rgba(111, 155, 138, 0.65);
 }
 
 @keyframes fanoutFlow {
@@ -122,8 +122,8 @@
   padding: 1px 7px;
   border-radius: 999px;
   color: #047857;
-  background: rgba(16, 185, 129, 0.14);
-  border: 1px solid rgba(16, 185, 129, 0.28);
+  background: rgba(111, 155, 138, 0.14);
+  border: 1px solid rgba(111, 155, 138, 0.28);
   white-space: nowrap;
 }
 
@@ -138,9 +138,9 @@
 }
 
 .pool-champion-pill.is-err {
-  color: #b91c1c;
-  background: rgba(239, 68, 68, 0.12);
-  border-color: rgba(239, 68, 68, 0.25);
+  color: #b0564a;
+  background: rgba(176, 86, 74, 0.12);
+  border-color: rgba(176, 86, 74, 0.25);
 }
 
 .pool-progress-track {
@@ -154,7 +154,7 @@
 .pool-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--primary), #10b981);
+  background: linear-gradient(90deg, var(--primary), #6f9b8a);
   transition: width 220ms ease;
 }
 
@@ -178,7 +178,7 @@
 .pool-geo-chip {
   appearance: none;
   border: 1px solid rgba(148, 163, 184, 0.3);
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(240, 230, 210, 0.72);
   color: var(--text-main);
   border-radius: 999px;
   padding: 2px 8px;
@@ -193,7 +193,7 @@
 
 :root[data-theme="guofeng"] .pool-geo-chip {
   background: rgba(15, 23, 42, 0.55);
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(240, 230, 210, 0.14);
 }
 
 .pool-geo-chip:hover {
@@ -212,7 +212,7 @@
 }
 
 .pool-geo-chip.fast b { color: var(--jade); }
-.pool-geo-chip.medium b { color: #d97706; }
+.pool-geo-chip.medium b { color: #a57a3d; }
 .pool-geo-chip.slow b { color: #ea580c; }
 
 .pool-geo-tag {
@@ -242,8 +242,8 @@
 }
 
 .pool-sub-item.is-champion {
-  border-color: rgba(16, 185, 129, 0.48) !important;
-  background: linear-gradient(90deg, rgba(16, 185, 129, 0.08), transparent 65%);
+  border-color: rgba(111, 155, 138, 0.48) !important;
+  background: linear-gradient(90deg, rgba(111, 155, 138, 0.08), transparent 65%);
 }
 
 @keyframes poolRowScan {
@@ -279,9 +279,9 @@
   transition: width 240ms ease;
 }
 
-.pool-latency-bar > i.fast { background: #10b981; }
-.pool-latency-bar > i.medium { background: #f59e0b; }
-.pool-latency-bar > i.slow { background: #f97316; }
+.pool-latency-bar > i.fast { background: #6f9b8a; }
+.pool-latency-bar > i.medium { background: #a57a3d; }
+.pool-latency-bar > i.slow { background: #b0564a; }
 
 :root[data-reduce-motion="true"] .hop-beam,
 :root[data-reduce-motion="true"] .hop-orb,

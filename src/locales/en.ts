@@ -1514,7 +1514,6 @@ export const english: Record<string, string> = {
   "勾选要显示的平台或分组，使用上下按钮调整先后顺序（「全部」固定在首位）。": "Check tabs to display and adjust order (“All” stays first).",
   "{0} 项": "{0} items",
   "已保存筛选栏设置": "Filter bar preferences saved",
-  "暂未支持": "Not yet supported",
   "免校验": "No check",
   "不校验": "Not checked",
   "已就绪": "Ready",

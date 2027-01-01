@@ -102,19 +102,19 @@
 .lg-blob-1 {
   top: -12%;
   left: -8%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--primary) 75%, #818cf8) 0%, transparent 68%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--primary) 75%, #6f9b8a) 0%, transparent 68%);
 }
 
 .lg-blob-2 {
   top: 22%;
   right: -10%;
-  background: radial-gradient(circle, #ec4899 0%, transparent 68%);
+  background: radial-gradient(circle, #b0564a 0%, transparent 68%);
 }
 
 .lg-blob-3 {
   bottom: -16%;
   left: 32%;
-  background: radial-gradient(circle, #06b6d4 0%, transparent 68%);
+  background: radial-gradient(circle, #6f9b8a 0%, transparent 68%);
 }
 
 .wx-desktop .wx-rail,
@@ -188,18 +188,18 @@
 }
 
 .wx-desktop .group-bubble.assistant {
-  background: rgba(255, 255, 255, 0.62);
+  background: rgba(240, 230, 210, 0.62);
   border-color: var(--glass-border);
   box-shadow: 0 2px 10px rgba(31, 38, 90, 0.06);
 }
 
 :root[data-theme="guofeng"] .wx-desktop .group-bubble.assistant {
-  background: rgba(255, 255, 255, 0.065);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(240, 230, 210, 0.065);
+  border-color: rgba(240, 230, 210, 0.1);
 }
 
 .wx-desktop .group-bubble.user {
-  background: color-mix(in srgb, var(--primary) 86%, rgba(255, 255, 255, 0.14));
+  background: color-mix(in srgb, var(--primary) 86%, rgba(240, 230, 210, 0.14));
   box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 28%, transparent);
 }
 
@@ -457,7 +457,7 @@
 :root[data-perf-mode="true"] .wx-desktop .wx-stage,
 :root[data-perf-mode="true"] .wx-desktop .glass-topbar,
 :root[data-perf-mode="true"] .wx-desktop .glass-split-left-card {
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(240, 230, 210, 0.94);
 }
 
 :root[data-platform="windows"][data-theme="guofeng"] .wx-desktop .wx-rail,
@@ -481,8 +481,8 @@
 
 :root[data-theme="guofeng"] .wx-top-toast {
   background: rgba(24, 32, 48, 0.95);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #f1f5f9;
+  border-color: rgba(240, 230, 210, 0.12);
+  color: #211a11;
 }
 
 :root[data-platform="windows"] .wx-desktop > .inline-modal .modal-card,
@@ -509,7 +509,7 @@
 :root[data-perf-mode="true"] .wx-desktop .wx-stage,
 :root[data-perf-mode="true"] .wx-desktop .glass-topbar,
 :root[data-perf-mode="true"] .wx-desktop .glass-split-left-card {
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(240, 230, 210, 0.94);
 }
 
 :root[data-platform="windows"][data-theme="guofeng"] .wx-desktop .wx-rail,
@@ -533,8 +533,8 @@
 
 :root[data-theme="guofeng"] .wx-top-toast {
   background: rgba(24, 32, 48, 0.95);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #f1f5f9;
+  border-color: rgba(240, 230, 210, 0.12);
+  color: #211a11;
 }
 
 :root[data-platform="windows"] .wx-desktop > .inline-modal .modal-card,
@@ -611,6 +611,18 @@
   border-radius: 10px;
   background: rgba(127, 127, 127, 0.09);
   border: 1px solid var(--border);
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.appearance-seg.split-count-seg {
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.appearance-seg.split-count-seg .appearance-seg-btn {
+  white-space: nowrap;
+  min-width: 58px;
+  padding: 5px 10px;
 }
 
 .appearance-seg-btn {
@@ -623,6 +635,7 @@
   border-radius: 7px;
   cursor: pointer;
   transition: all 0.14s ease;
+  white-space: nowrap;
 }
 
 .appearance-seg-btn.active {
@@ -649,7 +662,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
+  color: #f0e6d2;
   font-size: 12px;
   font-weight: 700;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
@@ -661,14 +674,14 @@
 }
 
 .appearance-swatch.active {
-  box-shadow: 0 0 0 2px var(--wx-card-bg, #fff), 0 0 0 4px var(--primary);
+  box-shadow: 0 0 0 2px var(--wx-card-bg, #f0e6d2), 0 0 0 4px var(--primary);
 }
 
 .appearance-custom-color-label {
   width: 26px;
   height: 26px;
   border-radius: 999px;
-  background: conic-gradient(#ef4444, #f59e0b, #10b981, #06b6d4, #3b82f6, #ec4899, #ef4444);
+  background: linear-gradient(135deg, #c9a25f, #6f9b8a);
   display: inline-flex;
   align-items: center;
   justify-content: center;

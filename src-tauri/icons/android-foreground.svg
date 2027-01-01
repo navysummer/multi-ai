@@ -1,6 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="672" height="672" viewBox="-80 -80 672 672">
-  <rect x="127" y="130" width="302" height="210" rx="36" fill="#65DED0" />
-  <rect x="83" y="172" width="302" height="210" rx="36" fill="#F7FAFF" />
-  <circle cx="234" cy="247" r="33" fill="#1556E8" />
-  <path d="M 167 333 C 167 308 190 290 220 290 H 248 C 278 290 301 308 301 333 Q 301 342 292 342 H 176 Q 167 342 167 333 Z" fill="#1556E8" />
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108" fill="none">
+  <polyline points="31,39 45,33 57,40 66,49 73,61 61,71 45,74" stroke="#c9a25f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="45" cy="33" r="2.8" fill="#d8b97f"/>
+  <circle cx="57" cy="40" r="2.6" fill="#d8b97f"/>
+  <circle cx="66" cy="49" r="2.9" fill="#d8b97f"/>
+  <circle cx="73" cy="61" r="2.6" fill="#d8b97f"/>
+  <circle cx="61" cy="71" r="2.8" fill="#d8b97f"/>
+  <circle cx="45" cy="74" r="2.4" fill="#d8b97f"/>
+  <circle cx="31" cy="39" r="5.2" fill="#b0564a" stroke="#d8b97f" stroke-width="1"/>
 </svg>

@@ -9,28 +9,28 @@
   padding: 12px 12px 10px;
   border-radius: 14px;
   border: 1px solid rgba(15, 23, 42, 0.08);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(241, 245, 249, 0.7));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 16px rgba(15, 23, 42, 0.05);
+  background: linear-gradient(135deg, rgba(240, 230, 210, 0.78), rgba(241, 245, 249, 0.7));
+  box-shadow: inset 0 1px 0 rgba(240, 230, 210, 0.8), 0 4px 16px rgba(15, 23, 42, 0.05);
 }
 
 .proxy-hop-trace.is-ok {
-  border-color: rgba(16, 185, 129, 0.28);
-  background: linear-gradient(135deg, rgba(236, 253, 245, 0.75), rgba(255, 255, 255, 0.78));
+  border-color: rgba(111, 155, 138, 0.28);
+  background: linear-gradient(135deg, rgba(236, 253, 245, 0.75), rgba(240, 230, 210, 0.78));
 }
 
 .proxy-hop-trace.is-err {
-  border-color: rgba(239, 68, 68, 0.28);
-  background: linear-gradient(135deg, rgba(254, 242, 242, 0.78), rgba(255, 255, 255, 0.78));
+  border-color: rgba(176, 86, 74, 0.28);
+  background: linear-gradient(135deg, rgba(254, 242, 242, 0.78), rgba(240, 230, 210, 0.78));
 }
 
 :root[data-theme="guofeng"] .proxy-hop-trace {
-  border-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(240, 230, 210, 0.1);
   background: linear-gradient(135deg, rgba(30, 41, 59, 0.72), rgba(15, 23, 42, 0.72));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 rgba(240, 230, 210, 0.06);
 }
 
 :root[data-theme="guofeng"] .proxy-hop-trace.is-ok {
-  border-color: rgba(16, 185, 129, 0.34);
+  border-color: rgba(111, 155, 138, 0.34);
   background: linear-gradient(135deg, rgba(6, 78, 59, 0.28), rgba(15, 23, 42, 0.76));
 }
 
@@ -84,10 +84,10 @@
 }
 
 .hop-node.is-ok .hop-dot {
-  background: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.72);
+  background: rgba(111, 155, 138, 0.14);
+  border-color: rgba(111, 155, 138, 0.72);
   color: var(--jade);
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
+  box-shadow: 0 0 0 3px rgba(111, 155, 138, 0.12);
 }
 
 .hop-node.is-active .hop-dot {
@@ -98,9 +98,9 @@
 }
 
 .hop-node.is-err .hop-dot {
-  background: rgba(239, 68, 68, 0.16);
-  border-color: rgba(239, 68, 68, 0.8);
-  color: #dc2626;
+  background: rgba(176, 86, 74, 0.16);
+  border-color: rgba(176, 86, 74, 0.8);
+  color: #b0564a;
   animation: hopNodeShake 340ms ease;
 }
 
@@ -148,16 +148,16 @@
   font-weight: 600;
   line-height: 1.45;
   color: #1e3a8a;
-  background: rgba(59, 130, 246, 0.12);
-  border: 1px solid rgba(59, 130, 246, 0.22);
+  background: rgba(201, 162, 95, 0.12);
+  border: 1px solid rgba(201, 162, 95, 0.22);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 :root[data-theme="guofeng"] .hop-geo-pill {
-  color: #93c5fd;
-  background: rgba(59, 130, 246, 0.2);
+  color: #6f9b8a;
+  background: rgba(201, 162, 95, 0.2);
   border-color: rgba(96, 165, 250, 0.3);
 }
 
@@ -181,12 +181,12 @@
 
 .hop-latency-pill.fast {
   color: var(--jade);
-  background: rgba(16, 185, 129, 0.14);
+  background: rgba(111, 155, 138, 0.14);
 }
 
 .hop-latency-pill.medium {
-  color: #d97706;
-  background: rgba(245, 158, 11, 0.16);
+  color: #a57a3d;
+  background: rgba(201, 162, 95, 0.16);
 }
 
 .hop-latency-pill.slow {
@@ -195,8 +195,8 @@
 }
 
 .hop-latency-pill.err {
-  color: #dc2626;
-  background: rgba(239, 68, 68, 0.15);
+  color: #b0564a;
+  background: rgba(176, 86, 74, 0.15);
 }
 
 .hop-latency-pill.pending {
@@ -220,11 +220,11 @@
 }
 
 .hop-connector.is-ok {
-  color: #10b981;
+  color: #6f9b8a;
 }
 
 .hop-connector.is-err {
-  color: #ef4444;
+  color: #b0564a;
 }
 
 .hop-connector-label {
@@ -287,8 +287,8 @@
   top: 7px;
   font-size: 12px;
   font-weight: 800;
-  color: #dc2626;
-  background: var(--stage-bg, #fff);
+  color: #b0564a;
+  background: var(--stage-bg, #f0e6d2);
   border-radius: 999px;
   width: 14px;
   height: 14px;
@@ -317,7 +317,7 @@
 }
 
 .hop-footer-msg.is-err {
-  color: #b91c1c;
+  color: #b0564a;
 }
 
 :root[data-theme="guofeng"] .hop-footer-msg.is-err {
@@ -326,12 +326,12 @@
 
 .hop-ip-pill.is-pending {
   color: var(--primary);
-  background: rgba(59, 130, 246, 0.1);
+  background: rgba(201, 162, 95, 0.1);
 }
 
 :root[data-theme="guofeng"] .hop-ip-pill.is-pending {
-  color: #93c5fd;
-  background: rgba(59, 130, 246, 0.18);
+  color: #6f9b8a;
+  background: rgba(201, 162, 95, 0.18);
 }
 
 .hop-summary {
@@ -362,13 +362,13 @@
   padding: 3px 6px;
   border-radius: 5px;
   font-size: 10.5px;
-  color: #b45309;
-  background: rgba(245, 158, 11, 0.12);
+  color: #c9a25f;
+  background: rgba(201, 162, 95, 0.12);
 }
 
 :root[data-theme="guofeng"] .hop-summary-warn {
   color: #fcd34d;
-  background: rgba(245, 158, 11, 0.18);
+  background: rgba(201, 162, 95, 0.18);
 }
 
 @keyframes hopBeamFlow {

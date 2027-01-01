@@ -10,7 +10,7 @@ export function parseAccountPageErrorDisplay(raw: string | null): { isProxyError
 }
 
 export function customProviderBadgeColor(providerId: string): string {
-  const palette = ["#2563eb", "#7c3aed", "#059669", "#d97706", "#db2777", "#0891b2"];
+  const palette = ["#c9a25f", "#6f9b8a", "#b0564a", "#a57a3d", "#d8b97f", "#6f9b8a"];
   let hash = 0;
   for (let i = 0; i < providerId.length; i += 1) {
     hash = (hash * 31 + providerId.charCodeAt(i)) >>> 0;
