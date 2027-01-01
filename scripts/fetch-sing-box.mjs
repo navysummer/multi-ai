@@ -22,16 +22,64 @@ const TARGET_ASSETS = {
     outName: "sing-box-x86_64-pc-windows-msvc.exe",
     isZip: true,
   },
+  "i686-pc-windows-msvc": {
+    archive: `sing-box-${SING_BOX_VERSION}-windows-386.zip`,
+    binName: "sing-box.exe",
+    outName: "sing-box-i686-pc-windows-msvc.exe",
+    isZip: true,
+  },
+  "aarch64-pc-windows-msvc": {
+    archive: `sing-box-${SING_BOX_VERSION}-windows-arm64.zip`,
+    binName: "sing-box.exe",
+    outName: "sing-box-aarch64-pc-windows-msvc.exe",
+    isZip: true,
+  },
   "x86_64-unknown-linux-gnu": {
     archive: `sing-box-${SING_BOX_VERSION}-linux-amd64.tar.gz`,
     binName: "sing-box",
     outName: "sing-box-x86_64-unknown-linux-gnu",
     isZip: false,
   },
+  "i686-unknown-linux-gnu": {
+    archive: `sing-box-${SING_BOX_VERSION}-linux-386.tar.gz`,
+    binName: "sing-box",
+    outName: "sing-box-i686-unknown-linux-gnu",
+    isZip: false,
+  },
   "aarch64-unknown-linux-gnu": {
     archive: `sing-box-${SING_BOX_VERSION}-linux-arm64.tar.gz`,
     binName: "sing-box",
     outName: "sing-box-aarch64-unknown-linux-gnu",
+    isZip: false,
+  },
+  "armv7-unknown-linux-gnueabihf": {
+    archive: `sing-box-${SING_BOX_VERSION}-linux-armv7.tar.gz`,
+    binName: "sing-box",
+    outName: "sing-box-armv7-unknown-linux-gnueabihf",
+    isZip: false,
+  },
+  "aarch64-linux-android": {
+    archive: `sing-box-${SING_BOX_VERSION}-android-arm64.tar.gz`,
+    binName: "sing-box",
+    outName: "sing-box-aarch64-linux-android",
+    isZip: false,
+  },
+  "armv7-linux-androideabi": {
+    archive: `sing-box-${SING_BOX_VERSION}-android-arm.tar.gz`,
+    binName: "sing-box",
+    outName: "sing-box-armv7-linux-androideabi",
+    isZip: false,
+  },
+  "i686-linux-android": {
+    archive: `sing-box-${SING_BOX_VERSION}-android-386.tar.gz`,
+    binName: "sing-box",
+    outName: "sing-box-i686-linux-android",
+    isZip: false,
+  },
+  "x86_64-linux-android": {
+    archive: `sing-box-${SING_BOX_VERSION}-android-amd64.tar.gz`,
+    binName: "sing-box",
+    outName: "sing-box-x86_64-linux-android",
     isZip: false,
   },
 };
@@ -41,12 +89,15 @@ function defaultHostTargets() {
     return process.arch === "arm64" ? ["aarch64-apple-darwin"] : ["x86_64-apple-darwin"];
   }
   if (process.platform === "win32") {
+    if (process.arch === "arm64") return ["aarch64-pc-windows-msvc"];
+    if (process.arch === "ia32") return ["i686-pc-windows-msvc"];
     return ["x86_64-pc-windows-msvc"];
   }
   if (process.platform === "linux") {
-    return process.arch === "arm64"
-      ? ["aarch64-unknown-linux-gnu"]
-      : ["x86_64-unknown-linux-gnu"];
+    if (process.arch === "arm64") return ["aarch64-unknown-linux-gnu"];
+    if (process.arch === "arm") return ["armv7-unknown-linux-gnueabihf"];
+    if (process.arch === "ia32") return ["i686-unknown-linux-gnu"];
+    return ["x86_64-unknown-linux-gnu"];
   }
   return [];
 }

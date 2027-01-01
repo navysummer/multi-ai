@@ -14,14 +14,15 @@ concurrency:
 jobs:
   desktop:
     name: ${{ matrix.name }}
-    if: github.event_name != 'workflow_dispatch' || inputs.republish_community_run_id == ''
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 70
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: macOS
+          - name: "macOS (universal: x64 + arm64)"
+            os: macos
+            arch: universal
             runner: macos-15-intel
             targets: aarch64-apple-darwin,x86_64-apple-darwin
             build: --target universal-apple-darwin --bundles app
@@ -29,26 +30,86 @@ jobs:
             path: |
               src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
               src-tauri/target/universal-apple-darwin/release/bundle/macos/multi-ai-macos-universal.app.tar.gz
-          - name: Windows
+          - name: Windows (x64)
+            os: windows
+            arch: x64
             runner: windows-2025
             targets: x86_64-pc-windows-msvc
             build: --target x86_64-pc-windows-msvc --bundles nsis
             artifact: windows-x64-nsis
             path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
-          - name: Ubuntu
+          - name: Windows (x86)
+            os: windows
+            arch: x86
+            runner: windows-2025
+            targets: i686-pc-windows-msvc
+            build: --target i686-pc-windows-msvc --bundles nsis
+            artifact: windows-x86-nsis
+            path: src-tauri/target/i686-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          - name: Windows (ARM64)
+            os: windows
+            arch: arm64
+            runner: windows-2025
+            targets: aarch64-pc-windows-msvc
+            build: --target aarch64-pc-windows-msvc --bundles nsis
+            artifact: windows-arm64-nsis
+            path: src-tauri/target/aarch64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          - name: Linux (x64)
+            os: linux
+            arch: x64
             runner: ubuntu-24.04
             targets: x86_64-unknown-linux-gnu
-            build: --target x86_64-unknown-linux-gnu --bundles deb,appimage
+            build: --target x86_64-unknown-linux-gnu --bundles deb,appimage,rpm
             artifact: linux-x64-bundles
             path: |
               src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb
               src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+              src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/rpm/*.rpm
+          - name: Linux (ARM64)
+            os: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            targets: aarch64-unknown-linux-gnu
+            build: --target aarch64-unknown-linux-gnu --bundles deb,appimage,rpm
+            artifact: linux-arm64-bundles
+            path: |
+              src-tauri/target/aarch64-unknown-linux-gnu/release/bundle/deb/*.deb
+              src-tauri/target/aarch64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+              src-tauri/target/aarch64-unknown-linux-gnu/release/bundle/rpm/*.rpm
+          - name: Linux (x86)
+            os: linux
+            arch: x86
+            runner: ubuntu-24.04
+            cross: true
+            apt_arch: i386
+            multiarch: i386-linux-gnu
+            targets: i686-unknown-linux-gnu
+            build: --target i686-unknown-linux-gnu --bundles deb,appimage,rpm
+            artifact: linux-x86-bundles
+            path: |
+              src-tauri/target/i686-unknown-linux-gnu/release/bundle/deb/*.deb
+              src-tauri/target/i686-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+              src-tauri/target/i686-unknown-linux-gnu/release/bundle/rpm/*.rpm
+          - name: Linux (ARM32)
+            os: linux
+            arch: arm32
+            runner: ubuntu-24.04
+            cross: true
+            apt_arch: armhf
+            multiarch: arm-linux-gnueabihf
+            targets: armv7-unknown-linux-gnueabihf
+            build: --target armv7-unknown-linux-gnueabihf --bundles deb,appimage,rpm
+            artifact: linux-arm32-bundles
+            path: |
+              src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/deb/*.deb
+              src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/appimage/*.AppImage
+              src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/rpm/*.rpm
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install Linux system dependencies
-        if: matrix.name == 'Ubuntu'
+        if: matrix.os == 'linux' && !matrix.cross
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -75,8 +136,72 @@ jobs:
             libpipewire-0.3-dev \
             libspa-0.2-dev \
             libclang-dev \
-            pkg-config
+            pkg-config \
+            rpm
           sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2 || true
+      - name: Install Linux cross-compile dependencies
+        if: matrix.cross
+        env:
+          APT_ARCH: ${{ matrix.apt_arch }}
+        run: |
+          set -euo pipefail
+          sudo dpkg --add-architecture "$APT_ARCH"
+          if [ "$APT_ARCH" = "armhf" ]; then
+            sudo tee /etc/apt/sources.list.d/ubuntu-ports.list >/dev/null <<'EOF'
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-security main restricted universe multiverse
+          EOF
+          fi
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev:$APT_ARCH \
+            libgtk-3-dev:$APT_ARCH \
+            libayatana-appindicator3-dev:$APT_ARCH \
+            librsvg2-dev:$APT_ARCH \
+            libssl-dev:$APT_ARCH \
+            libxdo-dev:$APT_ARCH \
+            libxkbcommon-dev:$APT_ARCH \
+            libxkbcommon-x11-dev:$APT_ARCH \
+            libxcb1-dev:$APT_ARCH \
+            libxcb-randr0-dev:$APT_ARCH \
+            libxcb-shm0-dev:$APT_ARCH \
+            libxcb-shape0-dev:$APT_ARCH \
+            libxcb-xfixes0-dev:$APT_ARCH \
+            libgbm-dev:$APT_ARCH \
+            libdrm-dev:$APT_ARCH \
+            libwayland-dev:$APT_ARCH \
+            libdbus-1-dev:$APT_ARCH \
+            libpipewire-0.3-dev:$APT_ARCH \
+            libspa-0.2-dev:$APT_ARCH \
+            libclang-dev:$APT_ARCH \
+            patchelf file xdg-utils pkg-config rpm
+          if [ "$APT_ARCH" = "armhf" ]; then
+            sudo apt-get install -y gcc-arm-linux-gnueabihf libc6-dev:armhf
+          else
+            sudo apt-get install -y gcc-multilib libc6-dev:i386
+          fi
+          {
+            echo "PKG_CONFIG_ALLOW_CROSS=1"
+            echo "PKG_CONFIG_LIBDIR=/usr/lib/${{ matrix.multiarch }}/pkgconfig:/usr/share/pkgconfig"
+            echo "PKG_CONFIG_PATH="
+          } >> "$GITHUB_ENV"
+          if [ "$APT_ARCH" = "armhf" ]; then
+            {
+              echo "CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc"
+              echo "CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc"
+              echo "CXX_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-g++"
+            } >> "$GITHUB_ENV"
+          else
+            printf '#!/usr/bin/env bash\nexec gcc -m32 "$@"\n' > /tmp/gcc-m32
+            printf '#!/usr/bin/env bash\nexec g++ -m32 "$@"\n' > /tmp/g++-m32
+            chmod +x /tmp/gcc-m32 /tmp/g++-m32
+            {
+              echo "CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_LINKER=/tmp/gcc-m32"
+              echo "CC_i686_unknown_linux_gnu=/tmp/gcc-m32"
+              echo "CXX_i686_unknown_linux_gnu=/tmp/g++-m32"
+            } >> "$GITHUB_ENV"
+          fi
       - name: Check optional private extension overlay
         id: pro_overlay
         env:
@@ -131,22 +256,23 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
+          key: ${{ matrix.artifact }}
       - run: npm ci
       - name: Fetch sing-box sidecar binaries
         run: node scripts/fetch-sing-box.mjs --targets ${{ matrix.targets }}
       - name: Build social-bridge sidecar binaries
         if: steps.pro_overlay.outputs.enabled == 'true'
         run: node .pro-overlay/scripts/build-social-bridge.mjs --targets ${{ matrix.targets }} --out-dir src-tauri/binaries
-      - if: matrix.name != 'Ubuntu'
+      - if: matrix.os != 'linux'
         env:
           MULTI-AI_EDITION: official
           MULTI-AI_SERVER_URL: ${{ secrets.MULTI-AI_SERVER_URL }}
           MULTI-AI_PRO_PUBLIC_KEY_B64: ${{ secrets.MULTI-AI_PRO_PUBLIC_KEY_B64 }}
           MAI_RELAY_URL: ${{ secrets.MAI_RELAY_URL }}
-          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.name == 'macOS' && '13.0' || '' }}
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.os == 'macos' && '13.0' || '' }}
         run: npm run tauri -- build ${{ matrix.build }} --config ${{ steps.pro_overlay.outputs.enabled == 'true' && 'src-tauri/tauri.desktop.pro.conf.json' || 'src-tauri/tauri.desktop.conf.json' }} --ci
       - name: Build official Linux desktop package
-        if: matrix.name == 'Ubuntu'
+        if: matrix.os == 'linux'
         shell: bash
         env:
           MULTI-AI_EDITION: official
@@ -158,28 +284,9 @@ jobs:
           CARGO_TERM_COLOR: never
         run: |
           set -o pipefail
-          if ! npm run tauri -- build ${{ matrix.build }} --config ${{ steps.pro_overlay.outputs.enabled == 'true' && 'src-tauri/tauri.desktop.pro.conf.json' || 'src-tauri/tauri.desktop.conf.json' }} --ci 2>&1 | tee /tmp/tauri-linux-build.log; then
-            python3 - <<'PY'
-          import re
-          raw = open("/tmp/tauri-linux-build.log", errors="replace").read()
-          clean = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw)
-          lines = clean.splitlines()
-          err_chunks = []
-          for i, l in enumerate(lines):
-            if re.match(r"^\s*error(\[E\d+\])?:", l) or "failed to bundle" in l.lower() or "dpkg-deb" in l.lower() or "linuxdeploy" in l.lower():
-              err_chunks.append("\n".join(lines[i:min(len(lines), i + 6)]))
-          def emit(title, text):
-            msg = text.strip()[:3500].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-            if msg:
-              print(f"::error title={title}::{msg}")
-          if err_chunks:
-            emit("Linux Build Errors", "\n---\n".join(err_chunks[:12]))
-          emit("Linux Build Tail", "\n".join(lines[-40:]))
-          PY
-            exit 1
-          fi
+          npm run tauri -- build ${{ matrix.build }} --config ${{ steps.pro_overlay.outputs.enabled == 'true' && 'src-tauri/tauri.desktop.pro.conf.json' || 'src-tauri/tauri.desktop.conf.json' }} --ci
       - name: Pack macOS DMG and update archive
-        if: matrix.name == 'macOS'
+        if: matrix.os == 'macos'
         run: |
           macos_dir="src-tauri/target/universal-apple-darwin/release/bundle/macos"
           dmg_dir="src-tauri/target/universal-apple-darwin/release/bundle/dmg"
@@ -225,12 +332,14 @@ jobs:
     name: ${{ matrix.name }} (Community)
     needs: [desktop, ios]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 70
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: macOS
+          - name: "macOS (universal: x64 + arm64)"
+            os: macos
+            arch: universal
             runner: macos-15-intel
             targets: aarch64-apple-darwin,x86_64-apple-darwin
             build: --target universal-apple-darwin --bundles app
@@ -238,26 +347,86 @@ jobs:
             path: |
               src-tauri/target/universal-apple-darwin/release/bundle/dmg/community-macos-universal.dmg
               src-tauri/target/universal-apple-darwin/release/bundle/macos/community-macos-universal.app.tar.gz
-          - name: Windows
+          - name: Windows (x64)
+            os: windows
+            arch: x64
             runner: windows-2025
             targets: x86_64-pc-windows-msvc
             build: --target x86_64-pc-windows-msvc --bundles nsis
             artifact: community-windows-x64-nsis
             path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
-          - name: Ubuntu
+          - name: Windows (x86)
+            os: windows
+            arch: x86
+            runner: windows-2025
+            targets: i686-pc-windows-msvc
+            build: --target i686-pc-windows-msvc --bundles nsis
+            artifact: community-windows-x86-nsis
+            path: src-tauri/target/i686-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          - name: Windows (ARM64)
+            os: windows
+            arch: arm64
+            runner: windows-2025
+            targets: aarch64-pc-windows-msvc
+            build: --target aarch64-pc-windows-msvc --bundles nsis
+            artifact: community-windows-arm64-nsis
+            path: src-tauri/target/aarch64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          - name: Linux (x64)
+            os: linux
+            arch: x64
             runner: ubuntu-24.04
             targets: x86_64-unknown-linux-gnu
-            build: --target x86_64-unknown-linux-gnu --bundles deb,appimage
+            build: --target x86_64-unknown-linux-gnu --bundles deb,appimage,rpm
             artifact: community-linux-x64-bundles
             path: |
               src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb
               src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+              src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/rpm/*.rpm
+          - name: Linux (ARM64)
+            os: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            targets: aarch64-unknown-linux-gnu
+            build: --target aarch64-unknown-linux-gnu --bundles deb,appimage,rpm
+            artifact: community-linux-arm64-bundles
+            path: |
+              src-tauri/target/aarch64-unknown-linux-gnu/release/bundle/deb/*.deb
+              src-tauri/target/aarch64-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+              src-tauri/target/aarch64-unknown-linux-gnu/release/bundle/rpm/*.rpm
+          - name: Linux (x86)
+            os: linux
+            arch: x86
+            runner: ubuntu-24.04
+            cross: true
+            apt_arch: i386
+            multiarch: i386-linux-gnu
+            targets: i686-unknown-linux-gnu
+            build: --target i686-unknown-linux-gnu --bundles deb,appimage,rpm
+            artifact: community-linux-x86-bundles
+            path: |
+              src-tauri/target/i686-unknown-linux-gnu/release/bundle/deb/*.deb
+              src-tauri/target/i686-unknown-linux-gnu/release/bundle/appimage/*.AppImage
+              src-tauri/target/i686-unknown-linux-gnu/release/bundle/rpm/*.rpm
+          - name: Linux (ARM32)
+            os: linux
+            arch: arm32
+            runner: ubuntu-24.04
+            cross: true
+            apt_arch: armhf
+            multiarch: arm-linux-gnueabihf
+            targets: armv7-unknown-linux-gnueabihf
+            build: --target armv7-unknown-linux-gnueabihf --bundles deb,appimage,rpm
+            artifact: community-linux-arm32-bundles
+            path: |
+              src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/deb/*.deb
+              src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/appimage/*.AppImage
+              src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/rpm/*.rpm
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install Linux system dependencies
-        if: matrix.name == 'Ubuntu'
+        if: matrix.os == 'linux' && !matrix.cross
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -284,8 +453,72 @@ jobs:
             libpipewire-0.3-dev \
             libspa-0.2-dev \
             libclang-dev \
-            pkg-config
+            pkg-config \
+            rpm
           sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2 || true
+      - name: Install Linux cross-compile dependencies
+        if: matrix.cross
+        env:
+          APT_ARCH: ${{ matrix.apt_arch }}
+        run: |
+          set -euo pipefail
+          sudo dpkg --add-architecture "$APT_ARCH"
+          if [ "$APT_ARCH" = "armhf" ]; then
+            sudo tee /etc/apt/sources.list.d/ubuntu-ports.list >/dev/null <<'EOF'
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse
+          deb [arch=armhf] http://ports.ubuntu.com/ubuntu-ports noble-security main restricted universe multiverse
+          EOF
+          fi
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev:$APT_ARCH \
+            libgtk-3-dev:$APT_ARCH \
+            libayatana-appindicator3-dev:$APT_ARCH \
+            librsvg2-dev:$APT_ARCH \
+            libssl-dev:$APT_ARCH \
+            libxdo-dev:$APT_ARCH \
+            libxkbcommon-dev:$APT_ARCH \
+            libxkbcommon-x11-dev:$APT_ARCH \
+            libxcb1-dev:$APT_ARCH \
+            libxcb-randr0-dev:$APT_ARCH \
+            libxcb-shm0-dev:$APT_ARCH \
+            libxcb-shape0-dev:$APT_ARCH \
+            libxcb-xfixes0-dev:$APT_ARCH \
+            libgbm-dev:$APT_ARCH \
+            libdrm-dev:$APT_ARCH \
+            libwayland-dev:$APT_ARCH \
+            libdbus-1-dev:$APT_ARCH \
+            libpipewire-0.3-dev:$APT_ARCH \
+            libspa-0.2-dev:$APT_ARCH \
+            libclang-dev:$APT_ARCH \
+            patchelf file xdg-utils pkg-config rpm
+          if [ "$APT_ARCH" = "armhf" ]; then
+            sudo apt-get install -y gcc-arm-linux-gnueabihf libc6-dev:armhf
+          else
+            sudo apt-get install -y gcc-multilib libc6-dev:i386
+          fi
+          {
+            echo "PKG_CONFIG_ALLOW_CROSS=1"
+            echo "PKG_CONFIG_LIBDIR=/usr/lib/${{ matrix.multiarch }}/pkgconfig:/usr/share/pkgconfig"
+            echo "PKG_CONFIG_PATH="
+          } >> "$GITHUB_ENV"
+          if [ "$APT_ARCH" = "armhf" ]; then
+            {
+              echo "CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=arm-linux-gnueabihf-gcc"
+              echo "CC_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-gcc"
+              echo "CXX_armv7_unknown_linux_gnueabihf=arm-linux-gnueabihf-g++"
+            } >> "$GITHUB_ENV"
+          else
+            printf '#!/usr/bin/env bash\nexec gcc -m32 "$@"\n' > /tmp/gcc-m32
+            printf '#!/usr/bin/env bash\nexec g++ -m32 "$@"\n' > /tmp/g++-m32
+            chmod +x /tmp/gcc-m32 /tmp/g++-m32
+            {
+              echo "CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_LINKER=/tmp/gcc-m32"
+              echo "CC_i686_unknown_linux_gnu=/tmp/gcc-m32"
+              echo "CXX_i686_unknown_linux_gnu=/tmp/g++-m32"
+            } >> "$GITHUB_ENV"
+          fi
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -296,17 +529,18 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
+          key: ${{ matrix.artifact }}
       - run: npm ci
       - name: Fetch sing-box sidecar binaries
         run: node scripts/fetch-sing-box.mjs --targets ${{ matrix.targets }}
       - name: Build pure open-source desktop package
-        if: matrix.name != 'Ubuntu'
+        if: matrix.os != 'linux'
         env:
           MULTI-AI_EDITION: community
-          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.name == 'macOS' && '13.0' || '' }}
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.os == 'macos' && '13.0' || '' }}
         run: npm run tauri -- build ${{ matrix.build }} --config src-tauri/tauri.desktop.conf.json --ci
       - name: Build pure open-source Linux desktop package
-        if: matrix.name == 'Ubuntu'
+        if: matrix.os == 'linux'
         shell: bash
         env:
           MULTI-AI_EDITION: community
@@ -315,28 +549,9 @@ jobs:
           CARGO_TERM_COLOR: never
         run: |
           set -o pipefail
-          if ! npm run tauri -- build ${{ matrix.build }} --config src-tauri/tauri.desktop.conf.json --ci 2>&1 | tee /tmp/tauri-linux-build.log; then
-            python3 - <<'PY'
-          import re
-          raw = open("/tmp/tauri-linux-build.log", errors="replace").read()
-          clean = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw)
-          lines = clean.splitlines()
-          err_chunks = []
-          for i, l in enumerate(lines):
-            if re.match(r"^\s*error(\[E\d+\])?:", l) or "failed to bundle" in l.lower() or "dpkg-deb" in l.lower() or "linuxdeploy" in l.lower():
-              err_chunks.append("\n".join(lines[i:min(len(lines), i + 6)]))
-          def emit(title, text):
-            msg = text.strip()[:3500].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-            if msg:
-              print(f"::error title={title}::{msg}")
-          if err_chunks:
-            emit("Linux Build Errors", "\n---\n".join(err_chunks[:12]))
-          emit("Linux Build Tail", "\n".join(lines[-40:]))
-          PY
-            exit 1
-          fi
+          npm run tauri -- build ${{ matrix.build }} --config src-tauri/tauri.desktop.conf.json --ci
       - name: Pack macOS Community DMG and update archive
-        if: matrix.name == 'macOS'
+        if: matrix.os == 'macos'
         run: |
           macos_dir="src-tauri/target/universal-apple-darwin/release/bundle/macos"
           dmg_dir="src-tauri/target/universal-apple-darwin/release/bundle/dmg"
@@ -379,19 +594,18 @@ jobs:
           if-no-files-found: error
 
   android:
-    name: Android
-    if: github.event_name != 'workflow_dispatch' || inputs.republish_community_run_id == ''
+    name: Android (all ABIs)
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    timeout-minutes: 90
     env:
       NDK_VERSION: 28.2.13676358
       BUILD_TOOLS: 36.0.0
-      SINGBOX_ANDROID_ABIS: arm64-v8a
+      SINGBOX_ANDROID_ABIS: arm64-v8a,armeabi-v7a,x86,x86_64
       CARGO_PROFILE_RELEASE_OPT_LEVEL: z
       CARGO_PROFILE_RELEASE_LTO: thin
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
       CARGO_PROFILE_RELEASE_STRIP: "true"
-      APK_VARIANT: ${{ github.ref_type == 'tag' && 'release' || inputs.android_variant }}
+      APK_VARIANT: release
     steps:
       - uses: actions/checkout@v7
         with:
@@ -452,7 +666,7 @@ jobs:
           echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
@@ -529,8 +743,7 @@ jobs:
               )
           p.write_text(txt, encoding="utf-8")
           PY
-      - name: Build test APK
-        if: env.APK_VARIANT == 'debug'
+      - name: Build universal release APK (all 4 ABIs)
         env:
           MULTI-AI_EDITION: official
           MULTI-AI_SERVER_URL: ${{ secrets.MULTI-AI_SERVER_URL }}
@@ -542,6 +755,9 @@ jobs:
             extra_args+=(--features pro-plugins)
             NDK_LLVM="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
             export BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android="--sysroot=$NDK_LLVM/sysroot -target aarch64-linux-android24"
+            export BINDGEN_EXTRA_CLANG_ARGS_armv7_linux_androideabi="--sysroot=$NDK_LLVM/sysroot -target armv7a-linux-androideabi24"
+            export BINDGEN_EXTRA_CLANG_ARGS_i686_linux_android="--sysroot=$NDK_LLVM/sysroot -target i686-linux-android24"
+            export BINDGEN_EXTRA_CLANG_ARGS_x86_64_linux_android="--sysroot=$NDK_LLVM/sysroot -target x86_64-linux-android24"
             libclang_dir=""
             for cand in "$NDK_LLVM/lib" /usr/lib/llvm-*/lib /usr/lib/x86_64-linux-gnu; do
               if compgen -G "$cand/libclang.so*" >/dev/null; then
@@ -564,55 +780,7 @@ jobs:
           fi
           ok=0
           for attempt in 1 2 3; do
-            if npm run tauri -- android build --debug --apk --target aarch64 --ci "${extra_args[@]}"; then
-              ok=1
-              break
-            fi
-            echo "Android debug APK build failed on attempt $attempt, retrying..." >&2
-            sleep 20
-          done
-          if [ "$ok" -ne 1 ]; then
-            exit 1
-          fi
-          debug_apk=$(find src-tauri/gen/android/app/build/outputs/apk -path '*/debug/*.apk' | head -n 1)
-          : "${debug_apk:?Missing debug APK}"
-          cp "$debug_apk" "$RUNNER_TEMP/multi-ai-debug.apk"
-      - name: Build release APK
-        if: env.APK_VARIANT == 'release'
-        env:
-          MULTI-AI_EDITION: official
-          MULTI-AI_SERVER_URL: ${{ secrets.MULTI-AI_SERVER_URL }}
-          MULTI-AI_PRO_PUBLIC_KEY_B64: ${{ secrets.MULTI-AI_PRO_PUBLIC_KEY_B64 }}
-          MAI_RELAY_URL: ${{ secrets.MAI_RELAY_URL }}
-        run: |
-          extra_args=()
-          if [ "${{ steps.pro_overlay.outputs.enabled }}" = "true" ]; then
-            extra_args+=(--features pro-plugins)
-            NDK_LLVM="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
-            export BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android="--sysroot=$NDK_LLVM/sysroot -target aarch64-linux-android24"
-            libclang_dir=""
-            for cand in "$NDK_LLVM/lib" /usr/lib/llvm-*/lib /usr/lib/x86_64-linux-gnu; do
-              if compgen -G "$cand/libclang.so*" >/dev/null; then
-                libclang_dir="$cand"
-                break
-              fi
-            done
-            if [ -z "$libclang_dir" ]; then
-              sudo apt-get update && sudo apt-get install -y libclang-dev
-              for cand in /usr/lib/llvm-*/lib /usr/lib/x86_64-linux-gnu; do
-                if compgen -G "$cand/libclang.so*" >/dev/null; then
-                  libclang_dir="$cand"
-                  break
-                fi
-              done
-            fi
-            if [ -n "$libclang_dir" ]; then
-              export LIBCLANG_PATH="$libclang_dir"
-            fi
-          fi
-          ok=0
-          for attempt in 1 2 3; do
-            if npm run tauri -- android build --apk --target aarch64 --ci "${extra_args[@]}"; then
+            if npm run tauri -- android build --apk --target aarch64 armv7 i686 x86_64 --ci "${extra_args[@]}"; then
               ok=1
               break
             fi
@@ -623,7 +791,6 @@ jobs:
             exit 1
           fi
       - name: Sign release APK
-        if: env.APK_VARIANT == 'release'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -631,42 +798,60 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           umask 077
-          : "${ANDROID_KEYSTORE_BASE64:?Missing release keystore}"
           keystore="$RUNNER_TEMP/android-release.keystore"
           aligned="$RUNNER_TEMP/multi-ai-aligned.apk"
           trap 'rm -f "$keystore" "$aligned"' EXIT
-          printf %s "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            printf %s "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+            ks_alias="${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS}"
+            ks_store_pass="${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
+            ks_key_pass="${ANDROID_KEY_PASSWORD:-$ks_store_pass}"
+          else
+            echo "No release keystore secrets configured; generating an installable self-signed keystore." >&2
+            ks_alias="multi-ai"
+            ks_store_pass="multi-ai-release"
+            ks_key_pass="$ks_store_pass"
+            keytool -genkeypair -v -keystore "$keystore" -storetype PKCS12 \
+              -alias "$ks_alias" -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$ks_store_pass" -keypass "$ks_key_pass" \
+              -dname "CN=Multi-AI, OU=Multi-AI, O=Multi-AI, L=Unknown, S=Unknown, C=CN"
+          fi
           unsigned=$(find src-tauri/gen/android/app/build/outputs/apk -path '*/release/*-unsigned.apk' | head -n 1)
+          if [ -z "$unsigned" ]; then
+            unsigned=$(find src-tauri/gen/android/app/build/outputs/apk -path '*/release/*.apk' | head -n 1)
+          fi
           : "${unsigned:?Missing unsigned APK}"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" -P 16 -f 4 "$unsigned" "$aligned"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" sign \
-            --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
-            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --ks "$keystore" --ks-key-alias "$ks_alias" \
+            --ks-pass "pass:$ks_store_pass" --key-pass "pass:$ks_key_pass" \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --out "$RUNNER_TEMP/multi-ai-release.apk" \
             "$aligned"
-      - name: Verify APK signature
+      - name: Verify APK signature and ABIs
         run: |
-          apk=$(find "$RUNNER_TEMP" -maxdepth 1 -name 'multi-ai-*.apk' | head -n 1)
+          apk="$RUNNER_TEMP/multi-ai-release.apk"
           : "${apk:?Missing built APK}"
-          if [ "$APK_VARIANT" = "release" ]; then
-            verify_out=$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --min-sdk-version 23 --verbose "$apk")
-            echo "$verify_out"
-            echo "$verify_out" | grep -q "Verified using v1 scheme (JAR signing): true"
-            echo "$verify_out" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
-            echo "$verify_out" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
-          else
-            "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose "$apk"
-          fi
+          verify_out=$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --min-sdk-version 23 --verbose "$apk")
+          echo "$verify_out"
+          echo "$verify_out" | grep -q "Verified using v1 scheme (JAR signing): true"
+          echo "$verify_out" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
+          echo "$verify_out" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
           python3 - "$apk" <<'PY'
           import struct, sys, zipfile
           apk = sys.argv[1]
+          required = {"arm64-v8a": 16384, "armeabi-v7a": 4096, "x86": 4096, "x86_64": 16384}
+          seen = set()
           with zipfile.ZipFile(apk) as zf:
               for info in zf.infolist():
-                  if not (info.filename.startswith("lib/arm64-v8a/") and info.filename.endswith(".so")):
+                  if not (info.filename.startswith("lib/") and info.filename.endswith(".so")):
                       continue
+                  abi = info.filename.split("/")[1]
+                  if abi not in required:
+                      continue
+                  seen.add(abi)
                   data = zf.read(info.filename)
                   e_phoff = struct.unpack_from("<Q", data, 32)[0]
                   e_phentsize, e_phnum = struct.unpack_from("<HH", data, 54)
@@ -676,30 +861,35 @@ jobs:
                       p_type, _, _, _, _, _, _, p_align = struct.unpack_from("<IIQQQQQQ", data, off)
                       if p_type == 1:
                           aligns.append(p_align)
-                  print(f"ELF {info.filename}: compress={info.compress_type} PT_LOAD aligns={aligns}")
-                  if not aligns or any(a < 16384 for a in aligns):
-                      raise SystemExit(f"16KB alignment check failed for {info.filename}: {aligns}")
+                  min_align = required[abi]
+                  print(f"ELF {info.filename}: compress={info.compress_type} PT_LOAD aligns={aligns} min={min_align}")
+                  if not aligns or any(a < min_align for a in aligns):
+                      raise SystemExit(f"alignment check failed for {info.filename}: {aligns}")
+          missing = set(required) - seen
+          if missing:
+              raise SystemExit(f"APK missing ABIs: {sorted(missing)}")
+          print("APK contains all required ABIs:", sorted(seen))
           PY
       - uses: actions/upload-artifact@v7
         with:
-          name: android-universal-${{ env.APK_VARIANT }}
-          path: ${{ runner.temp }}/multi-ai-*.apk
+          name: android-universal-release
+          path: ${{ runner.temp }}/multi-ai-release.apk
           if-no-files-found: error
 
   android-community:
-    name: Android (Community)
+    name: Android (Community, all ABIs)
     needs: [android]
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    timeout-minutes: 90
     env:
       NDK_VERSION: 28.2.13676358
       BUILD_TOOLS: 36.0.0
-      SINGBOX_ANDROID_ABIS: arm64-v8a
+      SINGBOX_ANDROID_ABIS: arm64-v8a,armeabi-v7a,x86,x86_64
       CARGO_PROFILE_RELEASE_OPT_LEVEL: z
       CARGO_PROFILE_RELEASE_LTO: thin
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
       CARGO_PROFILE_RELEASE_STRIP: "true"
-      APK_VARIANT: ${{ github.ref_type == 'tag' && 'release' || inputs.android_variant }}
+      APK_VARIANT: release
     steps:
       - uses: actions/checkout@v7
         with:
@@ -722,7 +912,7 @@ jobs:
           echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
@@ -799,34 +989,13 @@ jobs:
               )
           p.write_text(txt, encoding="utf-8")
           PY
-      - name: Build Community test APK
-        if: env.APK_VARIANT == 'debug'
+      - name: Build Community universal release APK (all 4 ABIs)
         env:
           MULTI-AI_EDITION: community
         run: |
           ok=0
           for attempt in 1 2 3; do
-            if npm run tauri -- android build --debug --apk --target aarch64 --ci; then
-              ok=1
-              break
-            fi
-            echo "Android Community debug APK build failed on attempt $attempt, retrying..." >&2
-            sleep 20
-          done
-          if [ "$ok" -ne 1 ]; then
-            exit 1
-          fi
-          debug_apk=$(find src-tauri/gen/android/app/build/outputs/apk -path '*/debug/*.apk' | head -n 1)
-          : "${debug_apk:?Missing debug APK}"
-          cp "$debug_apk" "$RUNNER_TEMP/multi-ai-community-debug.apk"
-      - name: Build Community release APK
-        if: env.APK_VARIANT == 'release'
-        env:
-          MULTI-AI_EDITION: community
-        run: |
-          ok=0
-          for attempt in 1 2 3; do
-            if npm run tauri -- android build --apk --target aarch64 --ci; then
+            if npm run tauri -- android build --apk --target aarch64 armv7 i686 x86_64 --ci; then
               ok=1
               break
             fi
@@ -837,7 +1006,6 @@ jobs:
             exit 1
           fi
       - name: Sign Community release APK
-        if: env.APK_VARIANT == 'release'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -845,42 +1013,60 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           umask 077
-          : "${ANDROID_KEYSTORE_BASE64:?Missing release keystore}"
           keystore="$RUNNER_TEMP/android-release.keystore"
           aligned="$RUNNER_TEMP/multi-ai-community-aligned.apk"
           trap 'rm -f "$keystore" "$aligned"' EXIT
-          printf %s "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            printf %s "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+            ks_alias="${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS}"
+            ks_store_pass="${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
+            ks_key_pass="${ANDROID_KEY_PASSWORD:-$ks_store_pass}"
+          else
+            echo "No release keystore secrets configured; generating an installable self-signed keystore." >&2
+            ks_alias="multi-ai"
+            ks_store_pass="multi-ai-community-release"
+            ks_key_pass="$ks_store_pass"
+            keytool -genkeypair -v -keystore "$keystore" -storetype PKCS12 \
+              -alias "$ks_alias" -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$ks_store_pass" -keypass "$ks_key_pass" \
+              -dname "CN=Multi-AI, OU=Multi-AI, O=Multi-AI, L=Unknown, S=Unknown, C=CN"
+          fi
           unsigned=$(find src-tauri/gen/android/app/build/outputs/apk -path '*/release/*-unsigned.apk' | head -n 1)
+          if [ -z "$unsigned" ]; then
+            unsigned=$(find src-tauri/gen/android/app/build/outputs/apk -path '*/release/*.apk' | head -n 1)
+          fi
           : "${unsigned:?Missing unsigned APK}"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" -P 16 -f 4 "$unsigned" "$aligned"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" sign \
-            --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
-            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --ks "$keystore" --ks-key-alias "$ks_alias" \
+            --ks-pass "pass:$ks_store_pass" --key-pass "pass:$ks_key_pass" \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --out "$RUNNER_TEMP/multi-ai-community-release.apk" \
             "$aligned"
-      - name: Verify Community APK signature
+      - name: Verify Community APK signature and ABIs
         run: |
-          apk=$(find "$RUNNER_TEMP" -maxdepth 1 -name 'multi-ai-community-*.apk' | head -n 1)
+          apk="$RUNNER_TEMP/multi-ai-community-release.apk"
           : "${apk:?Missing built Community APK}"
-          if [ "$APK_VARIANT" = "release" ]; then
-            verify_out=$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --min-sdk-version 23 --verbose "$apk")
-            echo "$verify_out"
-            echo "$verify_out" | grep -q "Verified using v1 scheme (JAR signing): true"
-            echo "$verify_out" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
-            echo "$verify_out" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
-          else
-            "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose "$apk"
-          fi
+          verify_out=$("$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --min-sdk-version 23 --verbose "$apk")
+          echo "$verify_out"
+          echo "$verify_out" | grep -q "Verified using v1 scheme (JAR signing): true"
+          echo "$verify_out" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
+          echo "$verify_out" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
           python3 - "$apk" <<'PY'
           import struct, sys, zipfile
           apk = sys.argv[1]
+          required = {"arm64-v8a": 16384, "armeabi-v7a": 4096, "x86": 4096, "x86_64": 16384}
+          seen = set()
           with zipfile.ZipFile(apk) as zf:
               for info in zf.infolist():
-                  if not (info.filename.startswith("lib/arm64-v8a/") and info.filename.endswith(".so")):
+                  if not (info.filename.startswith("lib/") and info.filename.endswith(".so")):
                       continue
+                  abi = info.filename.split("/")[1]
+                  if abi not in required:
+                      continue
+                  seen.add(abi)
                   data = zf.read(info.filename)
                   e_phoff = struct.unpack_from("<Q", data, 32)[0]
                   e_phentsize, e_phnum = struct.unpack_from("<HH", data, 54)
@@ -890,19 +1076,23 @@ jobs:
                       p_type, _, _, _, _, _, _, p_align = struct.unpack_from("<IIQQQQQQ", data, off)
                       if p_type == 1:
                           aligns.append(p_align)
-                  print(f"ELF {info.filename}: compress={info.compress_type} PT_LOAD aligns={aligns}")
-                  if not aligns or any(a < 16384 for a in aligns):
-                      raise SystemExit(f"16KB alignment check failed for {info.filename}: {aligns}")
+                  min_align = required[abi]
+                  print(f"ELF {info.filename}: compress={info.compress_type} PT_LOAD aligns={aligns} min={min_align}")
+                  if not aligns or any(a < min_align for a in aligns):
+                      raise SystemExit(f"alignment check failed for {info.filename}: {aligns}")
+          missing = set(required) - seen
+          if missing:
+              raise SystemExit(f"APK missing ABIs: {sorted(missing)}")
+          print("APK contains all required ABIs:", sorted(seen))
           PY
       - uses: actions/upload-artifact@v7
         with:
-          name: community-android-universal-${{ env.APK_VARIANT }}
-          path: ${{ runner.temp }}/multi-ai-community-*.apk
+          name: community-android-universal-release
+          path: ${{ runner.temp }}/multi-ai-community-release.apk
           if-no-files-found: error
 
   ios:
-    name: iOS (Unsigned IPA)
-    if: github.event_name != 'workflow_dispatch' || inputs.republish_community_run_id == ''
+    name: iOS (Unsigned IPA, arm64)
     runs-on: macos-15-intel
     timeout-minutes: 60
     env:
@@ -962,7 +1152,7 @@ jobs:
           cache-dependency-path: src-tauri/mobile-sing-box/go.sum
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios
+          targets: aarch64-apple-ios,x86_64-apple-ios,aarch64-apple-ios-sim
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
@@ -1002,7 +1192,7 @@ jobs:
   publish-pro:
     name: Publish Official Release
     needs: [desktop, android, ios]
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.android_variant == 'release')
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -1018,11 +1208,31 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: windows-x64-nsis
-          path: ${{ runner.temp }}/artifacts/windows
+          path: ${{ runner.temp }}/artifacts/windows-x64
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-x86-nsis
+          path: ${{ runner.temp }}/artifacts/windows-x86
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-arm64-nsis
+          path: ${{ runner.temp }}/artifacts/windows-arm64
       - uses: actions/download-artifact@v7
         with:
           name: linux-x64-bundles
-          path: ${{ runner.temp }}/artifacts/linux
+          path: ${{ runner.temp }}/artifacts/linux-x64
+      - uses: actions/download-artifact@v7
+        with:
+          name: linux-x86-bundles
+          path: ${{ runner.temp }}/artifacts/linux-x86
+      - uses: actions/download-artifact@v7
+        with:
+          name: linux-arm64-bundles
+          path: ${{ runner.temp }}/artifacts/linux-arm64
+      - uses: actions/download-artifact@v7
+        with:
+          name: linux-arm32-bundles
+          path: ${{ runner.temp }}/artifacts/linux-arm32
       - uses: actions/download-artifact@v7
         with:
           name: android-universal-release
@@ -1033,144 +1243,152 @@ jobs:
           path: ${{ runner.temp }}/artifacts/ios
       - name: Prepare official release assets and manifest
         run: |
-          pub_dir="$RUNNER_TEMP/publish"
-          mkdir -p "$pub_dir"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, shutil, subprocess, zipfile
+          temp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          pub = temp / "publish"
+          pub.mkdir(parents=True, exist_ok=True)
+          art = temp / "artifacts"
 
-          mac_tar=$(find "$RUNNER_TEMP/artifacts/macos" -name '*.app.tar.gz' -type f | head -n 1)
-          mac_dmg=$(find "$RUNNER_TEMP/artifacts/macos" -name '*.dmg' -type f | head -n 1)
-          win_exe=$(find "$RUNNER_TEMP/artifacts/windows" -name '*-setup.exe' -type f | head -n 1)
-          linux_deb=$(find "$RUNNER_TEMP/artifacts/linux" -name '*.deb' -type f | head -n 1)
-          linux_appimage=$(find "$RUNNER_TEMP/artifacts/linux" -name '*.AppImage' -type f | head -n 1)
-          android_apk=$(find "$RUNNER_TEMP/artifacts/android" -name '*-release.apk' -type f | head -n 1)
-          ios_ipa=$(find "$RUNNER_TEMP/artifacts/ios" -name '*.ipa' -type f | head -n 1)
+          def one(pattern):
+              found = sorted(art.glob(pattern))
+              if not found:
+                  raise SystemExit(f"Missing required artifact: {pattern}")
+              return found[0]
 
-          if [ -z "$mac_tar" ] || [ -z "$mac_dmg" ] || [ -z "$win_exe" ] || [ -z "$linux_deb" ] || [ -z "$linux_appimage" ] || [ -z "$android_apk" ] || [ -z "$ios_ipa" ]; then
-            echo "Missing required official build artifact(s)" >&2
-            exit 1
-          fi
+          mac_tar = one("macos/**/*.app.tar.gz")
+          mac_dmg = one("macos/**/*.dmg")
+          shutil.copy2(mac_tar, pub / "multi-ai-macos-universal.app.tar.gz")
+          shutil.copy2(mac_dmg, pub / "multi-ai-macos-universal.dmg")
 
-          cp "$mac_tar" "$pub_dir/multi-ai-macos-universal.app.tar.gz"
-          cp "$mac_dmg" "$pub_dir/multi-ai-macos-universal.dmg"
-          cp "$win_exe" "$pub_dir/multi-ai-windows-x64-setup.exe"
-          cp "$linux_deb" "$pub_dir/multi-ai-linux-x64.deb"
-          cp "$linux_appimage" "$pub_dir/multi-ai-linux-x64.AppImage"
-          cp "$android_apk" "$pub_dir/multi-ai-android-universal-release.apk"
-          cp "$ios_ipa" "$pub_dir/multi-ai-ios-unsigned.ipa"
+          for arch in ("x64", "x86", "arm64"):
+              shutil.copy2(one(f"windows-{arch}/**/*-setup.exe"), pub / f"multi-ai-windows-{arch}-setup.exe")
 
-          if [ ! -f browser-extension/manifest.json ]; then
-            echo "Missing browser-extension/manifest.json" >&2
-            exit 1
-          fi
-          zip -r "$pub_dir/multi-ai-browser-extension.zip" browser-extension \
-            -x '*.DS_Store' '*__MACOSX*' '*.map'
+          for arch in ("x64", "x86", "arm64", "arm32"):
+              base = art / f"linux-{arch}"
+              shutil.copy2(one(f"linux-{arch}/**/*.deb"), pub / f"multi-ai-linux-{arch}.deb")
+              shutil.copy2(one(f"linux-{arch}/**/*.AppImage"), pub / f"multi-ai-linux-{arch}.AppImage")
+              shutil.copy2(one(f"linux-{arch}/**/*.rpm"), pub / f"multi-ai-linux-{arch}.rpm")
 
-          cfg_version=$(jq -r '.version' src-tauri/tauri.conf.json)
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            tag="${GITHUB_REF_NAME}"
-            version=$(printf '%s' "$tag" | sed 's/^[vV]//')
-          else
-            version="$cfg_version"
-            tag="v${version}"
-          fi
-          ctag="${tag}-community"
+          shutil.copy2(one("android/**/*.apk"), pub / "multi-ai-android-universal-release.apk")
+          shutil.copy2(one("ios/**/*.ipa"), pub / "multi-ai-ios-unsigned.ipa")
 
-          mac_sha=$(sha256sum "$pub_dir/multi-ai-macos-universal.app.tar.gz" | awk '{print $1}')
-          mac_size=$(stat -c%s "$pub_dir/multi-ai-macos-universal.app.tar.gz")
-          win_sha=$(sha256sum "$pub_dir/multi-ai-windows-x64-setup.exe" | awk '{print $1}')
-          win_size=$(stat -c%s "$pub_dir/multi-ai-windows-x64-setup.exe")
-          linux_sha=$(sha256sum "$pub_dir/multi-ai-linux-x64.AppImage" | awk '{print $1}')
-          linux_size=$(stat -c%s "$pub_dir/multi-ai-linux-x64.AppImage")
-          apk_sha=$(sha256sum "$pub_dir/multi-ai-android-universal-release.apk" | awk '{print $1}')
-          apk_size=$(stat -c%s "$pub_dir/multi-ai-android-universal-release.apk")
-          ipa_sha=$(sha256sum "$pub_dir/multi-ai-ios-unsigned.ipa" | awk '{print $1}')
-          ipa_size=$(stat -c%s "$pub_dir/multi-ai-ios-unsigned.ipa")
+          if not pathlib.Path("browser-extension/manifest.json").exists():
+              raise SystemExit("Missing browser-extension/manifest.json")
+          ext_zip = pub / "multi-ai-browser-extension.zip"
+          with zipfile.ZipFile(ext_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+              for p in pathlib.Path("browser-extension").rglob("*"):
+                  if p.is_file() and ".DS_Store" not in p.parts and "__MACOSX" not in p.parts and p.suffix != ".map":
+                      zf.write(p, p.relative_to("."))
 
-          base_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
-          pub_date=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          prev_tag=$(git tag --sort=-creatordate | grep -vE '(-community$)' | grep -vxF "$tag" | head -n 1 || true)
-          if [ -n "$prev_tag" ]; then
-            notes=$(git log "${prev_tag}..HEAD" --pretty=format:"- %s" 2>/dev/null || true)
-          fi
-          if [ -z "${notes:-}" ]; then
-            notes=$(git log -n 10 --pretty=format:"- %s" 2>/dev/null || echo "Release ${tag}")
-          fi
+          cfg_version = json.loads(pathlib.Path("src-tauri/tauri.conf.json").read_text(encoding="utf-8"))["version"]
+          if os.environ.get("GITHUB_REF_TYPE") == "tag":
+              tag = os.environ["GITHUB_REF_NAME"]
+              version = tag[1:] if tag[:1].lower() == "v" else tag
+          else:
+              version = cfg_version
+              tag = f"v{version}"
 
-          jq -n \
-            --arg version "$version" \
-            --arg notes "$notes" \
-            --arg pub_date "$pub_date" \
-            --arg release_page_url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}" \
-            --arg min_supported_version "${{ vars.MULTI-AI_MIN_SUPPORTED_VERSION || '0.9.7' }}" \
-            --arg mac_url "${base_url}/multi-ai-macos-universal.app.tar.gz" \
-            --arg mac_sha "$mac_sha" \
-            --argjson mac_size "$mac_size" \
-            --arg win_url "${base_url}/multi-ai-windows-x64-setup.exe" \
-            --arg win_sha "$win_sha" \
-            --argjson win_size "$win_size" \
-            --arg linux_url "${base_url}/multi-ai-linux-x64.AppImage" \
-            --arg linux_sha "$linux_sha" \
-            --argjson linux_size "$linux_size" \
-            --arg apk_url "${base_url}/multi-ai-android-universal-release.apk" \
-            --arg apk_sha "$apk_sha" \
-            --argjson apk_size "$apk_size" \
-            --arg ipa_url "${base_url}/multi-ai-ios-unsigned.ipa" \
-            --arg ipa_sha "$ipa_sha" \
-            --argjson ipa_size "$ipa_size" \
-            '{
-              edition: "official",
-              version: $version,
-              notes: $notes,
-              pub_date: $pub_date,
-              release_page_url: $release_page_url,
-              min_supported_version: $min_supported_version,
-              platforms: {
-                macos: {
-                  url: $mac_url,
-                  sha256: $mac_sha,
-                  filename: "multi-ai-macos-universal.app.tar.gz",
-                  size: $mac_size
-                },
-                windows: {
-                  url: $win_url,
-                  sha256: $win_sha,
-                  filename: "multi-ai-windows-x64-setup.exe",
-                  size: $win_size
-                },
-                linux: {
-                  url: $linux_url,
-                  sha256: $linux_sha,
-                  filename: "multi-ai-linux-x64.AppImage",
-                  size: $linux_size
-                },
-                android: {
-                  url: $apk_url,
-                  sha256: $apk_sha,
-                  filename: "multi-ai-android-universal-release.apk",
-                  size: $apk_size
-                },
-                ios: {
-                  url: $ipa_url,
-                  sha256: $ipa_sha,
-                  filename: "multi-ai-ios-unsigned.ipa",
-                  size: $ipa_size
-                }
+          base_url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}"
+
+          def asset(name):
+              path = pub / name
+              data = path.read_bytes()
+              return {
+                  "url": f"{base_url}/{name}",
+                  "sha256": hashlib.sha256(data).hexdigest(),
+                  "filename": name,
+                  "size": len(data),
               }
-            }' > "$pub_dir/latest.json"
 
-          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
-          {
-            echo "# Source commit: ${GITHUB_SHA}"
-            (cd "$pub_dir" && sha256sum multi-ai-* latest.json)
-          } > "$pub_dir/SHA256SUMS.txt"
-          {
-            printf '%s\n' "$notes"
-            echo ""
-            echo "## 版本说明与可验证性"
-            echo "- **源码提交**：\`${GITHUB_SHA}\`"
-            echo "- **官方版（本页面 \`multi-ai-*\`）**：包含官方私有扩展（Pro 功能）与官方服务地址配置；匿名使用统计默认开启（可在设置中随时关闭，使用每日轮换匿名 ID，不携带云账号 Token）。"
-            echo "- **社区版（独立发布页）**：为避免客户端误更新覆盖，纯开源社区版安装包将单独发布至 [多AI协同社区版 ${ctag}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${ctag})。"
-            echo "- **校验文件**：\`SHA256SUMS.txt\`；网络请求与隐私清单见仓库 \`PRIVACY.md\`。"
-          } > "$pub_dir/release-notes.txt"
+          mac = asset("multi-ai-macos-universal.app.tar.gz")
+          win = {a: asset(f"multi-ai-windows-{a}-setup.exe") for a in ("x64", "x86", "arm64")}
+          lin = {
+              a: {
+                  "appimage": asset(f"multi-ai-linux-{a}.AppImage"),
+                  "deb": asset(f"multi-ai-linux-{a}.deb"),
+                  "rpm": asset(f"multi-ai-linux-{a}.rpm"),
+              }
+              for a in ("x64", "x86", "arm64", "arm32")
+          }
+          android = asset("multi-ai-android-universal-release.apk")
+          ios = asset("multi-ai-ios-unsigned.ipa")
+
+          platforms = {
+              "macos": mac,
+              "macos-universal": mac,
+              "windows": win["x64"],
+              "windows-x64": win["x64"],
+              "windows-x86": win["x86"],
+              "windows-arm64": win["arm64"],
+              "linux": lin["x64"]["appimage"],
+              "android": android,
+              "android-universal": android,
+              "ios": ios,
+              "ios-arm64": ios,
+          }
+          for a, files in lin.items():
+              platforms[f"linux-{a}"] = files["appimage"]
+              platforms[f"linux-{a}-deb"] = files["deb"]
+              platforms[f"linux-{a}-rpm"] = files["rpm"]
+
+          pub_date = subprocess.check_output(["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"], text=True).strip()
+          try:
+              prev = subprocess.check_output(
+                  ["bash", "-lc", "git tag --sort=-creatordate | grep -vE '(-community$)' | grep -vxF \"$TAG\" | head -n 1 || true"],
+                  text=True,
+                  env={**os.environ, "TAG": tag},
+              ).strip()
+          except Exception:
+              prev = ""
+          if prev:
+              notes = subprocess.check_output(["git", "log", f"{prev}..HEAD", "--pretty=format:- %s"], text=True)
+          else:
+              notes = ""
+          if not notes.strip():
+              notes = subprocess.check_output(["git", "log", "-n", "10", "--pretty=format:- %s"], text=True)
+
+          manifest = {
+              "edition": "official",
+              "version": version,
+              "notes": notes,
+              "pub_date": pub_date,
+              "release_page_url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/{tag}",
+              "min_supported_version": os.environ.get("MIN_SUPPORTED_VERSION", "0.0.1"),
+              "platforms": platforms,
+          }
+          (pub / "latest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+          with (pub / "SHA256SUMS.txt").open("w", encoding="utf-8") as fh:
+              fh.write(f"# Source commit: {os.environ['GITHUB_SHA']}\n")
+              for p in sorted(pub.iterdir()):
+                  if p.name.startswith("multi-ai-") or p.name == "latest.json":
+                      digest = hashlib.sha256(p.read_bytes()).hexdigest()
+                      fh.write(f"{digest}  {p.name}\n")
+
+          ctag = f"{tag}-community"
+          release_notes = f"""# 多AI协同 {tag}
+
+          {notes}
+
+          ## 版本说明与可验证性
+          - **源码提交**：`{os.environ['GITHUB_SHA']}`
+          - **官方版（本页面 `multi-ai-*`）**：包含官方私有扩展（Pro 功能）与官方服务地址配置；匿名使用统计默认开启（可在设置中随时关闭，使用每日轮换匿名 ID，不携带云账号 Token）。
+          - **支持平台与架构**：
+            - macOS：universal（x86_64 + arm64）
+            - Windows：x64、x86、ARM64
+            - Linux：x64、x86、ARM64、ARM32（deb / rpm / AppImage）
+            - Android：arm64-v8a、armeabi-v7a、x86、x86_64（universal APK）
+            - iOS：arm64（unsigned IPA，可自签名安装）
+          - **社区版（独立发布页）**：为避免客户端误更新覆盖，纯开源社区版安装包将单独发布至 [多AI协同社区版 {ctag}](https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/{ctag})。
+          - **校验文件**：`SHA256SUMS.txt`；网络请求与隐私清单见仓库 `PRIVACY.md`。
+          """
+          (pub / "release-notes.txt").write_text(release_notes, encoding="utf-8")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
+              fh.write(f"RELEASE_TAG={tag}\n")
+          PY
+        env:
+          MIN_SUPPORTED_VERSION: ${{ vars.MULTI-AI_MIN_SUPPORTED_VERSION || '0.0.1' }}
       - name: Create or update official GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1180,8 +1398,20 @@ jobs:
             "$pub_dir/multi-ai-macos-universal.app.tar.gz"
             "$pub_dir/multi-ai-macos-universal.dmg"
             "$pub_dir/multi-ai-windows-x64-setup.exe"
+            "$pub_dir/multi-ai-windows-x86-setup.exe"
+            "$pub_dir/multi-ai-windows-arm64-setup.exe"
             "$pub_dir/multi-ai-linux-x64.deb"
             "$pub_dir/multi-ai-linux-x64.AppImage"
+            "$pub_dir/multi-ai-linux-x64.rpm"
+            "$pub_dir/multi-ai-linux-x86.deb"
+            "$pub_dir/multi-ai-linux-x86.AppImage"
+            "$pub_dir/multi-ai-linux-x86.rpm"
+            "$pub_dir/multi-ai-linux-arm64.deb"
+            "$pub_dir/multi-ai-linux-arm64.AppImage"
+            "$pub_dir/multi-ai-linux-arm64.rpm"
+            "$pub_dir/multi-ai-linux-arm32.deb"
+            "$pub_dir/multi-ai-linux-arm32.AppImage"
+            "$pub_dir/multi-ai-linux-arm32.rpm"
             "$pub_dir/multi-ai-android-universal-release.apk"
             "$pub_dir/multi-ai-ios-unsigned.ipa"
             "$pub_dir/multi-ai-browser-extension.zip"
@@ -1192,12 +1422,7 @@ jobs:
             gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
             gh release edit "$RELEASE_TAG" --title "多AI协同 $RELEASE_TAG" --notes-file "$pub_dir/release-notes.txt" --latest
           else
-            extra_args=()
-            if [ "${{ github.ref_type }}" != "tag" ]; then
-              extra_args+=(--target "$GITHUB_SHA")
-            fi
             gh release create "$RELEASE_TAG" "${files[@]}" \
-              "${extra_args[@]}" \
               --latest \
               --title "多AI协同 $RELEASE_TAG" \
               --notes-file "$pub_dir/release-notes.txt"
@@ -1206,7 +1431,7 @@ jobs:
   publish-community:
     name: Publish Community Release
     needs: [desktop-community, android-community, publish-pro]
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.android_variant == 'release')
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -1222,134 +1447,158 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: community-windows-x64-nsis
-          path: ${{ runner.temp }}/artifacts/community-windows
+          path: ${{ runner.temp }}/artifacts/community-windows-x64
+      - uses: actions/download-artifact@v7
+        with:
+          name: community-windows-x86-nsis
+          path: ${{ runner.temp }}/artifacts/community-windows-x86
+      - uses: actions/download-artifact@v7
+        with:
+          name: community-windows-arm64-nsis
+          path: ${{ runner.temp }}/artifacts/community-windows-arm64
       - uses: actions/download-artifact@v7
         with:
           name: community-linux-x64-bundles
-          path: ${{ runner.temp }}/artifacts/community-linux
+          path: ${{ runner.temp }}/artifacts/community-linux-x64
+      - uses: actions/download-artifact@v7
+        with:
+          name: community-linux-x86-bundles
+          path: ${{ runner.temp }}/artifacts/community-linux-x86
+      - uses: actions/download-artifact@v7
+        with:
+          name: community-linux-arm64-bundles
+          path: ${{ runner.temp }}/artifacts/community-linux-arm64
+      - uses: actions/download-artifact@v7
+        with:
+          name: community-linux-arm32-bundles
+          path: ${{ runner.temp }}/artifacts/community-linux-arm32
       - uses: actions/download-artifact@v7
         with:
           name: community-android-universal-release
           path: ${{ runner.temp }}/artifacts/community-android
       - name: Prepare community release assets and manifest
         run: |
-          cpub_dir="$RUNNER_TEMP/publish-community"
-          mkdir -p "$cpub_dir"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, shutil, subprocess
+          temp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          pub = temp / "publish-community"
+          pub.mkdir(parents=True, exist_ok=True)
+          art = temp / "artifacts"
 
-          cmac_tar=$(find "$RUNNER_TEMP/artifacts/community-macos" -name '*.app.tar.gz' -type f | head -n 1)
-          cmac_dmg=$(find "$RUNNER_TEMP/artifacts/community-macos" -name '*.dmg' -type f | head -n 1)
-          cwin_exe=$(find "$RUNNER_TEMP/artifacts/community-windows" -name '*-setup.exe' -type f | head -n 1)
-          clinux_deb=$(find "$RUNNER_TEMP/artifacts/community-linux" -name '*.deb' -type f | head -n 1)
-          clinux_appimage=$(find "$RUNNER_TEMP/artifacts/community-linux" -name '*.AppImage' -type f | head -n 1)
-          candroid_apk=$(find "$RUNNER_TEMP/artifacts/community-android" -name '*-release.apk' -type f | head -n 1)
+          def one(pattern):
+              found = sorted(art.glob(pattern))
+              if not found:
+                  raise SystemExit(f"Missing required artifact: {pattern}")
+              return found[0]
 
-          if [ -z "$cmac_tar" ] || [ -z "$cmac_dmg" ] || [ -z "$cwin_exe" ] || [ -z "$clinux_deb" ] || [ -z "$clinux_appimage" ] || [ -z "$candroid_apk" ]; then
-            echo "Missing required community build artifact(s)" >&2
-            exit 1
-          fi
+          shutil.copy2(one("community-macos/**/*.app.tar.gz"), pub / "community-macos-universal.app.tar.gz")
+          shutil.copy2(one("community-macos/**/*.dmg"), pub / "community-macos-universal.dmg")
+          for arch in ("x64", "x86", "arm64"):
+              shutil.copy2(one(f"community-windows-{arch}/**/*-setup.exe"), pub / f"community-windows-{arch}-setup.exe")
+          for arch in ("x64", "x86", "arm64", "arm32"):
+              shutil.copy2(one(f"community-linux-{arch}/**/*.deb"), pub / f"community-linux-{arch}.deb")
+              shutil.copy2(one(f"community-linux-{arch}/**/*.AppImage"), pub / f"community-linux-{arch}.AppImage")
+              shutil.copy2(one(f"community-linux-{arch}/**/*.rpm"), pub / f"community-linux-{arch}.rpm")
+          shutil.copy2(one("community-android/**/*.apk"), pub / "community-android-universal-release.apk")
 
-          cp "$cmac_tar" "$cpub_dir/community-macos-universal.app.tar.gz"
-          cp "$cmac_dmg" "$cpub_dir/community-macos-universal.dmg"
-          cp "$cwin_exe" "$cpub_dir/community-windows-x64-setup.exe"
-          cp "$clinux_deb" "$cpub_dir/community-linux-x64.deb"
-          cp "$clinux_appimage" "$cpub_dir/community-linux-x64.AppImage"
-          cp "$candroid_apk" "$cpub_dir/community-android-universal-release.apk"
+          cfg_version = json.loads(pathlib.Path("src-tauri/tauri.conf.json").read_text(encoding="utf-8"))["version"]
+          if os.environ.get("GITHUB_REF_TYPE") == "tag":
+              tag = os.environ["GITHUB_REF_NAME"]
+              version = tag[1:] if tag[:1].lower() == "v" else tag
+          else:
+              version = cfg_version
+              tag = f"v{version}"
+          ctag = f"{tag}-community"
+          base_url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{ctag}"
 
-          cfg_version=$(jq -r '.version' src-tauri/tauri.conf.json)
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            tag="${GITHUB_REF_NAME}"
-            version=$(printf '%s' "$tag" | sed 's/^[vV]//')
-          else
-            version="$cfg_version"
-            tag="v${version}"
-          fi
-          ctag="${tag}-community"
-
-          cmac_sha=$(sha256sum "$cpub_dir/community-macos-universal.app.tar.gz" | awk '{print $1}')
-          cmac_size=$(stat -c%s "$cpub_dir/community-macos-universal.app.tar.gz")
-          cwin_sha=$(sha256sum "$cpub_dir/community-windows-x64-setup.exe" | awk '{print $1}')
-          cwin_size=$(stat -c%s "$cpub_dir/community-windows-x64-setup.exe")
-          clinux_sha=$(sha256sum "$cpub_dir/community-linux-x64.AppImage" | awk '{print $1}')
-          clinux_size=$(stat -c%s "$cpub_dir/community-linux-x64.AppImage")
-          capk_sha=$(sha256sum "$cpub_dir/community-android-universal-release.apk" | awk '{print $1}')
-          capk_size=$(stat -c%s "$cpub_dir/community-android-universal-release.apk")
-
-          cbase_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${ctag}"
-          pub_date=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          prev_tag=$(git tag --sort=-creatordate | grep -vE '(-community$)' | grep -vxF "$tag" | head -n 1 || true)
-          if [ -n "$prev_tag" ]; then
-            notes=$(git log "${prev_tag}..HEAD" --pretty=format:"- %s" 2>/dev/null || true)
-          fi
-          if [ -z "${notes:-}" ]; then
-            notes=$(git log -n 10 --pretty=format:"- %s" 2>/dev/null || echo "Release ${tag}")
-          fi
-
-          jq -n \
-            --arg version "$version" \
-            --arg notes "$notes" \
-            --arg pub_date "$pub_date" \
-            --arg release_page_url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${ctag}" \
-            --arg mac_url "${cbase_url}/community-macos-universal.app.tar.gz" \
-            --arg mac_sha "$cmac_sha" \
-            --argjson mac_size "$cmac_size" \
-            --arg win_url "${cbase_url}/community-windows-x64-setup.exe" \
-            --arg win_sha "$cwin_sha" \
-            --argjson win_size "$cwin_size" \
-            --arg linux_url "${cbase_url}/community-linux-x64.AppImage" \
-            --arg linux_sha "$clinux_sha" \
-            --argjson linux_size "$clinux_size" \
-            --arg apk_url "${cbase_url}/community-android-universal-release.apk" \
-            --arg apk_sha "$capk_sha" \
-            --argjson apk_size "$capk_size" \
-            '{
-              edition: "community",
-              version: $version,
-              notes: $notes,
-              pub_date: $pub_date,
-              release_page_url: $release_page_url,
-              platforms: {
-                macos: {
-                  url: $mac_url,
-                  sha256: $mac_sha,
-                  filename: "community-macos-universal.app.tar.gz",
-                  size: $mac_size
-                },
-                windows: {
-                  url: $win_url,
-                  sha256: $win_sha,
-                  filename: "community-windows-x64-setup.exe",
-                  size: $win_size
-                },
-                linux: {
-                  url: $linux_url,
-                  sha256: $linux_sha,
-                  filename: "community-linux-x64.AppImage",
-                  size: $linux_size
-                },
-                android: {
-                  url: $apk_url,
-                  sha256: $apk_sha,
-                  filename: "community-android-universal-release.apk",
-                  size: $apk_size
-                }
+          def asset(name):
+              path = pub / name
+              data = path.read_bytes()
+              return {
+                  "url": f"{base_url}/{name}",
+                  "sha256": hashlib.sha256(data).hexdigest(),
+                  "filename": name,
+                  "size": len(data),
               }
-            }' > "$cpub_dir/latest-community.json"
 
-          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
-          echo "COMMUNITY_RELEASE_TAG=$ctag" >> "$GITHUB_ENV"
-          {
-            echo "# Source commit: ${GITHUB_SHA}"
-            (cd "$cpub_dir" && sha256sum community-* latest-community.json)
-          } > "$cpub_dir/SHA256SUMS-community.txt"
-          {
-            printf '%s\n' "$notes"
-            echo ""
-            echo "## 多AI协同社区版（纯开源构建）"
-            echo "- **源码提交**：\`${GITHUB_SHA}\`"
-            echo "- 仅由公开仓库源码构建，**不注入**任何私有扩展，**不配置**官方服务地址（无官方遥测、无官方热更、无公告/赞助商接口）。"
-            echo "- 官方版请前往 [多AI协同 ${tag}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}) 下载。"
-            echo "- **校验文件**：\`SHA256SUMS-community.txt\`；网络请求与隐私清单见仓库 \`PRIVACY.md\`。"
-          } > "$cpub_dir/release-notes-community.txt"
+          mac = asset("community-macos-universal.app.tar.gz")
+          win = {a: asset(f"community-windows-{a}-setup.exe") for a in ("x64", "x86", "arm64")}
+          lin = {
+              a: {
+                  "appimage": asset(f"community-linux-{a}.AppImage"),
+                  "deb": asset(f"community-linux-{a}.deb"),
+                  "rpm": asset(f"community-linux-{a}.rpm"),
+              }
+              for a in ("x64", "x86", "arm64", "arm32")
+          }
+          android = asset("community-android-universal-release.apk")
+
+          platforms = {
+              "macos": mac,
+              "macos-universal": mac,
+              "windows": win["x64"],
+              "windows-x64": win["x64"],
+              "windows-x86": win["x86"],
+              "windows-arm64": win["arm64"],
+              "linux": lin["x64"]["appimage"],
+              "android": android,
+              "android-universal": android,
+          }
+          for a, files in lin.items():
+              platforms[f"linux-{a}"] = files["appimage"]
+              platforms[f"linux-{a}-deb"] = files["deb"]
+              platforms[f"linux-{a}-rpm"] = files["rpm"]
+
+          pub_date = subprocess.check_output(["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"], text=True).strip()
+          try:
+              prev = subprocess.check_output(
+                  ["bash", "-lc", "git tag --sort=-creatordate | grep -vE '(-community$)' | grep -vxF \"$TAG\" | head -n 1 || true"],
+                  text=True,
+                  env={**os.environ, "TAG": tag},
+              ).strip()
+          except Exception:
+              prev = ""
+          if prev:
+              notes = subprocess.check_output(["git", "log", f"{prev}..HEAD", "--pretty=format:- %s"], text=True)
+          else:
+              notes = ""
+          if not notes.strip():
+              notes = subprocess.check_output(["git", "log", "-n", "10", "--pretty=format:- %s"], text=True)
+
+          manifest = {
+              "edition": "community",
+              "version": version,
+              "notes": notes,
+              "pub_date": pub_date,
+              "release_page_url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/{ctag}",
+              "platforms": platforms,
+          }
+          (pub / "latest-community.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          with (pub / "SHA256SUMS-community.txt").open("w", encoding="utf-8") as fh:
+              fh.write(f"# Source commit: {os.environ['GITHUB_SHA']}\n")
+              for p in sorted(pub.iterdir()):
+                  if p.name.startswith("community-") or p.name == "latest-community.json":
+                      fh.write(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n")
+
+          release_notes = f"""# 多AI协同社区版 {tag}
+
+          {notes}
+
+          ## 多AI协同社区版（纯开源构建）
+          - **源码提交**：`{os.environ['GITHUB_SHA']}`
+          - 仅由公开仓库源码构建，**不注入**任何私有扩展，**不配置**官方服务地址（无官方遥测、无官方热更、无公告/赞助商接口）。
+          - **支持平台与架构**：
+            - macOS：universal（x86_64 + arm64）
+            - Windows：x64、x86、ARM64
+            - Linux：x64、x86、ARM64、ARM32（deb / rpm / AppImage）
+            - Android：arm64-v8a、armeabi-v7a、x86、x86_64（universal APK，已签名可安装）
+          - 官方版请前往 [多AI协同 {tag}](https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/{tag}) 下载。
+          - **校验文件**：`SHA256SUMS-community.txt`；网络请求与隐私清单见仓库 `PRIVACY.md`。
+          """
+          (pub / "release-notes-community.txt").write_text(release_notes, encoding="utf-8")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
+              fh.write(f"RELEASE_TAG={tag}\nCOMMUNITY_RELEASE_TAG={ctag}\n")
+          PY
       - name: Create or update community GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1359,194 +1608,20 @@ jobs:
             "$cpub_dir/community-macos-universal.app.tar.gz"
             "$cpub_dir/community-macos-universal.dmg"
             "$cpub_dir/community-windows-x64-setup.exe"
+            "$cpub_dir/community-windows-x86-setup.exe"
+            "$cpub_dir/community-windows-arm64-setup.exe"
             "$cpub_dir/community-linux-x64.deb"
             "$cpub_dir/community-linux-x64.AppImage"
-            "$cpub_dir/community-android-universal-release.apk"
-            "$cpub_dir/latest-community.json"
-            "$cpub_dir/SHA256SUMS-community.txt"
-          )
-          if gh release view "$COMMUNITY_RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$COMMUNITY_RELEASE_TAG" "${cfiles[@]}" --clobber
-            gh release edit "$COMMUNITY_RELEASE_TAG" --title "多AI协同社区版 $RELEASE_TAG" --notes-file "$cpub_dir/release-notes-community.txt" --latest=false
-          else
-            gh release create "$COMMUNITY_RELEASE_TAG" "${cfiles[@]}" \
-              --target "$GITHUB_SHA" \
-              --latest=false \
-              --title "多AI协同社区版 $RELEASE_TAG" \
-              --notes-file "$cpub_dir/release-notes-community.txt"
-          fi
-          gh release upload "$RELEASE_TAG" "$cpub_dir/latest-community.json" --clobber
-
-  republish-community:
-    name: Republish Community Release
-    if: github.event_name == 'workflow_dispatch' && inputs.republish_community_run_id != ''
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/download-artifact@v7
-        with:
-          name: community-macos-universal-dmg
-          path: ${{ runner.temp }}/artifacts/community-macos
-          run-id: ${{ inputs.republish_community_run_id }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v7
-        with:
-          name: community-windows-x64-nsis
-          path: ${{ runner.temp }}/artifacts/community-windows
-          run-id: ${{ inputs.republish_community_run_id }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v7
-        with:
-          name: community-linux-x64-bundles
-          path: ${{ runner.temp }}/artifacts/community-linux
-          run-id: ${{ inputs.republish_community_run_id }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v7
-        with:
-          name: community-android-universal-release
-          path: ${{ runner.temp }}/artifacts/community-android
-          run-id: ${{ inputs.republish_community_run_id }}
-          github-token: ${{ github.token }}
-      - name: Prepare community release assets and manifest
-        env:
-          INPUT_TAG: ${{ inputs.republish_tag }}
-        run: |
-          cpub_dir="$RUNNER_TEMP/publish-community"
-          mkdir -p "$cpub_dir"
-
-          cmac_tar=$(find "$RUNNER_TEMP/artifacts/community-macos" -name '*.app.tar.gz' -type f | head -n 1)
-          cmac_dmg=$(find "$RUNNER_TEMP/artifacts/community-macos" -name '*.dmg' -type f | head -n 1)
-          cwin_exe=$(find "$RUNNER_TEMP/artifacts/community-windows" -name '*-setup.exe' -type f | head -n 1)
-          clinux_deb=$(find "$RUNNER_TEMP/artifacts/community-linux" -name '*.deb' -type f | head -n 1)
-          clinux_appimage=$(find "$RUNNER_TEMP/artifacts/community-linux" -name '*.AppImage' -type f | head -n 1)
-          candroid_apk=$(find "$RUNNER_TEMP/artifacts/community-android" -name '*-release.apk' -type f | head -n 1)
-
-          if [ -z "$cmac_tar" ] || [ -z "$cmac_dmg" ] || [ -z "$cwin_exe" ] || [ -z "$clinux_deb" ] || [ -z "$clinux_appimage" ] || [ -z "$candroid_apk" ]; then
-            echo "Missing required community build artifact(s)" >&2
-            exit 1
-          fi
-
-          cp "$cmac_tar" "$cpub_dir/community-macos-universal.app.tar.gz"
-          cp "$cmac_dmg" "$cpub_dir/community-macos-universal.dmg"
-          cp "$cwin_exe" "$cpub_dir/community-windows-x64-setup.exe"
-          cp "$clinux_deb" "$cpub_dir/community-linux-x64.deb"
-          cp "$clinux_appimage" "$cpub_dir/community-linux-x64.AppImage"
-          cp "$candroid_apk" "$cpub_dir/community-android-universal-release.apk"
-
-          cfg_version=$(jq -r '.version' src-tauri/tauri.conf.json)
-          if [ -n "$INPUT_TAG" ]; then
-            tag="$INPUT_TAG"
-            version=$(printf '%s' "$tag" | sed 's/^[vV]//')
-          else
-            version="$cfg_version"
-            tag="v${version}"
-          fi
-          ctag="${tag}-community"
-          src_sha=$(git rev-parse "${tag}^{commit}" 2>/dev/null || printf '%s' "$GITHUB_SHA")
-
-          cmac_sha=$(sha256sum "$cpub_dir/community-macos-universal.app.tar.gz" | awk '{print $1}')
-          cmac_size=$(stat -c%s "$cpub_dir/community-macos-universal.app.tar.gz")
-          cwin_sha=$(sha256sum "$cpub_dir/community-windows-x64-setup.exe" | awk '{print $1}')
-          cwin_size=$(stat -c%s "$cpub_dir/community-windows-x64-setup.exe")
-          clinux_sha=$(sha256sum "$cpub_dir/community-linux-x64.AppImage" | awk '{print $1}')
-          clinux_size=$(stat -c%s "$cpub_dir/community-linux-x64.AppImage")
-          capk_sha=$(sha256sum "$cpub_dir/community-android-universal-release.apk" | awk '{print $1}')
-          capk_size=$(stat -c%s "$cpub_dir/community-android-universal-release.apk")
-
-          cbase_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${ctag}"
-          pub_date=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          prev_tag=$(git tag --sort=-creatordate | grep -vE '(-community$)' | grep -vxF "$tag" | head -n 1 || true)
-          if [ -n "$prev_tag" ]; then
-            notes=$(git log "${prev_tag}..${src_sha}" --pretty=format:"- %s" 2>/dev/null || true)
-          fi
-          if [ -z "${notes:-}" ]; then
-            notes=$(git log -n 10 "${src_sha}" --pretty=format:"- %s" 2>/dev/null || echo "Release ${tag}")
-          fi
-
-          jq -n \
-            --arg version "$version" \
-            --arg notes "$notes" \
-            --arg pub_date "$pub_date" \
-            --arg release_page_url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${ctag}" \
-            --arg mac_url "${cbase_url}/community-macos-universal.app.tar.gz" \
-            --arg mac_sha "$cmac_sha" \
-            --argjson mac_size "$cmac_size" \
-            --arg win_url "${cbase_url}/community-windows-x64-setup.exe" \
-            --arg win_sha "$cwin_sha" \
-            --argjson win_size "$cwin_size" \
-            --arg linux_url "${cbase_url}/community-linux-x64.AppImage" \
-            --arg linux_sha "$clinux_sha" \
-            --argjson linux_size "$clinux_size" \
-            --arg apk_url "${cbase_url}/community-android-universal-release.apk" \
-            --arg apk_sha "$capk_sha" \
-            --argjson apk_size "$capk_size" \
-            '{
-              edition: "community",
-              version: $version,
-              notes: $notes,
-              pub_date: $pub_date,
-              release_page_url: $release_page_url,
-              platforms: {
-                macos: {
-                  url: $mac_url,
-                  sha256: $mac_sha,
-                  filename: "community-macos-universal.app.tar.gz",
-                  size: $mac_size
-                },
-                windows: {
-                  url: $win_url,
-                  sha256: $win_sha,
-                  filename: "community-windows-x64-setup.exe",
-                  size: $win_size
-                },
-                linux: {
-                  url: $linux_url,
-                  sha256: $linux_sha,
-                  filename: "community-linux-x64.AppImage",
-                  size: $linux_size
-                },
-                android: {
-                  url: $apk_url,
-                  sha256: $apk_sha,
-                  filename: "community-android-universal-release.apk",
-                  size: $apk_size
-                }
-              }
-            }' > "$cpub_dir/latest-community.json"
-
-          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
-          echo "COMMUNITY_RELEASE_TAG=$ctag" >> "$GITHUB_ENV"
-          echo "SOURCE_SHA=$src_sha" >> "$GITHUB_ENV"
-          {
-            echo "# Source commit: ${src_sha}"
-            (cd "$cpub_dir" && sha256sum community-* latest-community.json)
-          } > "$cpub_dir/SHA256SUMS-community.txt"
-          {
-            printf '%s\n' "$notes"
-            echo ""
-            echo "## 多AI协同社区版（纯开源构建）"
-            echo "- **源码提交**：\`${src_sha}\`"
-            echo "- 仅由公开仓库源码构建，**不注入**任何私有扩展，**不配置**官方服务地址（无官方遥测、无官方热更、无公告/赞助商接口）。"
-            echo "- 官方版请前往 [多AI协同 ${tag}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}) 下载。"
-            echo "- **校验文件**：\`SHA256SUMS-community.txt\`；网络请求与隐私清单见仓库 \`PRIVACY.md\`。"
-          } > "$cpub_dir/release-notes-community.txt"
-      - name: Create or update community GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cpub_dir="$RUNNER_TEMP/publish-community"
-          cfiles=(
-            "$cpub_dir/community-macos-universal.app.tar.gz"
-            "$cpub_dir/community-macos-universal.dmg"
-            "$cpub_dir/community-windows-x64-setup.exe"
-            "$cpub_dir/community-linux-x64.deb"
-            "$cpub_dir/community-linux-x64.AppImage"
+            "$cpub_dir/community-linux-x64.rpm"
+            "$cpub_dir/community-linux-x86.deb"
+            "$cpub_dir/community-linux-x86.AppImage"
+            "$cpub_dir/community-linux-x86.rpm"
+            "$cpub_dir/community-linux-arm64.deb"
+            "$cpub_dir/community-linux-arm64.AppImage"
+            "$cpub_dir/community-linux-arm64.rpm"
+            "$cpub_dir/community-linux-arm32.deb"
+            "$cpub_dir/community-linux-arm32.AppImage"
+            "$cpub_dir/community-linux-arm32.rpm"
             "$cpub_dir/community-android-universal-release.apk"
             "$cpub_dir/latest-community.json"
             "$cpub_dir/SHA256SUMS-community.txt"

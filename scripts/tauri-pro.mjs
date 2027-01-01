@@ -31,12 +31,15 @@ function hostTargetTriple() {
     return process.arch === "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin";
   }
   if (process.platform === "win32") {
-    return process.arch === "arm64" ? "aarch64-pc-windows-msvc" : "x86_64-pc-windows-msvc";
+    if (process.arch === "arm64") return "aarch64-pc-windows-msvc";
+    if (process.arch === "ia32") return "i686-pc-windows-msvc";
+    return "x86_64-pc-windows-msvc";
   }
   if (process.platform === "linux") {
-    return process.arch === "arm64"
-      ? "aarch64-unknown-linux-gnu"
-      : "x86_64-unknown-linux-gnu";
+    if (process.arch === "arm64") return "aarch64-unknown-linux-gnu";
+    if (process.arch === "arm") return "armv7-unknown-linux-gnueabihf";
+    if (process.arch === "ia32") return "i686-unknown-linux-gnu";
+    return "x86_64-unknown-linux-gnu";
   }
   return "";
 }
@@ -108,8 +111,12 @@ function ensureSidecars(proRoot, targets, rebuildBridge, skipBridge, strictBridg
       "aarch64-apple-darwin",
       "x86_64-apple-darwin",
       "x86_64-pc-windows-msvc",
+      "i686-pc-windows-msvc",
+      "aarch64-pc-windows-msvc",
       "x86_64-unknown-linux-gnu",
+      "i686-unknown-linux-gnu",
       "aarch64-unknown-linux-gnu",
+      "armv7-unknown-linux-gnueabihf",
     ].includes(t)
   );
   if (supportedTargets.length === 0) return false;
@@ -283,7 +290,7 @@ function main() {
   const tauriArgs = ensureConfigArg(passthrough, hasBridge);
   const env = {
     ...process.env,
-    MULTI-AI_EDITION: process.env.MULTI-AI_EDITION || "official",
+    "MULTI-AI_EDITION": process.env.MULTI-AI_EDITION || "official",
   };
 
   if (cmd === "build") {

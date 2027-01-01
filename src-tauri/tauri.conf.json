@@ -19,7 +19,7 @@
   "bundle": {
     "active": true,
     "shortDescription": "多AI协同 · AI 多账号协同工作台",
-    "targets": ["dmg", "nsis", "deb", "appimage"],
+    "targets": ["dmg", "nsis", "deb", "appimage", "rpm"],
     "macOS": {
       "minimumSystemVersion": "13.0"
     },

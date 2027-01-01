@@ -31,6 +31,24 @@ pub fn current_platform_name() -> &'static str {
   }
 }
 
+pub fn current_arch_key() -> &'static str {
+  if cfg!(any(target_os = "macos", target_os = "android")) {
+    "universal"
+  } else if cfg!(target_os = "ios") {
+    "arm64"
+  } else if cfg!(target_arch = "x86_64") {
+    "x64"
+  } else if cfg!(target_arch = "x86") {
+    "x86"
+  } else if cfg!(target_arch = "aarch64") {
+    "arm64"
+  } else if cfg!(target_arch = "arm") {
+    "arm32"
+  } else {
+    "x64"
+  }
+}
+
 #[cfg(desktop)]
 static PREVENT_SLEEP_ACTIVE: std::sync::atomic::AtomicBool =
   std::sync::atomic::AtomicBool::new(false);

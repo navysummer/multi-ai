@@ -365,17 +365,38 @@ fn select_github_asset<'a>(
   platform: &str,
   want_community: bool,
 ) -> Option<&'a GithubAsset> {
+  let arch = crate::platform::current_arch_key();
+  let arch_token = format!("-{arch}-");
+  let arch_ext = format!("-{arch}.");
   let filtered = |pred: &dyn Fn(&str) -> bool| {
     assets
       .iter()
       .find(|a| is_community_asset_name(&a.name) == want_community && pred(&a.name.to_ascii_lowercase()))
   };
+  let filtered_arch = |pred: &dyn Fn(&str) -> bool| {
+    filtered(&|n| pred(n) && (n.contains(&arch_token) || n.contains(&arch_ext)))
+  };
   match platform {
-    "macos" => filtered(&|n| n.ends_with(".app.tar.gz")).or_else(|| filtered(&|n| n.ends_with(".dmg"))),
-    "windows" => filtered(&|n| n.ends_with("-setup.exe")).or_else(|| filtered(&|n| n.ends_with(".exe"))),
-    "linux" => filtered(&|n| n.ends_with(".appimage")).or_else(|| filtered(&|n| n.ends_with(".deb"))),
-    "android" => filtered(&|n| n.ends_with("-release.apk")).or_else(|| filtered(&|n| n.ends_with(".apk"))),
-    "ios" => filtered(&|n| n.ends_with("-ios-unsigned.ipa")).or_else(|| filtered(&|n| n.ends_with(".ipa"))),
+    "macos" => filtered_arch(&|n| n.ends_with(".app.tar.gz"))
+      .or_else(|| filtered_arch(&|n| n.ends_with(".dmg")))
+      .or_else(|| filtered(&|n| n.ends_with(".app.tar.gz")))
+      .or_else(|| filtered(&|n| n.ends_with(".dmg"))),
+    "windows" => filtered_arch(&|n| n.ends_with("-setup.exe"))
+      .or_else(|| filtered_arch(&|n| n.ends_with(".exe")))
+      .or_else(|| filtered(&|n| n.ends_with("-setup.exe")))
+      .or_else(|| filtered(&|n| n.ends_with(".exe"))),
+    "linux" => filtered_arch(&|n| n.ends_with(".appimage"))
+      .or_else(|| filtered_arch(&|n| n.ends_with(".deb")))
+      .or_else(|| filtered_arch(&|n| n.ends_with(".rpm")))
+      .or_else(|| filtered(&|n| n.ends_with(".appimage")))
+      .or_else(|| filtered(&|n| n.ends_with(".deb")))
+      .or_else(|| filtered(&|n| n.ends_with(".rpm"))),
+    "android" => filtered_arch(&|n| n.ends_with("-release.apk"))
+      .or_else(|| filtered(&|n| n.ends_with("-release.apk")))
+      .or_else(|| filtered(&|n| n.ends_with(".apk"))),
+    "ios" => filtered_arch(&|n| n.ends_with("-ios-unsigned.ipa"))
+      .or_else(|| filtered(&|n| n.ends_with("-ios-unsigned.ipa")))
+      .or_else(|| filtered(&|n| n.ends_with(".ipa"))),
     _ => None,
   }
 }
@@ -583,9 +604,11 @@ fn manifest_to_update_result(
   if latest_version.is_empty() {
     return None;
   }
+  let arch_key = format!("{platform_key}-{}", crate::platform::current_arch_key());
   let asset = manifest
     .platforms
-    .get(platform_key)
+    .get(&arch_key)
+    .or_else(|| manifest.platforms.get(platform_key))
     .filter(|a| is_asset_allowed_for_edition(edition, &a.url, a.filename.as_deref()));
   let has_update = is_newer_version(current_version, &latest_version);
   Some(UpdateCheckResult {
