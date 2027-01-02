@@ -709,6 +709,7 @@ export interface ExternalAgentRecord {
   hostDeviceId?: string | null;
   hostDeviceName?: string | null;
   avatarUrl?: string | null;
+  category?: string;
 }
 
 export interface SiteAdapterConfig {

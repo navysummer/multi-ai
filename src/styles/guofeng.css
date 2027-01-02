@@ -88,3 +88,24 @@ img[src^="/logos/"] {
 .stage-welcome-card { max-width: 440px; }
 .stage-welcome-tile { width: 84px; height: 84px; border-radius: 22px; }
 .stage-welcome-logo { width: 84px; height: 84px; display: block; }
+
+/* 客卿弹窗：两列卡片网格 */
+.keqing-picker { display: flex; flex-direction: column; gap: 8px; }
+.keqing-toolbar { display: flex; align-items: center; gap: 10px; }
+.keqing-search { flex: 0 0 180px; padding: 5px 10px; font-size: 12px; }
+.keqing-detect-line { font-size: 11px; color: var(--gf-muted, #a39272); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.keqing-detect-line .modal-hint { margin: 0; }
+.keqing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 300px; overflow-y: auto; padding-right: 2px; }
+.keqing-card { position: relative; display: flex; align-items: center; gap: 10px; text-align: left; padding: 9px 11px; border-radius: 10px; border: 1px solid rgba(201,162,95,.22); background: rgba(23,19,13,.55); color: inherit; cursor: pointer; font-family: inherit; min-width: 0; }
+.keqing-card:hover:not(:disabled) { border-color: rgba(201,162,95,.55); }
+.keqing-card.selected { border-color: var(--gf-gold, #c9a25f); box-shadow: inset 0 0 0 1px var(--gf-gold, #c9a25f), 0 0 0 2px rgba(201,162,95,.18); }
+.keqing-card.undetected { opacity: .45; cursor: default; }
+.keqing-seal { flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; border: 1px solid rgba(176,86,74,.5); background: rgba(176,86,74,.14); color: var(--gf-gold, #d8b97f); font-size: 16px; font-family: "Songti SC","STSong",serif; }
+.keqing-card-meta { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.keqing-card-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.keqing-card-sub { font-size: 11px; color: #a39272; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.keqing-card-path { font-size: 10px; color: #8a7c63; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.keqing-check { position: absolute; top: 6px; right: 8px; color: var(--gf-gold, #c9a25f); font-size: 13px; font-weight: 700; }
+.keqing-missing summary { cursor: pointer; font-size: 11px; color: #a39272; padding: 2px 0; }
+.keqing-missing .keqing-grid { margin-top: 8px; max-height: 160px; }
+@media (max-width: 640px) { .keqing-grid { grid-template-columns: 1fr; } }

@@ -24,7 +24,15 @@ impl SessionManager {
       let extra_zoom = spec
         .zoom_percent
         .map(|p| (p.clamp(50, 150) as f64) / 100.0);
-      let key = AccountKey { provider_id, uuid };
+      // 内嵌多槽位：键=账号+实例，同账号多格各自独立 webview/store，
+      // 不再被 seen_keys 去重合并。
+      let Some(key) = instance_account_key(
+        provider_id,
+        &uuid,
+        spec.instance_id.as_deref().unwrap_or(""),
+      ) else {
+        continue;
+      };
       if seen_keys.insert(key.clone()) {
         parsed_entries.push((key, spec.x, spec.y, spec.width, spec.height, extra_zoom));
       }
@@ -35,11 +43,12 @@ impl SessionManager {
       let next_extra: Vec<(AccountKey, f64, f64, f64, f64, Option<f64>)> = parsed_entries
         .iter()
         .filter(|(k, ..)| {
+          let base = base_account_key(k);
           locked
             .store
             .accounts
             .iter()
-            .any(|a| a.provider_id == k.provider_id && a.uuid == k.uuid && !Self::uses_native_direct_stage(a))
+            .any(|a| a.provider_id == base.provider_id && a.uuid == base.uuid && !Self::uses_native_direct_stage(a))
         })
         .cloned()
         .collect();
@@ -54,12 +63,18 @@ impl SessionManager {
         .iter()
         .filter(|(k, ..)| !locked.warm_pool.contains_key(k))
         .filter_map(|(k, ..)| {
+          let base = base_account_key(k);
           locked
             .store
             .accounts
             .iter()
-            .find(|a| a.provider_id == k.provider_id && a.uuid == k.uuid)
+            .find(|a| a.provider_id == base.provider_id && a.uuid == base.uuid)
             .cloned()
+            .map(|mut acc| {
+              // 实例记录：uuid 带实例后缀，prewarm 据此派生独立 store/profile。
+              acc.uuid = k.uuid.clone();
+              acc
+            })
         })
         .collect::<Vec<_>>();
       Self::apply_desktop_layout_locked(app, &locked);
@@ -68,12 +83,38 @@ impl SessionManager {
 
     let min_cap = parsed_entries.len().saturating_add(1).max(2);
     let mut prewarm_errs: Vec<String> = Vec::new();
-    for acc in missing_accounts {
+    for acc in &missing_accounts {
       if let Err(err) = self
         .prewarm_desktop_account_internal(app, acc.clone(), true, Some(min_cap), true)
         .await
       {
         prewarm_errs.push(format!("{}: {err}", acc.alias));
+      }
+    }
+
+    // 内嵌实例 cookie 播种：从主实例 webview 复制登录态到新实例 store，
+    // 免重登；播种不到则实例内自行登录，绝不串号。
+    for acc in &missing_accounts {
+      if let Some((base_uuid, Some(_inst))) = parse_instance_uuid(&acc.uuid) {
+        let base_key = AccountKey { provider_id: acc.provider_id.clone(), uuid: base_uuid };
+        let inst_key = AccountKey { provider_id: acc.provider_id.clone(), uuid: acc.uuid.clone() };
+        let labels = {
+          let locked = self.inner.lock().await;
+          (
+            locked.warm_pool.get(&base_key).map(|e| e.webview_label.clone()),
+            locked.warm_pool.get(&inst_key).map(|e| e.webview_label.clone()),
+          )
+        };
+        if let (Some(bl), Some(il)) = labels {
+          if let (Some(bwv), Some(iwv)) = (app.get_webview(&bl), app.get_webview(&il)) {
+            if let Ok(cookies) = bwv.cookies() {
+              for cookie in cookies {
+                let _ = iwv.set_cookie(cookie);
+              }
+              let _ = iwv.eval("window.location.reload();");
+            }
+          }
+        }
       }
     }
 
@@ -122,6 +163,193 @@ impl SessionManager {
       }
     }
     Ok(())
+  }
+
+  /// 会话级隔离：为同一令牌新开一个独立分身聊天窗口。
+  /// 派生 store uuid = hash(账号 uuid + instance_id)，cookie/localStorage/session
+  /// 与主实例、其他分身、其他账号全隔离；创建时从账号主 store 复制 cookie
+  /// 登录态播种，免重登。播种不到则分身内自行登录，绝不串号。
+  #[cfg(desktop)]
+  pub async fn open_isolated_chat(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    raw_provider: &str,
+    raw_uuid: &str,
+    instance_id: &str,
+  ) -> Result<String, String> {
+    let provider_id = ProviderId::parse(raw_provider).ok_or_else(|| "无效的服务标识".to_string())?;
+    let uuid = normalize_uuid(raw_uuid).ok_or_else(|| "无效的令牌 UUID".to_string())?;
+    let inst = instance_id.trim();
+    if inst.is_empty() || inst.chars().count() > 128 {
+      return Err("分身标识无效".to_string());
+    }
+    let derived = derive_instance_uuid(&uuid, inst).ok_or_else(|| "令牌资料标识无效".to_string())?;
+    let key = AccountKey {
+      provider_id: provider_id.clone(),
+      uuid: uuid.clone(),
+    };
+    let (alias, entry_url, cookie_hosts, app_data_dir, main_label) = {
+      let locked = self.inner.lock().await;
+      let account = locked
+        .store
+        .accounts
+        .iter()
+        .find(|a| a.provider_id == provider_id && a.uuid == uuid)
+        .ok_or_else(|| "令牌不存在".to_string())?;
+      let spec = resolve_provider(&provider_id).ok_or_else(|| "未找到对应的服务配置".to_string())?;
+      (
+        if account.alias.trim().is_empty() {
+          spec.info.short_name.clone()
+        } else {
+          account.alias.clone()
+        },
+        spec.info.entry_url.clone(),
+        spec.cookie_hosts(),
+        locked.app_data_dir.clone(),
+        locked.warm_pool.get(&key).map(|e| e.webview_label.clone()),
+      )
+    };
+    let label = format!("isolated-{}", derived.simple());
+    if let Some(existing) = app.get_webview_window(&label) {
+      let _ = existing.show();
+      let _ = existing.set_focus();
+      return Ok(format!("分身已在阁中：{alias}（隔离实例 {inst}）"));
+    }
+    let entry = Url::parse(&entry_url).map_err(|_| "服务入口无效".to_string())?;
+
+    // 播种来源一：主实例 webview 的 cookie（带完整属性）。
+    let mut specs: Vec<platform::ImportedCookieSpec> = Vec::new();
+    if let Some(main_label) = main_label {
+      if let Some(main_wv) = app.get_webview(&main_label) {
+        if let Ok(cookies) = main_wv.cookies() {
+          for cookie in cookies {
+            let name = cookie.name().trim().to_string();
+            let domain = cookie.domain().unwrap_or("").trim().to_ascii_lowercase();
+            let host = domain.trim_start_matches('.');
+            if name.is_empty()
+              || host.is_empty()
+              || (!cookie_hosts.is_empty()
+                && !cookie_hosts
+                  .iter()
+                  .any(|allowed| crate::providers::host_matches(host, allowed)))
+            {
+              continue;
+            }
+            let same_site = cookie.same_site().and_then(|ss| match ss {
+              tauri::webview::cookie::SameSite::Lax => Some("lax".to_string()),
+              tauri::webview::cookie::SameSite::Strict => Some("strict".to_string()),
+              tauri::webview::cookie::SameSite::None => Some("none".to_string()),
+            });
+            specs.push(platform::ImportedCookieSpec {
+              name,
+              value: cookie.value().to_string(),
+              domain,
+              path: cookie.path().unwrap_or("/").to_string(),
+              secure: cookie.secure().unwrap_or(false),
+              http_only: cookie.http_only().unwrap_or(false),
+              same_site,
+              max_age_secs: None,
+            });
+          }
+        }
+      }
+    }
+    // 播种来源二（macOS 主实例未打开时）：从账号 store 读入口域 cookie 头。
+    #[cfg(target_os = "macos")]
+    if specs.is_empty() {
+      if let Ok(account_uuid) = Uuid::parse_str(&uuid) {
+        if let Ok((header, _)) =
+          platform::read_macos_cookies_for_url(app, account_uuid, entry.clone()).await
+        {
+          if let Some(host) = entry.host_str() {
+            for pair in header.split(';') {
+              if let Some((name, value)) = pair.trim().split_once('=') {
+                if !name.trim().is_empty() {
+                  specs.push(platform::ImportedCookieSpec {
+                    name: name.trim().to_string(),
+                    value: value.trim().to_string(),
+                    domain: host.to_string(),
+                    path: "/".to_string(),
+                    secure: entry.scheme() == "https",
+                    http_only: false,
+                    same_site: None,
+                    max_age_secs: None,
+                  });
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    let seeded = specs.len();
+
+    let profile_dir = app_data_dir.join("profiles").join(derived.to_string());
+    #[cfg(not(target_os = "macos"))]
+    std::fs::create_dir_all(&profile_dir).map_err(|e| format!("创建分身资料目录未成: {e}"))?;
+
+    let builder = tauri::WebviewWindowBuilder::new(
+      app,
+      &label,
+      tauri::WebviewUrl::External("about:blank".parse().expect("valid blank url")),
+    )
+    .title(format!("{alias} · 隔离分身"))
+    .inner_size(1100.0, 800.0)
+    .disable_drag_drop_handler();
+    #[cfg(target_os = "macos")]
+    let builder = {
+      let _ = &profile_dir;
+      if platform::macos_supports_persistent_data_stores() {
+        builder.data_store_identifier(*derived.as_bytes())
+      } else {
+        builder.incognito(true)
+      }
+      .user_agent(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+      )
+    };
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.data_directory(profile_dir.clone());
+    let window = builder
+      .build()
+      .map_err(|e| format!("新开隔离分身未成: {e}"))?;
+    #[cfg(target_os = "macos")]
+    let _ = &window;
+
+    // 关闭分身即清理派生资料目录（Win/Linux）；macOS data store 由系统托管，
+    // 同 instance_id 重开复用同一派生 store（登录态保留），不串其他实例。
+    #[cfg(not(target_os = "macos"))]
+    {
+      let cleanup_dir = profile_dir.clone();
+      window.on_window_event(move |event| {
+        if matches!(event, tauri::WindowEvent::Destroyed) {
+          let _ = std::fs::remove_dir_all(&cleanup_dir);
+        }
+      });
+    }
+
+    if let Some(wv) = app.get_webview(&label) {
+      #[cfg(windows)]
+      {
+        let _ = platform::write_windows_cookie_specs(&wv, &specs, &[]).await;
+      }
+      #[cfg(not(windows))]
+      for spec in &specs {
+        if let Ok(cookie) = platform::imported_cookie_to_tauri(spec) {
+          let _ = wv.set_cookie(cookie);
+        }
+      }
+      let _ = wv.navigate(entry);
+    }
+    if seeded > 0 {
+      Ok(format!(
+        "已新开隔离分身：{alias}（播种 {seeded} 枚 Cookie，与主聊天互不影响）"
+      ))
+    } else {
+      Ok(format!(
+        "已新开隔离分身：{alias}（未播种到登录态，请在分身内入阁，不影响主聊天）"
+      ))
+    }
   }
 
   pub async fn set_modal_active(
@@ -3261,8 +3489,13 @@ impl SessionManager {
     view_instance_id: u64,
     is_cold_start: bool,
   ) -> Result<ManagerSnapshot, String> {
-    let parsed_uuid = Uuid::parse_str(&account.uuid).map_err(|e| format!("非法 UUID: {e}"))?;
-    let profile_dir = app_data_dir.join("profiles").join(&account.uuid);
+    let key = AccountKey {
+      provider_id: account.provider_id,
+      uuid: account.uuid.clone(),
+    };
+    // 实例键（base#instance）派生独立 store/profile；主实例与存量一致。
+    let parsed_uuid = store_uuid_for_key(&key).ok_or_else(|| "非法 UUID".to_string())?;
+    let profile_dir = app_data_dir.join("profiles").join(parsed_uuid.to_string());
 
     #[cfg(windows)]
     if is_cold_start && !profile_dir.exists() {
@@ -3279,10 +3512,6 @@ impl SessionManager {
     let webview_label = format!("account-{view_instance_id}");
     let alive_flag = Arc::new(AtomicBool::new(true));
     let load_gen = Arc::new(AtomicU64::new(0));
-    let key = AccountKey {
-      provider_id: account.provider_id,
-      uuid: account.uuid.clone(),
-    };
 
     let loading_snap = {
       let mut locked = self.inner.lock().await;
@@ -3752,8 +3981,9 @@ impl SessionManager {
       locked.app_data_dir.clone()
     };
 
-    let parsed_uuid = Uuid::parse_str(&account.uuid).map_err(|e| format!("非法 UUID: {e}"))?;
-    let profile_dir = app_data_dir.join("profiles").join(&account.uuid);
+    // 实例键（base#instance）派生独立 store/profile；主实例与存量一致。
+    let parsed_uuid = store_uuid_for_key(&key).ok_or_else(|| "非法 UUID".to_string())?;
+    let profile_dir = app_data_dir.join("profiles").join(parsed_uuid.to_string());
 
     #[cfg(windows)]
     std::fs::create_dir_all(&profile_dir).map_err(|e| format!("创建资料目录未成: {e}"))?;
@@ -3777,7 +4007,8 @@ impl SessionManager {
           && locked.store.settings.isolate_same_proxy_keep_alive
           && Self::has_warm_proxy_conflict(&locked, &key))
         || !locked.store.accounts.iter().any(|record| {
-          record.provider_id == key.provider_id && record.uuid == key.uuid
+          let base = base_account_key(&key);
+          record.provider_id == base.provider_id && record.uuid == base.uuid
         })
       {
         return Ok(None);

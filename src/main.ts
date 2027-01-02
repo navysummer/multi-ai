@@ -586,6 +586,7 @@ type ModalMode =
     }
   | {
       kind: "external-agents";
+      categoryDraft?: string;
       editingId: string | null;
       formKind: ExternalAgentKind;
       nameDraft: string;
@@ -2379,6 +2380,75 @@ const EXTERNAL_AGENT_PRESETS: Array<{
   })),
 ];
 
+
+const CLIENT_PRESETS: Array<{ presetId: string; label: string; command: string; commands: string[]; args: string; note?: string }> = [
+  { presetId: "claude-code", label: "Claude Code", command: "claude", commands: ["claude"], args: "-p" },
+  { presetId: "codex", label: "Codex", command: "codex", commands: ["codex"], args: "exec {prompt}" },
+  { presetId: "gemini-cli", label: "Gemini CLI", command: "gemini", commands: ["gemini"], args: "-p {prompt}" },
+  { presetId: "grok-build", label: "Grok Build", command: "grok", commands: ["grok"], args: "-p {prompt}" },
+  { presetId: "antigravity-cli", label: "Antigravity CLI", command: "agy", commands: ["agy", "antigravity"], args: "-p {prompt}" },
+  { presetId: "opencode", label: "OpenCode", command: "opencode", commands: ["opencode"], args: "run {prompt}" },
+  { presetId: "openclaw", label: "OpenClaw", command: "openclaw", commands: ["openclaw"], args: "agent --message {prompt}" },
+  { presetId: "hermes-agent", label: "Hermes Agent", command: "hermes", commands: ["hermes"], args: "-z {prompt}" },
+  { presetId: "pi", label: "Pi", command: "pi", commands: ["pi"], args: "-p {prompt}" },
+  { presetId: "oh-my-pi", label: "Oh My Pi", command: "omp", commands: ["omp", "oh-my-pi"], args: "-p {prompt}" },
+  { presetId: "minimax-code", label: "MiniMax Code", command: "mcode", commands: ["mcode", "minimax-code", "minimax"], args: "exec {prompt}" },
+  { presetId: "kimi-code", label: "Kimi Code", command: "kimi", commands: ["kimi", "kimi-code"], args: "-p {prompt}" },
+  { presetId: "deepseek-harness", label: "DeepSeek Harness", command: "dsh", commands: ["dsh", "deepseek"], args: "--profile headless {prompt}" },
+  { presetId: "copilot-cli", label: "GitHub Copilot CLI", command: "copilot", commands: ["copilot", "github-copilot"], args: "-p {prompt}" },
+  { presetId: "qoder-cli", label: "Qoder CLI", command: "qodercli", commands: ["qodercli", "qoder"], args: "-p {prompt}" },
+  { presetId: "step-code", label: "Step Code", command: "step", commands: ["step", "stepcode"], args: "-p {prompt}" },
+];
+function clientPresetDetect(c: (typeof CLIENT_PRESETS)[number]): { path: string | null; version: string | null } | undefined {
+  for (const cmd of c.commands) {
+    const d = clientDetectMap[cmd];
+    if (d?.path) return d;
+  }
+  return undefined;
+}
+
+let clientDetectMap: Record<string, { path: string | null; version: string | null }> = {};
+let clientDetectFetched = false;
+let clientDetectLoading = false;
+let clientDetectError: string | null = null;
+let clientDetectSearchedDirs = 0;
+async function refreshClientDetect(): Promise<void> {
+  if (clientDetectLoading) return;
+  clientDetectLoading = true;
+  clientDetectFetched = false;
+  try {
+    clientDetectError = null;
+    const res = await invoke<Array<{ command: string; path: string | null; version: string | null; searchedDirs?: number }>>(
+      "detect_cli_clients",
+      { commands: [...new Set(CLIENT_PRESETS.flatMap((c) => c.commands))] }
+    );
+    clientDetectMap = {};
+    for (const r of res ?? []) { clientDetectMap[r.command] = { path: r.path, version: r.version }; if (r.searchedDirs) clientDetectSearchedDirs = r.searchedDirs; }
+    clientDetectFetched = true;
+  } catch (e) {
+    clientDetectError = e instanceof Error ? e.message : String(e);
+    clientDetectFetched = true;
+  } finally {
+    clientDetectLoading = false;
+    rerenderPreservingScroll();
+  }
+}
+
+function isBrainAgent(e: ExternalAgentRecord): boolean {
+  return e.category === "brain" || e.id === BUILTIN_BRAIN_AGENT_ID || e.id === MOBILE_BRAIN_AGENT_ID || (!e.category && e.kind === "openai_api");
+}
+function isClientAgent(e: ExternalAgentRecord): boolean {
+  return e.category === "client" || (!e.category && e.kind === "local_cli");
+}
+function newUuidV4(): string {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 const ICON_REFRESH = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>`;
 const ICON_EDIT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`;
 const ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
@@ -3695,6 +3765,10 @@ function saveDesktopSplitSocialState(): void {
 function changeDesktopTab(next: DesktopTab): void {
   const prev = desktopTab;
   desktopTab = next;
+  if (prev !== next && next !== "multiscreen") {
+    // 离开观星台隐藏内嵌多槽位 webview，避免盖住其他页。
+    void invoke<void>("set_extra_desktop_webviews", { specs: [], hidden: true }).catch(() => {});
+  }
   if (prev !== next && snapshot) {
     findDesktopExtensionTab(prev)?.onDeselect?.(buildDesktopExtensionContext(snapshot));
   }
@@ -7347,6 +7421,10 @@ function renderDesktopQuickMenu(_state: ManagerSnapshot): string {
         <span class="wx-plus-icon">${ICON_CONTACTS}</span>
         <span>${tHtml("去名录添令牌")}</span>
       </button>
+      <button class="wx-plus-item" data-desktop-quick-action="isolated-chat" type="button">
+        <span class="wx-plus-icon">${ICON_GROUP}</span>
+        <span>${tHtml("新开隔离分身（同令牌独立聊天）")}</span>
+      </button>
       <div class="wx-plus-divider"></div>
       <button class="wx-plus-item" data-desktop-quick-action="custom-provider" type="button">
         <span class="wx-plus-icon">${ICON_PLUS}</span>
@@ -8559,60 +8637,66 @@ function renderDesktopContactsTab(
     })
     .join("");
 
-  const extAgents = getDirectListExternalAgents(state).filter(
-    (e) =>
-      !q ||
-      e.name.toLowerCase().includes(q) ||
-      (e.model || "").toLowerCase().includes(q) ||
-      (e.command || "").toLowerCase().includes(q)
-  );
-  const extCollapsed = !q && desktopCollapsedGroups.has("ext:all");
+  const allExtAgents = state.externalAgents ?? [];
+  const matchExt = (e: ExternalAgentRecord) =>
+    !q || e.name.toLowerCase().includes(q) || (e.model || "").toLowerCase().includes(q) || (e.command || "").toLowerCase().includes(q);
+  const brainAgents = allExtAgents.filter((e) => isBrainAgent(e) && matchExt(e));
+  const clientAgents = allExtAgents.filter((e) => isClientAgent(e) && matchExt(e));
+  const brainCollapsed = !q && desktopCollapsedGroups.has("brain:all");
+  const renderExtRow = (e: ExternalAgentRecord, isClient: boolean) => {
+    const pid: ProviderId = e.kind === "openai_api" ? "api" : "cli";
+    const active = viewMode === "provider" && state.activeAccount?.providerId === pid && state.activeAccount?.uuid === e.id;
+    const detect = isClient ? clientDetectMap[e.command] ?? clientDetectMap[e.command.split("/").pop() ?? ""] : undefined;
+    const detectText = isClient
+      ? detect?.path
+        ? ` · ${t("已装")}${detect.version ? ` ${detect.version}` : ""}`
+        : detect
+          ? ` · ${t("未检测到")}`
+          : ""
+      : "";
+    return `
+      <div class="wx-contact-row ${active ? "active" : ""}" ${isClient ? `data-desktop-ext-id="${escapeHtml(e.id)}"` : ""}>
+        <div class="wx-contact-avatar wx-ext-avatar${e.avatarUrl?.trim() ? " has-photo" : ""}">
+          ${e.avatarUrl?.trim() ? `<img src="${escapeHtml(e.avatarUrl.trim())}" class="avatar-photo" alt="" draggable="false" />` : `<span>${escapeHtml(Array.from(e.name.trim())[0] || "A")}</span>`}
+          ${active ? `<span class="wx-online-pip"></span>` : ""}
+        </div>
+        <div class="wx-contact-meta">
+          <div class="wx-contact-name-row">
+            <span class="wx-contact-name">${escapeHtml(e.name)}</span>
+            <span class="wx-brand-tag ext">${isClient ? escapeHtml(CLIENT_PRESETS.find((c) => c.presetId === e.providerPreset)?.label || "CLI") : "API"}</span>
+            ${renderExternalAgentLocationBadges(state, e)}
+          </div>
+          <div class="wx-contact-sub">${escapeHtml((e.kind === "openai_api" ? e.model || e.baseUrl : [e.command, ...e.args].join(" ")) + detectText)}</div>
+        </div>
+        <div class="wx-row-ops row-ops">
+          <button class="wx-group-add-btn" data-edit-${isClient ? "client" : "brain"}-id="${escapeHtml(e.id)}" title="${tHtml("修撰")}" type="button">${ICON_EDIT}</button>
+          <button class="wx-group-add-btn danger" data-delete-${isClient ? "client" : "brain"}-id="${escapeHtml(e.id)}" title="${tHtml("抹去")}" type="button">${ICON_TRASH}</button>
+        </div>
+      </div>`;
+  };
+  const brainSectionHtml = `
+    <div class="wx-contact-section">
+      <div class="wx-group-head" data-toggle-desktop-group="brain:all">
+        <span class="wx-chevron">${brainCollapsed ? ICON_CHEVRON_RIGHT : ICON_CHEVRON_DOWN}</span>
+        <span class="wx-group-icon-pill ext">AI</span>
+        <span class="wx-group-title">${tHtml("内置大脑")}</span>
+        <span class="wx-group-count">${brainAgents.length}</span>
+        <button class="wx-group-add-btn" data-desktop-quick-action="add-brain" title="${tHtml("添加内置大脑")}" type="button">${ICON_PLUS}</button>
+      </div>
+      ${brainCollapsed ? "" : `<div class="wx-contact-items">${brainAgents.length === 0 ? `<div class="wx-contact-empty" data-desktop-quick-action="add-brain">${tHtml("点击添加内置大脑（可添加多个）")}</div>` : brainAgents.map((e) => renderExtRow(e, false)).join("")}</div>`}
+    </div>`;
+  const clientCollapsed = !q && desktopCollapsedGroups.has("client:all");
   const extSectionHtml = `
     <div class="wx-contact-section">
-      <div class="wx-group-head" data-toggle-desktop-group="ext:all">
-        <span class="wx-chevron">${extCollapsed ? ICON_CHEVRON_RIGHT : ICON_CHEVRON_DOWN}</span>
-        <span class="wx-group-icon-pill ext">AI</span>
-        <span class="wx-group-title">${tHtml("内置大脑 · API / CLI")}</span>
-        <span class="wx-group-count">${extAgents.length}</span>
-        <button class="wx-group-add-btn" data-desktop-quick-action="external" title="${tHtml("管理 API / CLI")}" type="button">${ICON_EDIT}</button>
+      <div class="wx-group-head" data-toggle-desktop-group="client:all">
+        <span class="wx-chevron">${clientCollapsed ? ICON_CHEVRON_RIGHT : ICON_CHEVRON_DOWN}</span>
+        <span class="wx-group-icon-pill ext">CLI</span>
+        <span class="wx-group-title">${tHtml("客卿 · 客户端")}</span>
+        <span class="wx-group-count">${clientAgents.length}</span>
+        <button class="wx-group-add-btn" data-desktop-quick-action="add-client" title="${tHtml("添加本地 AI 客户端")}" type="button">${ICON_PLUS}</button>
       </div>
-      ${
-        extCollapsed
-          ? ""
-          : `<div class="wx-contact-items">
-              ${
-                extAgents.length === 0
-                  ? `<div class="wx-contact-empty" data-desktop-quick-action="external">${tHtml("点击接入 OpenAI API 或本地 CLI")}</div>`
-                  : extAgents
-                      .map((e) => {
-                        const pid: ProviderId = e.kind === "openai_api" ? "api" : "cli";
-                        const active =
-                          viewMode === "provider" &&
-                          state.activeAccount?.providerId === pid &&
-                          state.activeAccount?.uuid === e.id;
-                        return `
-                          <div class="wx-contact-row ${active ? "active" : ""}" data-desktop-ext-id="${escapeHtml(e.id)}">
-                            <div class="wx-contact-avatar wx-ext-avatar${e.avatarUrl?.trim() ? " has-photo" : ""}">
-                              ${e.avatarUrl?.trim() ? `<img src="${escapeHtml(e.avatarUrl.trim())}" class="avatar-photo" alt="" draggable="false" />` : `<span>${escapeHtml(Array.from(e.name.trim())[0] || "A")}</span>`}
-                              ${active ? `<span class="wx-online-pip"></span>` : ""}
-                            </div>
-                            <div class="wx-contact-meta">
-                              <div class="wx-contact-name-row">
-                                <span class="wx-contact-name">${escapeHtml(e.name)}</span>
-                                <span class="wx-brand-tag ext">${e.kind === "openai_api" ? "API" : "CLI"}</span>
-                                ${renderExternalAgentLocationBadges(state, e)}
-                              </div>
-                              <div class="wx-contact-sub">${escapeHtml(e.kind === "openai_api" ? e.model || e.baseUrl : [e.command, ...e.args].join(" "))}</div>
-                            </div>
-                          </div>
-                        `;
-                      })
-                      .join("")
-              }
-            </div>`
-      }
-    </div>
-  `;
+      ${clientCollapsed ? "" : `<div class="wx-contact-items">${clientAgents.length === 0 ? `<div class="wx-contact-empty" data-desktop-quick-action="add-client">${tHtml("点击添加本地 AI 客户端（Pi / Claude Code 等）")}</div>` : clientAgents.map((e) => renderExtRow(e, true)).join("")}</div>`}
+    </div>`;
 
   const matchedGroups = state.groupChats.filter(
     (g) => !q || g.name.toLowerCase().includes(q)
@@ -8681,6 +8765,7 @@ function renderDesktopContactsTab(
     </div>
     <div class="wx-contacts-scroll-body">
       ${sectionsHtml}
+      ${brainSectionHtml}
       ${extSectionHtml}
       ${groupsSectionHtml}
     </div>
@@ -9803,51 +9888,13 @@ function getLocalBrainPrimaryTarget(state: ManagerSnapshot) {
     .find((x): x is NonNullable<typeof x> => Boolean(x)) ?? null;
 }
 
-function buildVirtualLocalBrainAgent(state: ManagerSnapshot): ExternalAgentRecord | null {
-  const channelId = getLocalBrainChannelId(state);
-  if ((state.externalAgents ?? []).some((e) => e.id === channelId)) {
-    return null;
-  }
-  const keys = getConfiguredLocalBrainKeys(state);
-  if (keys.length === 0) return null;
-  const targets = keys
-    .map((k) => resolveLocalBrainTarget(state, k))
-    .filter((x): x is NonNullable<typeof x> => Boolean(x));
-  if (targets.length === 0) return null;
-  const isMobile = isMobilePlatform(state.platform);
-  const first = targets[0];
-  const modelText =
-    first.kind === "account" && first.providerId === "muse"
-      ? t("Muse 旁聊 · {0}", first.label)
-      : targets.length > 1
-        ? t("已选 {0} 个 Agent（{1} 等）", targets.length, first.label)
-        : `${first.tag} · ${first.label}`;
-  return {
-    id: channelId,
-    kind: "openai_api",
-    name: isMobile ? t("本机内置大脑") : t("内置大脑"),
-    baseUrl: "",
-    apiKey: "",
-    model: modelText,
-    command: "",
-    args: [],
-    workdir: null,
-    createdAtMs: 0,
-    providerPreset: "brain-channel",
-    supportsVision: true,
-    enableComputerUse: !isMobile && Boolean(state.settings.computerUse?.enabled),
-    hostDeviceId: state.localDeviceId || null,
-    hostDeviceName: null,
-  };
+function getDirectListExternalAgents(state: ManagerSnapshot): ExternalAgentRecord[] {
+  // 内置大脑不需要对应聊天：传讯列表只含客卿/外部直连成员。
+  return (state.externalAgents ?? []).filter((e) => !isBrainAgent(e));
 }
 
-function getDirectListExternalAgents(state: ManagerSnapshot): ExternalAgentRecord[] {
-  const list = [...(state.externalAgents ?? [])];
-  const virtualBrain = buildVirtualLocalBrainAgent(state);
-  if (virtualBrain) {
-    list.unshift(virtualBrain);
-  }
-  return list;
+function getGroupSelectableExternalAgents(state: ManagerSnapshot): ExternalAgentRecord[] {
+  return [...(state.externalAgents ?? [])];
 }
 
 function findDirectExternalAgentById(
@@ -9855,10 +9902,7 @@ function findDirectExternalAgentById(
   id: string | undefined | null
 ): ExternalAgentRecord | undefined {
   if (!id) return undefined;
-  const exact = (state.externalAgents ?? []).find((e) => e.id === id);
-  if (exact) return exact;
-  const virtualBrain = buildVirtualLocalBrainAgent(state);
-  return virtualBrain && virtualBrain.id === id ? virtualBrain : undefined;
+  return (state.externalAgents ?? []).find((e) => e.id === id);
 }
 
 function renderExternalAgentLocationBadges(
@@ -14761,7 +14805,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     const gModal = modal;
     const editing = Boolean(gModal.group);
     const saving = Boolean(gModal.saving);
-    const extAgents = state.externalAgents ?? [];
+    const extAgents = getGroupSelectableExternalAgents(state);
     const eligibleCount =
       state.accounts.filter((a) => isAccountGroupEligible(state, a)).length + extAgents.length;
     const ineligibleCount = state.accounts.length + extAgents.length - eligibleCount;
@@ -15394,9 +15438,6 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     const fetchingModels = Boolean(bModal.fetchingModels);
     const isDesktop = !isMobilePlatform(state.platform);
     const localBrainCandidates = getLocalBrainCandidates(state);
-    const configuredBrainKeys = getConfiguredLocalBrainKeys(state);
-    const hasSavedBrain =
-      configuredBrainKeys.length > 0 || Boolean(getConfiguredLocalBrainAgent(state));
     const brainAccountOptions: Array<{
       key: string;
       tag: string;
@@ -15535,14 +15576,13 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
       <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
         <div class="modal-card brain-modal-card">
           <div class="modal-title">${tHtml("内置大脑")}</div>
-          <div class="modal-desc">${tHtml("为多AI协同配置唯一的主大模型（支持视觉识图与控制电脑），可用于单聊与会盟协作。")}</div>
+          <div class="modal-desc">${tHtml("为多AI协同配置唯一的主大模型（支持视觉识图与控制电脑），可用于会盟协作。")}</div>
           <div class="settings-tab-body" role="tabpanel">
             ${modelTabHtml}
           </div>
           ${bModal.error ? `<div id="modal-error-box" class="update-error-box" role="alert">${escapeHtml(tBackend(bModal.error))}</div>` : ""}
           <div class="modal-footer brain-footer">
             <div class="brain-footer-left">
-              ${hasSavedBrain ? `<button id="brain-open-direct-btn" class="mini-btn primary-text" type="button" ${saving ? "disabled" : ""}>${tHtml("开始单聊")}</button>` : ""}
               <button id="brain-open-external-btn" class="mini-link-btn" type="button" ${saving ? "disabled" : ""}>${tHtml("其他外部 API/CLI →")}</button>
             </div>
             <div class="brain-footer-right">
@@ -15604,14 +15644,30 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
   if (modal.kind === "external-agents") {
     const eModal = modal;
     const saving = Boolean(eModal.saving);
-    const agents = state.externalAgents ?? [];
-    const presetsHtml = EXTERNAL_AGENT_PRESETS.map(
+    const isClientMode = eModal.categoryDraft === "client";
+    const agents = (state.externalAgents ?? []).filter((e) => !isClientMode || isClientAgent(e));
+    const detectedClients = CLIENT_PRESETS.map((c, idx) => ({ c, idx, d: clientPresetDetect(c) }));
+    const detectStatusHtml = !isClientMode ? "" : clientDetectLoading || !clientDetectFetched ? `<div class="modal-hint">${tHtml("正在检测本地客户端…")}</div>` : clientDetectError ? `<div class="modal-hint" style="color:#d97762">${tHtml("检测失败")}：${escapeHtml(clientDetectError)}</div>` : `<div class="modal-hint">${tHtml("已搜索")} ${clientDetectSearchedDirs} ${tHtml("个目录，检测到")} ${detectedClients.filter((x) => x.d?.path).length} / ${CLIENT_PRESETS.length} ${tHtml("个客户端")}</div>`;
+    const clientCardHtml = ({ c, idx, d }: (typeof detectedClients)[number]) => {
+      const selected = eModal.providerPresetDraft === c.presetId;
+      const seal = escapeHtml(c.label.trim().charAt(0) || "客");
+      return d?.path
+        ? `<button class="keqing-card ${selected ? "selected" : ""}" data-client-preset-idx="${idx}" data-keqing-search="${escapeHtml(c.label.toLowerCase())}" type="button" title="${escapeHtml(d.path)}" ${saving ? "disabled" : ""}><span class="keqing-seal">${seal}</span><span class="keqing-card-meta"><span class="keqing-card-name">${escapeHtml(c.label)}</span><span class="keqing-card-sub">${escapeHtml(d.version || t("已检测到"))}</span><span class="keqing-card-path">${escapeHtml(d.path)}</span></span>${selected ? `<span class="keqing-check">✓</span>` : ""}</button>`
+        : `<button class="keqing-card undetected" data-keqing-search="${escapeHtml(c.label.toLowerCase())}" type="button" disabled title="${tHtml("未检测到")}"><span class="keqing-seal">${seal}</span><span class="keqing-card-meta"><span class="keqing-card-name">${escapeHtml(c.label)}</span><span class="keqing-card-sub">${tHtml("未检测到")}</span></span></button>`;
+    };
+    const foundClients = detectedClients.filter((x) => x.d?.path);
+    const missingClients = detectedClients.filter((x) => !x.d?.path);
+    const presetsHtml = isClientMode
+      ? clientDetectLoading || !clientDetectFetched
+        ? detectStatusHtml + `<div class="group-picker-empty">${tHtml("正在检测本地客户端…")}</div>`
+        : `<div class="keqing-toolbar"><input id="keqing-search-input" class="modal-input keqing-search" placeholder="${tHtml("寻客户端…")}" autocomplete="off" /><span class="keqing-detect-line">${detectStatusHtml}</span></div><div class="keqing-grid">${foundClients.map(clientCardHtml).join("")}</div>${missingClients.length ? `<details class="keqing-missing"><summary>${tHtml("未检测到")} ${missingClients.length} ${tHtml("个")}</summary><div class="keqing-grid">${missingClients.map(clientCardHtml).join("")}</div></details>` : ""}`
+      : EXTERNAL_AGENT_PRESETS.map(
       (p, idx) =>
         `<button class="skill-preset-chip" data-ext-preset-idx="${idx}" type="button" ${saving ? "disabled" : ""}>+ ${escapeHtml(t(p.label))}</button>`
     ).join("");
     const listHtml =
       agents.length === 0
-        ? `<div class="group-picker-empty">${tHtml("暂未配置 API 或本地 CLI 成员，可点击下方预设或手动增添。")}</div>`
+        ? `<div class="group-picker-empty">${tHtml("暂未添加客卿，请在下方选择已检测到的本地客户端添加。")}</div>`
         : agents
             .map((ext) => {
               const desc =
@@ -15636,7 +15692,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
                     </div>
                   </div>
                   <div class="skill-card-ops">
-                    <button class="mini-btn primary-text" data-ext-direct-id="${escapeHtml(ext.id)}" type="button" ${saving ? "disabled" : ""}>${tHtml("单聊")}</button>
+                    ${isBrainAgent(ext) ? "" : `<button class="mini-btn primary-text" data-ext-direct-id="${escapeHtml(ext.id)}" type="button" ${saving ? "disabled" : ""}>${tHtml("单聊")}</button>`}
                     ${isRemote ? "" : `<button class="mini-btn" data-edit-ext-id="${escapeHtml(ext.id)}" type="button" ${saving ? "disabled" : ""}>${tHtml("修撰")}</button>`}
                     <button class="mini-btn danger-text" data-delete-ext-id="${escapeHtml(ext.id)}" type="button" ${saving ? "disabled" : ""}>${tHtml("抹去")}</button>
                   </div>
@@ -15685,7 +15741,12 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             ` : ""}
           </div>
         `
-        : `
+        : isClientMode
+          ? `
+          <div class="modal-hint">${eModal.commandDraft ? tHtml("已选客户端：{0}", escapeHtml(CLIENT_PRESETS.find((c) => c.presetId === eModal.providerPresetDraft)?.label || eModal.commandDraft)) : tHtml("请先在上方选择一个已检测到的本地客户端")}</div>
+          <input id="ext-agent-workdir-input" class="modal-input" maxlength="260" placeholder="${tHtml("工作目录（选填，例如 /Users/name/project）")}" value="${escapeHtml(eModal.workdirDraft)}" ${saving ? "disabled" : ""} />
+        `
+          : `
           <input id="ext-agent-cmd-input" class="modal-input" maxlength="260" placeholder="${tHtml("CLI 敕令（例如 claude / codex / gemini）")}" value="${escapeHtml(eModal.commandDraft)}" ${saving ? "disabled" : ""} />
           <input id="ext-agent-args-input" class="modal-input" maxlength="400" placeholder="${tHtml("敕令参数，空格分隔（例如 -p 或 exec {prompt}；无 {prompt} 时走 stdin）")}" value="${escapeHtml(eModal.argsDraft)}" ${saving ? "disabled" : ""} />
           <input id="ext-agent-workdir-input" class="modal-input" maxlength="260" placeholder="${tHtml("工作目录（选填，例如 /Users/name/project）")}" value="${escapeHtml(eModal.workdirDraft)}" ${saving ? "disabled" : ""} />
@@ -15694,20 +15755,17 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
     return `
       <div class="${modalOverlayClass()}" role="dialog" aria-modal="true">
         <div class="modal-card group-knowledge-modal-card">
-          <div class="modal-title">${tHtml("外部 API / 本地 CLI 成员")}</div>
-          <div class="modal-desc">${tHtml("配置额外的 OpenAI 兼容接口或本地 CLI（如 Claude Code / Codex），与网页端令牌混编入同一个会盟。")}</div>
+          <div class="modal-title">${isClientMode ? tHtml("客卿 · 客户端") : tHtml("外部 API / 本地 CLI 成员")}</div>
+          <div class="modal-desc">${isClientMode ? tHtml("从已检测到的本地客户端中手动选择添加（仅 CLI / 终端类），每个客户端可添加多个实例；添加后在名录中点击客卿即可聊天。") : tHtml("配置额外的 OpenAI 兼容接口或本地 CLI（如 Claude Code / Codex），与网页端令牌混编入同一个会盟。")}</div>
           <div class="ext-agent-list">${listHtml}</div>
-          <div class="skill-presets-row">
-            <span class="skill-presets-label">${tHtml("快速填充：")}</span>
-            ${presetsHtml}
-          </div>
+          ${isClientMode ? `<div class="keqing-picker">${presetsHtml}</div>` : `<div class="skill-presets-row"><span class="skill-presets-label">${tHtml("快速填充：")}</span>${presetsHtml}</div>`}
           <div class="skill-editor-box">
             <div class="ext-form-head">
-              <span class="skill-editor-title">${eModal.editingId ? t("修撰成员") : t("新增直连成员")}</span>
-              <div class="ext-kind-switch">
+              <span class="skill-editor-title">${isClientMode ? (eModal.editingId ? t("修撰客卿") : t("新增客卿")) : eModal.editingId ? t("修撰成员") : t("新增直连成员")}</span>
+              ${isClientMode ? "" : `<div class="ext-kind-switch">
                 <button class="mini-btn ${eModal.formKind === "openai_api" ? "primary-text" : ""}" data-ext-kind="openai_api" type="button" ${saving ? "disabled" : ""}>OpenAI API</button>
                 <button class="mini-btn ${eModal.formKind === "local_cli" ? "primary-text" : ""}" data-ext-kind="local_cli" type="button" ${saving ? "disabled" : ""}>${tHtml("本地 CLI")}</button>
-              </div>
+              </div>`}
             </div>
             <input id="ext-agent-name-input" class="modal-input" maxlength="40" placeholder="${tHtml("会盟显示名称（如：GPT-4o / Claude-Code / DeepSeek）")}" value="${escapeHtml(eModal.nameDraft)}" ${saving ? "disabled" : ""} />
             <div class="avatar-picker-row">
@@ -15722,12 +15780,12 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
             ${fieldsHtml}
             <div class="skill-editor-actions">
               ${eModal.editingId ? `<button id="ext-agent-cancel-edit-btn" class="mini-btn" type="button" ${saving ? "disabled" : ""}>${tHtml("作罢修撰")}</button>` : ""}
-              <button id="ext-agent-save-btn" class="mini-btn primary-text" type="button" ${saving ? "disabled" : ""}>${saving ? t("封存中...") : eModal.editingId ? t("更新成员") : t("+ 封存成员")}</button>
+              <button id="ext-agent-save-btn" class="mini-btn primary-text" type="button" ${saving ? "disabled" : ""}>${saving ? t("封存中...") : isClientMode ? (eModal.editingId ? t("更新客卿") : t("添加客卿")) : eModal.editingId ? t("更新成员") : t("+ 封存成员")}</button>
             </div>
           </div>
           ${eModal.error ? `<div id="modal-error-box" class="update-error-box" role="alert">${escapeHtml(tBackend(eModal.error))}</div>` : ""}
           <div class="modal-footer">
-            <button id="modal-cancel-btn" class="btn primary" type="button" ${saving ? "disabled" : ""}>${tHtml("完成")}</button>
+            ${isClientMode ? `<button id="modal-cancel-btn" class="btn" type="button" ${saving ? "disabled" : ""}>${tHtml("合上")}</button><button id="ext-agent-save-footer-btn" class="btn primary" type="button" ${saving ? "disabled" : ""}>${saving ? t("封存中...") : eModal.editingId ? t("更新客卿") : t("添加客卿")}</button>` : `<button id="modal-cancel-btn" class="btn primary" type="button" ${saving ? "disabled" : ""}>${tHtml("完成")}</button>`}
           </div>
         </div>
       </div>
@@ -20040,8 +20098,11 @@ function renderRightStage(state: ManagerSnapshot, provider: ProviderInfo): strin
 
   if (state.activeAccount?.providerId === "api" || state.activeAccount?.providerId === "cli") {
     const activeExt = findDirectExternalAgentById(state, state.activeAccount?.uuid);
-    if (activeExt) {
+    if (activeExt && !isBrainAgent(activeExt)) {
       return renderExternalDirectStageCard(state, activeExt, false);
+    }
+    if (activeExt) {
+      return `<main class="right-placeholder"><div class="stage-card"><div class="placeholder-title">${tHtml("内置大脑")}</div><div class="placeholder-desc">${tHtml("内置大脑仅作配置条目，不提供单聊；可在名录中编辑，或在会盟中选用。")}</div></div></main>`;
     }
   }
 
@@ -20295,12 +20356,10 @@ async function openGroupKnowledgeModal(
   });
 }
 
-async function openBrainModal(): Promise<void> {
+async function openBrainModal(editAgent?: ExternalAgentRecord, isNew = false): Promise<void> {
   const cu = snapshot?.settings.computerUse;
   const isDesktop = !isMobilePlatform(snapshot?.platform);
-  const brain = snapshot
-    ? getConfiguredLocalBrainAgent(snapshot)
-    : undefined;
+  const brain = isNew ? undefined : editAgent ?? (snapshot ? getConfiguredLocalBrainAgent(snapshot) : undefined);
   const defaultBrainId = isDesktop ? BUILTIN_BRAIN_AGENT_ID : MOBILE_BRAIN_AGENT_ID;
   const targetModal: Extract<ModalMode, { kind: "brain" }> = {
     kind: "brain",
@@ -20311,17 +20370,19 @@ async function openBrainModal(): Promise<void> {
     providerPresetDraft: brain?.providerPreset ?? "",
     supportsVisionDraft: brain ? Boolean(brain.supportsVision) : true,
     fetchedModels: [],
-    localBrainIdDraft: brain?.id ?? defaultBrainId,
+    localBrainIdDraft: brain?.id ?? (isNew ? newUuidV4() : defaultBrainId),
     localBrainKeysDraft: [...(cu?.localBrainAgentKeys ?? [])],
   };
   await setModal(targetModal);
 }
 
-async function openExternalAgentsModal(editAgent?: ExternalAgentRecord): Promise<void> {
+async function openExternalAgentsModal(editAgent?: ExternalAgentRecord, category?: string): Promise<void> {
+  if (category === "client") void refreshClientDetect();
   const targetModal: Extract<ModalMode, { kind: "external-agents" }> = {
     kind: "external-agents",
+    categoryDraft: category ?? (editAgent ? (isClientAgent(editAgent) ? "client" : "") : ""),
     editingId: editAgent?.id ?? null,
-    formKind: editAgent?.kind ?? "openai_api",
+    formKind: editAgent?.kind ?? (category === "client" ? "local_cli" : "openai_api"),
     nameDraft: editAgent?.name ?? "",
     baseUrlDraft: editAgent?.baseUrl ?? "",
     apiKeyDraft: editAgent?.apiKey ?? "",
@@ -23398,6 +23459,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
   };
 
   const openExternalDirectSession = async (ext: ExternalAgentRecord) => {
+    if (isBrainAgent(ext)) return;
     const pid: ProviderId = ext.kind === "openai_api" ? "api" : "cli";
     clearUnreadForTarget(unreadKeyForAccount(pid, ext.id));
     directTopicsOpen = false;
@@ -23508,7 +23570,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
 
   document.querySelectorAll<HTMLElement>("[data-toggle-qq-group]").forEach((head) => {
     head.addEventListener("click", (ev) => {
-      if ((ev.target as HTMLElement | null)?.closest(".reorder-stack, [data-open-account-groups]")) return;
+      if ((ev.target as HTMLElement | null)?.closest("button, .reorder-stack, [data-open-account-groups]")) return;
       const groupKey = head.dataset.toggleQqGroup;
       if (!groupKey) return;
       if (mobileCollapsedGroups.has(groupKey)) {
@@ -24054,6 +24116,31 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       if (action === "goto-contacts") {
         changeDesktopTab("contacts");
         rerenderPreservingScroll();
+      } else if (action === "isolated-chat") {
+        const active = state.activeAccount;
+        if (!active) {
+          if (snapshot) {
+            snapshot = { ...snapshot, notice: t("先选一个令牌，再新开隔离分身") };
+            rerenderPreservingScroll();
+          }
+        } else {
+          try {
+            const msg = await invoke<string>("open_isolated_chat", {
+              providerId: active.providerId,
+              uuid: active.uuid,
+              instanceId: `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+            });
+            if (snapshot) {
+              snapshot = { ...snapshot, notice: msg };
+              rerenderPreservingScroll();
+            }
+          } catch (err) {
+            if (snapshot) {
+              snapshot = { ...snapshot, notice: String(err) };
+              rerenderPreservingScroll();
+            }
+          }
+        }
       } else if (action === "create-group") {
         await openCreateGroupModal(state);
       } else if (action === "new-note") {
@@ -24079,6 +24166,10 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         });
       } else if (action === "external") {
         await openExternalAgentsModal();
+      } else if (action === "add-brain") {
+        await openBrainModal(undefined, true);
+      } else if (action === "add-client") {
+        await openExternalAgentsModal(undefined, "client");
       } else if (action === "proxy-pool-create") {
         await openProxyPoolModal({ createNew: true });
       } else if (action === "proxy-pool") {
@@ -24098,7 +24189,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
 
   document.querySelectorAll<HTMLElement>("[data-toggle-desktop-group]").forEach((head) => {
     head.addEventListener("click", (ev) => {
-      if ((ev.target as HTMLElement | null)?.closest(".reorder-stack, [data-open-account-groups]")) return;
+      if ((ev.target as HTMLElement | null)?.closest("button, .reorder-stack, [data-open-account-groups]")) return;
       const groupKey = head.dataset.toggleDesktopGroup;
       if (!groupKey) return;
       toggleDesktopCollapsedGroup(groupKey);
@@ -24439,20 +24530,38 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     });
   });
 
-  document.querySelectorAll<HTMLElement>("[data-desktop-brain-pid]").forEach((row) => {
-    row.addEventListener("click", async () => {
-      if (modal.kind !== "none") return;
-      const channelId = getLocalBrainChannelId(state);
-      clearUnreadForTarget(unreadKeyForAccount("api", channelId));
-      directTopicsOpen = false;
-      cueStageError = "";
-      viewMode = "provider";
-      await callCommand("switch_account", { providerId: "api", uuid: channelId }, null);
+  document.querySelectorAll<HTMLButtonElement>("[data-edit-brain-id],[data-edit-client-id]").forEach((btn) => {
+    btn.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const eid = btn.dataset.editBrainId || btn.dataset.editClientId;
+      const ext = (state.externalAgents ?? []).find((a) => a.id === eid);
+      if (!ext) return;
+      if (btn.dataset.editBrainId) await openBrainModal(ext);
+      else await openExternalAgentsModal(ext, "client");
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-delete-brain-id],[data-delete-client-id]").forEach((btn) => {
+    btn.addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const eid = btn.dataset.deleteBrainId || btn.dataset.deleteClientId;
+      if (!eid) return;
+      const ext = (state.externalAgents ?? []).find((a) => a.id === eid);
+      if (!window.confirm(t("抹去「{0}」？", ext?.name ?? eid))) return;
+      const deleted = await callCommand("delete_external_agent", { id: eid });
+      if (deleted && snapshot?.settings.computerUse?.localBrainAgentId === eid) {
+        const prevCu = snapshot.settings.computerUse;
+        snapshot = await invoke<ManagerSnapshot>("update_computer_use_settings", {
+          settings: { ...prevCu, localBrainAgentId: null, localBrainAgentKeys: (prevCu.localBrainAgentKeys ?? []).filter((k) => !k.endsWith(`:${eid}`)) },
+        });
+        rerenderPreservingScroll();
+      }
     });
   });
 
   document.querySelectorAll<HTMLElement>("[data-desktop-ext-id]").forEach((row) => {
-    row.addEventListener("click", async () => {
+    row.addEventListener("click", async (ev) => {
+      if ((ev.target as HTMLElement | null)?.closest("button")) return;
       if (modal.kind !== "none") return;
       const eid = row.dataset.desktopExtId;
       const ext = findDirectExternalAgentById(state, eid);
@@ -33639,18 +33748,6 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     modal.supportsVisionDraft = (ev.currentTarget as HTMLInputElement).checked;
   });
 
-  document.querySelector("#brain-open-direct-btn")?.addEventListener("click", async () => {
-    if (modal.kind !== "brain" || modal.saving) return;
-    const channelId = getLocalBrainChannelId(state);
-    cueStageError = "";
-    viewMode = "provider";
-    await setModal({ kind: "none" });
-    const ok = await callCommand("switch_account", { providerId: "api", uuid: channelId }, null);
-    if (ok && isMobilePlatform(state.platform)) {
-      await setModal({ kind: "cue-auth", providerId: "api", uuid: channelId });
-    }
-  });
-
   document.querySelector("#brain-open-external-btn")?.addEventListener("click", () => {
     if (modal.kind !== "brain" || modal.saving) return;
     void openExternalAgentsModal();
@@ -33687,6 +33784,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
           supportsVision: cur.supportsVisionDraft,
           enableComputerUse: isDesktop ? Boolean(snapshot?.settings.computerUse?.enabled) : false,
           avatarUrl: null,
+          category: "brain",
         });
         if (!saved) return;
       }
@@ -33714,6 +33812,31 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       cur.saving = false;
       if (modal === cur) rerenderPreservingScroll();
     }
+  });
+
+  document.querySelector<HTMLInputElement>("#keqing-search-input")?.addEventListener("input", (ev) => {
+    const q = (ev.target as HTMLInputElement).value.trim().toLowerCase();
+    document.querySelectorAll<HTMLElement>("[data-keqing-search]").forEach((card) => {
+      card.style.display = !q || (card.dataset.keqingSearch ?? "").includes(q) ? "" : "none";
+    });
+    const missing = document.querySelector<HTMLDetailsElement>(".keqing-missing");
+    if (missing && q) missing.open = true;
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-client-preset-idx]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (modal.kind !== "external-agents" || modal.saving) return;
+      const preset = CLIENT_PRESETS[Number(btn.dataset.clientPresetIdx ?? "-1")];
+      if (!preset) return;
+      modal.formKind = "local_cli";
+      modal.categoryDraft = "client";
+      modal.providerPresetDraft = preset.presetId;
+      modal.nameDraft = preset.label;
+      modal.commandDraft = preset.command;
+      modal.argsDraft = preset.args;
+      modal.error = undefined;
+      render();
+    });
   });
 
   document.querySelectorAll<HTMLButtonElement>("[data-ext-preset-idx]").forEach((btn) => {
@@ -34499,9 +34622,23 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     render();
   });
 
-  document.querySelector("#ext-agent-save-btn")?.addEventListener("click", async () => {
+  document.querySelectorAll("#ext-agent-save-btn, #ext-agent-save-footer-btn").forEach((saveBtn) => saveBtn.addEventListener("click", async () => {
     if (modal.kind !== "external-agents" || modal.saving) return;
     const currentModal = modal;
+    if (currentModal.categoryDraft === "client") {
+      const preset = CLIENT_PRESETS.find((c) => c.presetId === currentModal.providerPresetDraft);
+      if (!preset || !clientPresetDetect(preset)?.path) {
+        currentModal.error = t("请先选择一个已检测到的本地客户端");
+        render();
+        return;
+      }
+      currentModal.formKind = "local_cli";
+      currentModal.commandDraft = clientPresetDetect(preset)?.path || preset.command;
+      currentModal.argsDraft = preset.args;
+      if (!currentModal.nameDraft.trim()) currentModal.nameDraft = preset.label;
+    }
+    const beforeClientIds = new Set((snapshot?.externalAgents ?? []).map((e) => e.id));
+    const wasEditingClient = Boolean(currentModal.editingId);
     currentModal.saving = true;
     currentModal.error = undefined;
     render();
@@ -34509,6 +34646,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       const args = currentModal.argsDraft.trim()
         ? currentModal.argsDraft.trim().split(/\s+/)
         : [];
+      console.info("[keqing-diag] save start", { category: currentModal.categoryDraft, preset: currentModal.providerPresetDraft, name: currentModal.nameDraft, command: currentModal.commandDraft, busy });
       const saved = await callCommand("upsert_external_agent", {
         id: currentModal.editingId,
         kind: currentModal.formKind,
@@ -34523,7 +34661,49 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         supportsVision: currentModal.supportsVisionDraft,
         enableComputerUse: currentModal.enableComputerUseDraft,
         avatarUrl: currentModal.avatarUrlDraft.trim() || null,
+        category: currentModal.categoryDraft || (currentModal.formKind === "local_cli" ? "client" : ""),
       });
+      if (currentModal.categoryDraft === "client") {
+        console.info("[keqing-diag] save result", { saved, error: currentModal.error, externalAgents: (snapshot?.externalAgents ?? []).map((e) => [e.name, e.category, e.kind]) });
+        if (!saved) {
+          if (!currentModal.error) currentModal.error = t("客卿保存未执行，请重试");
+          return;
+        }
+        let added = (snapshot?.externalAgents ?? []).find(
+          (e) => isClientAgent(e) && (wasEditingClient ? e.id === currentModal.editingId : !beforeClientIds.has(e.id))
+        );
+        if (!added) {
+          try {
+            const fresh = await invoke<ManagerSnapshot>("get_manager_state");
+            if (acceptSnapshot(fresh)) {
+              added = (snapshot?.externalAgents ?? []).find(
+                (e) => isClientAgent(e) && (wasEditingClient ? e.id === currentModal.editingId : !beforeClientIds.has(e.id))
+              );
+            }
+          } catch {
+            // fall through to visible error below
+          }
+        }
+        if (!added) {
+          currentModal.error = t("客卿保存后未在名录中找到，请重试或查看诊断日志");
+          return;
+        }
+        desktopCollapsedGroups.delete("client:all");
+        saveStringSetStorage(DESKTOP_COLLAPSED_GROUPS_KEY, desktopCollapsedGroups);
+        await setModal({ kind: "none" });
+        if (wasEditingClient) {
+          desktopTab = "contacts";
+          showInlineNotice(t("客卿已更新"));
+          render();
+        } else {
+          viewMode = "provider";
+          desktopTab = "chats";
+          const ok = await callCommand("switch_account", { providerId: "cli", uuid: added.id }, null);
+          showInlineNotice(ok ? t("客卿已添加，已打开聊天") : t("客卿已添加，在名录客卿分组中点击即可聊天"));
+          render();
+        }
+        return;
+      }
       if (saved && modal === currentModal) {
         currentModal.editingId = null;
         currentModal.nameDraft = "";
@@ -34543,7 +34723,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       currentModal.saving = false;
       render();
     }
-  });
+  }));
 
   if (modal.kind === "account-groups") {
     const gm = modal;
@@ -36619,6 +36799,8 @@ function accountModalVisualSignature(s: ManagerSnapshot): string {
 
 function brainModalVisualSignature(s: ManagerSnapshot): string {
   return JSON.stringify({
+    localBrainAgentId: s.settings.computerUse?.localBrainAgentId ?? null,
+    localBrainAgentKeys: s.settings.computerUse?.localBrainAgentKeys ?? [],
     accounts: s.accounts.map((a) => [a.providerId, a.uuid, a.alias, a.authState]),
     externalAgents: (s.externalAgents ?? []).map((e) => [
       e.id,
@@ -36657,7 +36839,7 @@ function syncModalVisualSignature(s: ManagerSnapshot): string {
 
 function externalAgentsModalVisualSignature(s: ManagerSnapshot): string {
   return JSON.stringify(
-    (s.externalAgents ?? []).map((e) => [e.id, e.kind, e.name, e.baseUrl, e.model, e.command, e.hostDeviceId ?? ""])
+    (s.externalAgents ?? []).map((e) => [e.id, e.kind, e.name, e.baseUrl, e.model, e.command, e.category ?? "", e.providerPreset ?? "", e.hostDeviceId ?? ""])
   );
 }
 

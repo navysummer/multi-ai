@@ -1401,6 +1401,9 @@ pub struct ExternalAgentRecord {
   pub host_device_name: Option<String>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub avatar_url: Option<String>,
+  /// "brain" 内置大脑 / "client" 客卿客户端 / "" legacy
+  #[serde(default)]
+  pub category: String,
 }
 
 pub fn sanitize_custom_avatar_url(raw: Option<&str>) -> Result<Option<String>, String> {
@@ -2021,15 +2024,74 @@ pub fn plugin_mode_from_key(key: &AccountKey) -> Option<&str> {
 }
 
 pub fn base_account_key(key: &AccountKey) -> AccountKey {
-  if key.provider_id.is_cue() || key.provider_id.is_plugin() {
-    if let Some((base_uuid, _)) = parse_cue_role_uuid(&key.uuid) {
-      return AccountKey {
-        provider_id: key.provider_id.clone(),
-        uuid: base_uuid,
-      };
-    }
+  // 实例键 uuid 形如 base#instance（观星台格/会盟成员/分身），
+  // 基础账号键剥离实例后缀；cue 角色/plugin 模式同此格式，兼容旧数据。
+  if let Some((base_uuid, _)) = parse_cue_role_uuid(&key.uuid) {
+    return AccountKey {
+      provider_id: key.provider_id.clone(),
+      uuid: base_uuid,
+    };
   }
   key.clone()
+}
+
+/// 解析实例 uuid：返回 (基础账号 uuid, 实例 id)。
+pub fn parse_instance_uuid(raw: &str) -> Option<(String, Option<String>)> {
+  parse_cue_role_uuid(raw)
+}
+
+/// 构造实例键：warm pool 以账号+实例为键，同账号多实例互不影响。
+/// instance_id 为空即主实例（uuid 不带后缀，与存量行为一致）。
+pub fn instance_account_key(provider_id: ProviderId, account_uuid: &str, instance_id: &str) -> Option<AccountKey> {
+  let base = normalize_uuid(account_uuid)?;
+  let inst = instance_id.trim();
+  if inst.is_empty() {
+    return Some(AccountKey { provider_id, uuid: base });
+  }
+  if inst.chars().count() > 128 || inst.chars().any(char::is_whitespace) {
+    return None;
+  }
+  Some(AccountKey { provider_id, uuid: format!("{base}#{inst}") })
+}
+
+/// 实例键对应的独立 store uuid（macOS data_store_identifier / Win·Linux profile 目录名）。
+/// 主实例=账号 uuid；分身=派生 uuid。cue/plugin 保持旧行为（基础 uuid）。
+pub fn store_uuid_for_key(key: &AccountKey) -> Option<Uuid> {
+  let (base, inst) = parse_instance_uuid(&key.uuid)?;
+  match inst {
+    None => Uuid::parse_str(&base).ok(),
+    Some(inst) => {
+      if key.provider_id.is_cue() || key.provider_id.is_plugin() {
+        Uuid::parse_str(&base).ok()
+      } else {
+        derive_instance_uuid(&base, &inst)
+      }
+    }
+  }
+}
+
+/// 会话级隔离：由账号 uuid + 实例 id 确定性派生独立 store uuid。
+/// 主实例（instance_id 为空）即账号 uuid 本身；分身实例得到互不相同、
+/// 且与账号主 store 不同的派生 uuid，cookie/localStorage/session 全隔离。
+pub fn derive_instance_uuid(account_uuid: &str, instance_id: &str) -> Option<Uuid> {
+  let base = Uuid::parse_str(account_uuid.trim()).ok()?;
+  let inst = instance_id.trim();
+  if inst.is_empty() {
+    return Some(base);
+  }
+  use sha2::{Digest, Sha256};
+  let mut hasher = Sha256::new();
+  hasher.update(b"multi-ai-isolated-instance-v1\0");
+  hasher.update(base.as_bytes());
+  hasher.update(b"\0");
+  hasher.update(inst.as_bytes());
+  let digest = hasher.finalize();
+  let mut bytes = [0u8; 16];
+  bytes.copy_from_slice(&digest[..16]);
+  // 标记为 version 5 / RFC4122 variant，保证是合法 UUID。
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  Some(Uuid::from_bytes(bytes))
 }
 
 pub fn cue_role_uid_from_key(key: &AccountKey) -> Option<&str> {
@@ -3206,6 +3268,13 @@ fn migrate_from_value(root: impl std::borrow::Borrow<Value>) -> Result<(Accounts
         host_device_id,
         host_device_name,
         avatar_url,
+        category: ext_obj
+          .get("category")
+          .and_then(|v| v.as_str())
+          .map(str::trim)
+          .filter(|s| matches!(*s, "brain" | "client"))
+          .unwrap_or("")
+          .to_string(),
       });
     }
   }

@@ -1161,6 +1161,7 @@ impl SessionManager {
     supports_vision: Option<bool>,
     enable_computer_use: Option<bool>,
     avatar_url: Option<String>,
+    category: Option<String>,
   ) -> Result<ManagerSnapshot, String> {
     let mut locked = self.inner.lock().await;
     let existing_pos = id
@@ -1184,6 +1185,7 @@ impl SessionManager {
       enable_computer_use.unwrap_or(false),
       avatar_url.as_deref(),
       created_at,
+      category.as_deref().unwrap_or(""),
     )?;
 
     let local_dev_id = locked.store.settings.webdav.ensure_device_id();
@@ -3409,7 +3411,7 @@ impl SessionManager {
       let _member_guard = member_lock.try_lock()
         .map_err(|_| "该成员正在处理其他任务，请稍后再同契".to_string())?;
       let (wv, _) = self
-        .ensure_group_member_webview_ready(app, &member_key)
+        .ensure_group_member_webview_ready(app, &group_id, &member_key)
         .await?;
       Self::wake_and_settle_group_webview(&wv).await;
 
@@ -3701,8 +3703,19 @@ impl SessionManager {
   pub(super) async fn ensure_group_member_webview_ready(
     self: &Arc<Self>,
     app: &AppHandle,
+    group_id: &str,
     key: &AccountKey,
   ) -> Result<(tauri::Webview, u64), String> {
+    // 会盟隔离：成员 webview 按会盟+成员实例派生独立 store，
+    // 同账号在两个会盟互不影响；cue/plugin/external 保持原键。
+    let base_key = base_account_key(key);
+    let inst_key = if key.provider_id.is_cue() || key.provider_id.is_plugin() || key.provider_id.is_external() {
+      key.clone()
+    } else {
+      instance_account_key(key.provider_id.clone(), &base_key.uuid, &format!("group-{group_id}"))
+        .unwrap_or_else(|| key.clone())
+    };
+    let key = &inst_key;
     let (account, pending_view) = {
       let locked = self.inner.lock().await;
       let account = Self::find_group_member_account_locked(&locked, key)
@@ -3713,9 +3726,12 @@ impl SessionManager {
       let pending_view = locked.warm_pool.get(key).map(|entry| {
         (entry.view_instance_id, entry.readiness.subscribe())
       });
-      (account.clone(), pending_view)
+      let mut account = account.clone();
+      account.uuid = key.uuid.clone();
+      (account, pending_view)
     };
 
+    let was_pending = pending_view.is_none();
     let (view_id, mut readiness) = match pending_view {
       Some(view) => view,
       None => self.prewarm_desktop_account_with_limit(app, account, true).await?
@@ -3731,6 +3747,26 @@ impl SessionManager {
         .map_err(|_| "该令牌页面已合上".to_string())?;
     }
 
+    // 会盟实例 cookie 播种（仅新实例）：从主实例复制登录态。
+    if was_pending && key.uuid.contains('#') {
+      let labels = {
+        let locked = self.inner.lock().await;
+        (
+          locked.warm_pool.get(&base_key).map(|e| e.webview_label.clone()),
+          locked.warm_pool.get(key).map(|e| e.webview_label.clone()),
+        )
+      };
+      if let (Some(bl), Some(il)) = labels {
+        if let (Some(bwv), Some(iwv)) = (app.get_webview(&bl), app.get_webview(&il)) {
+          if let Ok(cookies) = bwv.cookies() {
+            for cookie in cookies {
+              let _ = iwv.set_cookie(cookie);
+            }
+            let _ = iwv.eval("window.location.reload();");
+          }
+        }
+      }
+    }
     let mut locked = self.inner.lock().await;
     if Self::find_group_member_account_locked(&locked, key)
       .is_some_and(|account| account.auth_state == AuthState::LoggedOut)

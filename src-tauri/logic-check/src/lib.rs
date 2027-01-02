@@ -923,3 +923,58 @@ mod isolation_tests {
     assert_eq!(account_store_id(a), account_store_id(a));
   }
 }
+
+// 会话级隔离镜像：与 storage::derive_instance_uuid 同算法。
+pub fn derive_instance_uuid(account_uuid: &str, instance_id: &str) -> Option<uuid::Uuid> {
+  let base = uuid::Uuid::parse_str(account_uuid.trim()).ok()?;
+  let inst = instance_id.trim();
+  if inst.is_empty() { return Some(base); }
+  use sha2::{Digest, Sha256};
+  let mut hasher = Sha256::new();
+  hasher.update(b"multi-ai-isolated-instance-v1\0");
+  hasher.update(base.as_bytes());
+  hasher.update(b"\0");
+  hasher.update(inst.as_bytes());
+  let digest = hasher.finalize();
+  let mut bytes = [0u8; 16];
+  bytes.copy_from_slice(&digest[..16]);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  Some(uuid::Uuid::from_bytes(bytes))
+}
+#[cfg(test)]
+mod session_isolation_tests {
+  use super::*;
+  #[test]
+  fn derived_instances_isolated_and_deterministic() {
+    let a = "11111111-1111-4111-8111-111111111111";
+    let b = "22222222-2222-4222-8222-222222222222";
+    // 主实例 = 账号 uuid
+    assert_eq!(derive_instance_uuid(a, "").unwrap().to_string(), a);
+    // 确定性：同账号同实例同派生
+    assert_eq!(derive_instance_uuid(a, "ms-cell-0"), derive_instance_uuid(a, "ms-cell-0"));
+    // 同账号不同实例互不相同，且不同于主 store
+    assert_ne!(derive_instance_uuid(a, "ms-cell-0"), derive_instance_uuid(a, "ms-cell-1"));
+    assert_ne!(derive_instance_uuid(a, "ms-cell-0").unwrap().to_string(), a);
+    // 不同账号同实例名也互不相同
+    assert_ne!(derive_instance_uuid(a, "ms-cell-0"), derive_instance_uuid(b, "ms-cell-0"));
+    // 非法 uuid
+    assert!(derive_instance_uuid("nope", "x").is_none());
+  }
+
+  #[test]
+  fn embedded_and_group_instance_keys_unique() {
+    // 内嵌多槽位：同账号 ms-cell-0/1 键与 store 均不同
+    let a = "11111111-1111-4111-8111-111111111111";
+    let k0 = format!("{a}#ms-cell-0");
+    let k1 = format!("{a}#ms-cell-1");
+    assert_ne!(k0, k1);
+    assert_ne!(derive_instance_uuid(a, "ms-cell-0"), derive_instance_uuid(a, "ms-cell-1"));
+    // 会盟隔离：同账号两个会盟实例不同，且不同于观星台格与主实例
+    assert_ne!(derive_instance_uuid(a, "group-g1"), derive_instance_uuid(a, "group-g2"));
+    assert_ne!(derive_instance_uuid(a, "group-g1"), derive_instance_uuid(a, "ms-cell-0"));
+    assert_ne!(derive_instance_uuid(a, "group-g1").unwrap().to_string(), a);
+    // 同会盟重开复用同一派生 store（登录保留）
+    assert_eq!(derive_instance_uuid(a, "group-g1"), derive_instance_uuid(a, "group-g1"));
+  }
+}

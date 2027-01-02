@@ -1335,6 +1335,45 @@ async fn switch_account(
 }
 
 #[tauri::command]
+async fn open_isolated_chat(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  provider_id: String,
+  uuid: String,
+  instance_id: String,
+) -> Result<String, String> {
+  #[cfg(desktop)]
+  {
+    mgr
+      .open_isolated_chat(&app, &provider_id, &uuid, &instance_id)
+      .await
+  }
+  #[cfg(not(desktop))]
+  {
+    let _ = (app, mgr, provider_id, uuid, instance_id);
+    Err("隔离分身仅桌面端可用".to_string())
+  }
+}
+
+#[tauri::command]
+async fn set_extra_desktop_webviews(
+  app: AppHandle,
+  mgr: State<'_, Arc<SessionManager>>,
+  specs: Vec<crate::session_manager::DesktopWebviewRectSpec>,
+  hidden: bool,
+) -> Result<(), String> {
+  #[cfg(desktop)]
+  {
+    mgr.set_extra_desktop_webviews(&app, specs, hidden).await
+  }
+  #[cfg(not(desktop))]
+  {
+    let _ = (app, mgr, specs, hidden);
+    Ok(())
+  }
+}
+
+#[tauri::command]
 async fn set_modal_active(
   app: AppHandle,
   mgr: State<'_, Arc<SessionManager>>,
@@ -3640,6 +3679,7 @@ async fn upsert_external_agent(
   supports_vision: Option<bool>,
   enable_computer_use: Option<bool>,
   avatar_url: Option<String>,
+  category: Option<String>,
 ) -> Result<ManagerSnapshot, String> {
   if webview.label() != "manager" {
     return Err("仅令牌管理页可以管理 API / CLI 成员".to_string());
@@ -3659,6 +3699,7 @@ async fn upsert_external_agent(
       supports_vision,
       enable_computer_use,
       avatar_url,
+      category,
     )
     .await?;
   mgr.push_local_host_presence(&app).await;
@@ -3759,6 +3800,180 @@ async fn resolve_desktop_approval(
   mgr
     .resolve_desktop_approval_by_id(&app, &approval_id, &decision)
     .await
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CliClientDetect {
+  command: String,
+  path: Option<String>,
+  version: Option<String>,
+  #[serde(rename = "searchedDirs")]
+  searched_dirs: usize,
+}
+
+/// 候选搜索目录：进程 PATH + 登录 shell PATH（macOS GUI 缺失）+ 常见安装目录。
+fn cli_search_dirs(home: &str, path_env: Option<&std::ffi::OsStr>, login_path: Option<&str>) -> Vec<std::path::PathBuf> {
+  let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+  let push = |d: std::path::PathBuf, dirs: &mut Vec<std::path::PathBuf>| {
+    if !d.as_os_str().is_empty() && !dirs.contains(&d) { dirs.push(d); }
+  };
+  if let Some(paths) = path_env {
+    for d in std::env::split_paths(paths) { push(d, &mut dirs); }
+  }
+  if let Some(lp) = login_path {
+    for d in std::env::split_paths(lp) { push(d, &mut dirs); }
+  }
+  #[cfg(unix)]
+  for extra in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/opt/local/bin"] {
+    push(std::path::PathBuf::from(extra), &mut dirs);
+  }
+  if !home.is_empty() {
+    let h = std::path::PathBuf::from(home);
+    for extra in [
+      ".local/bin", ".npm-global/bin", ".cargo/bin", ".bun/bin", ".volta/bin", ".deno/bin",
+      ".yarn/bin", ".config/yarn/global/node_modules/.bin", ".local/share/pnpm", "Library/pnpm",
+      ".asdf/shims", ".local/share/mise/shims", ".mise/shims",
+      // 官方安装脚本目录
+      ".grok/bin", ".stepcode/bin", ".minimax-code/bin", ".kimi-code/bin", ".opencode/bin",
+      ".claude/bin", ".codex/bin", ".pi/bin", ".omp/bin", ".hermes/bin", ".openclaw/bin",
+      ".local/share/uv/tools", ".antigravity/bin", ".gemini/bin",
+    ] {
+      push(h.join(extra), &mut dirs);
+    }
+    // Node 版本管理器：nvm / fnm 多版本 bin
+    for base in [".nvm/versions/node", ".fnm/node-versions", ".local/share/fnm/node-versions"] {
+      if let Ok(entries) = std::fs::read_dir(h.join(base)) {
+        for e in entries.flatten() {
+          push(e.path().join("bin"), &mut dirs);
+          push(e.path().join("installation/bin"), &mut dirs);
+        }
+      }
+    }
+  }
+  dirs
+}
+
+#[cfg(unix)]
+fn login_shell_path() -> Option<String> {
+  let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_string());
+  let mut child = std::process::Command::new(&shell)
+    .args(["-lc", "printf %s \"$PATH\""])
+    .stdout(std::process::Stdio::piped())
+    .stderr(std::process::Stdio::null())
+    .spawn()
+    .ok()?;
+  let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+  loop {
+    match child.try_wait() {
+      Ok(Some(_)) => break,
+      Ok(None) => {
+        if std::time::Instant::now() > deadline {
+          let _ = child.kill();
+          return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+      }
+      Err(_) => return None,
+    }
+  }
+  use std::io::Read;
+  let mut buf = String::new();
+  child.stdout.take()?.read_to_string(&mut buf).ok()?;
+  let buf = buf.trim().to_string();
+  if buf.is_empty() { None } else { Some(buf) }
+}
+
+fn is_executable_file(p: &std::path::Path) -> bool {
+  if !p.is_file() { return false; }
+  #[cfg(unix)]
+  {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(p).map(|m| m.permissions().mode() & 0o111 != 0).unwrap_or(false)
+  }
+  #[cfg(not(unix))]
+  { true }
+}
+
+#[tauri::command]
+async fn detect_cli_clients(
+  webview: tauri::Webview,
+  commands: Vec<String>,
+) -> Result<Vec<CliClientDetect>, String> {
+  if webview.label() != "manager" {
+    return Err("仅令牌管理页可以检测本地客户端".to_string());
+  }
+  let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_default();
+  #[cfg(unix)]
+  let login_path = tokio::task::spawn_blocking(login_shell_path).await.ok().flatten();
+  #[cfg(not(unix))]
+  let login_path: Option<String> = None;
+  let dirs = cli_search_dirs(&home, std::env::var_os("PATH").as_deref(), login_path.as_deref());
+  let searched_dirs = dirs.len();
+  let mut found_list: Vec<(String, Option<std::path::PathBuf>)> = Vec::new();
+  for raw in commands.into_iter().take(48) {
+    let command = raw.trim().to_string();
+    if command.is_empty() || command.contains(['\n', '\r', '\0', '/', '\\']) {
+      found_list.push((command, None));
+      continue;
+    }
+    let mut found: Option<std::path::PathBuf> = None;
+    for dir in &dirs {
+      let cand = dir.join(&command);
+      if is_executable_file(&cand) { found = Some(cand); break; }
+      #[cfg(windows)]
+      for ext in ["exe", "cmd", "bat", "ps1"] {
+        let cand = dir.join(format!("{command}.{ext}"));
+        if cand.is_file() { found = Some(cand); break; }
+      }
+      if found.is_some() { break; }
+    }
+    found_list.push((command, found));
+  }
+  // 并行取版本；版本失败/超时不影响已安装判定（文件存在即可选）
+  let mut handles = Vec::new();
+  for (command, found) in found_list {
+    handles.push(tokio::spawn(async move {
+      let version = match &found {
+        Some(path) => {
+          let path_buf = path.clone();
+          let run = tokio::task::spawn_blocking(move || {
+            std::process::Command::new(&path_buf).arg("--version").output()
+          });
+          match tokio::time::timeout(std::time::Duration::from_secs(2), run).await {
+            Ok(Ok(Ok(o))) => {
+              let text = String::from_utf8_lossy(if o.stdout.is_empty() { &o.stderr } else { &o.stdout });
+              text.lines().next().map(|l| l.trim().chars().take(80).collect::<String>()).filter(|l| !l.is_empty())
+            }
+            _ => None,
+          }
+        }
+        None => None,
+      };
+      CliClientDetect { command, path: found.map(|p| p.to_string_lossy().to_string()), version, searched_dirs }
+    }));
+  }
+  let mut out = Vec::new();
+  for h in handles {
+    if let Ok(r) = h.await { out.push(r); }
+  }
+  Ok(out)
+}
+
+#[cfg(test)]
+mod cli_detect_tests {
+  use super::*;
+  #[test]
+  fn search_dirs_cover_official_installers() {
+    let dirs = cli_search_dirs("/Users/test", Some(std::ffi::OsStr::new("/usr/bin:/opt/homebrew/bin")), Some("/Users/test/.stepcode/bin:/usr/bin"));
+    let strs: Vec<String> = dirs.iter().map(|d| d.to_string_lossy().to_string()).collect();
+    for expect in ["/Users/test/.grok/bin", "/Users/test/.stepcode/bin", "/Users/test/.minimax-code/bin", "/Users/test/.kimi-code/bin", "/Users/test/.opencode/bin", "/Users/test/.local/bin", "/Users/test/.bun/bin", "/Users/test/Library/pnpm"] {
+      assert!(strs.iter().any(|d| d == expect), "missing {expect}");
+    }
+    // 去重
+    let mut sorted = strs.clone(); sorted.sort(); sorted.dedup();
+    assert_eq!(sorted.len(), strs.len());
+  }
 }
 
 #[tauri::command]
@@ -4765,6 +4980,8 @@ pub fn run() {
       reveal_downloaded_file,
       pick_download_directory,
       switch_account,
+      open_isolated_chat,
+      set_extra_desktop_webviews,
       set_modal_active,
       focus_manager_webview,
       open_muse_network_url,
@@ -4823,6 +5040,7 @@ pub fn run() {
       append_group_shared_context,
       upsert_external_agent,
       delete_external_agent,
+      detect_cli_clients,
       fetch_openai_models,
       check_desktop_control_permissions,
       get_desktop_queue_status,

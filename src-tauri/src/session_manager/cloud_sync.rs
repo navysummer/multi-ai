@@ -1230,6 +1230,7 @@ impl SessionManager {
             avatar_url: crate::storage::sanitize_custom_avatar_url(ext.avatar_url.as_deref())
               .ok()
               .flatten(),
+            category: ext.category.clone(),
           }
         } else {
           let Ok(mut norm) = group_transport::normalize_external_agent_input(
@@ -1247,6 +1248,7 @@ impl SessionManager {
             ext.enable_computer_use,
             ext.avatar_url.as_deref(),
             Some(ext.created_at_ms),
+            &ext.category,
           ) else {
             continue;
           };

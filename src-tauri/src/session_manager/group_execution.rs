@@ -2408,7 +2408,7 @@ impl SessionManager {
     }
 
     let (wv, view_instance_id) =
-      match self.ensure_group_member_webview_ready(app, member_key).await {
+      match self.ensure_group_member_webview_ready(app, group_id, member_key).await {
         Ok(pair) => pair,
         Err(err) => {
           self

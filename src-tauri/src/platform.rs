@@ -4662,7 +4662,7 @@ pub fn extract_identity_hint_from_cookies(specs: &[ImportedCookieSpec]) -> Optio
     .or_else(|| candidates.into_iter().next())
 }
 
-#[cfg(all(desktop, any(test, not(any(windows, target_os = "macos")))))]
+#[cfg(all(desktop, any(test, not(windows))))]
 pub fn imported_cookie_to_tauri(
   spec: &ImportedCookieSpec,
 ) -> Result<tauri::webview::Cookie<'static>, String> {

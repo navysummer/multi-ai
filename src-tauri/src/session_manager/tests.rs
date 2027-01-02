@@ -670,9 +670,11 @@
         Some(false),
         Some(false),
         None,
+        Some("brain".to_string()),
       )
       .await
       .expect("create api agent");
+    assert_eq!(api_snap.external_agents[0].category, "brain");
     assert_eq!(api_snap.external_agents.len(), 1);
     let api_key = api_snap.external_agents[0].account_key();
 
@@ -691,9 +693,11 @@
         None,
         None,
         None,
+        Some("client".to_string()),
       )
       .await
       .expect("create cli agent");
+    assert_eq!(cli_snap.external_agents[1].category, "client");
     assert_eq!(cli_snap.external_agents.len(), 2);
     let cli_key = cli_snap.external_agents[1].account_key();
 

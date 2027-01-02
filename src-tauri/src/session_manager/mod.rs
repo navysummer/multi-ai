@@ -14,7 +14,9 @@ use crate::storage::GroupThreadBinding;
 #[cfg(desktop)]
 use crate::storage::DirectApprovalOption;
 use crate::storage::{
-  base_account_key, cue_role_uid_from_key, detect_conflicts, format_cue_role_uuid,
+  base_account_key, cue_role_uid_from_key, derive_instance_uuid, detect_conflicts,
+  instance_account_key, parse_instance_uuid, store_uuid_for_key,
+  format_cue_role_uuid,
   load_or_migrate_store, normalize_idle_reclaim_mins, normalize_max_warm_desktop_views,
   normalize_reply_sound_preset, normalize_ui_zoom_percent, normalize_uuid, now_ms,
   parse_cue_role_uuid, AccountKey, AccountRecord, AccountStorage, AccountsStoreFile,
@@ -111,8 +113,6 @@ pub struct AccountPageError {
   pub message: String,
 }
 
-#[cfg(desktop)]
-#[cfg_attr(not(has_local_extensions), allow(dead_code))]
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesktopWebviewRectSpec {
@@ -124,6 +124,9 @@ pub struct DesktopWebviewRectSpec {
   pub height: f64,
   #[serde(default)]
   pub zoom_percent: Option<u16>,
+  /// 内嵌槽位实例 id（如观星台格 ms-cell-0）：同账号多格各自独立 store。
+  #[serde(default)]
+  pub instance_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -4618,11 +4621,17 @@ impl SessionManager {
       let keep_visible = Some(&entry.webview_label) == active_committed_label.as_ref()
         || (stage_loading_behind && Some(&entry.webview_label) == active_loading_label.as_ref())
         || extra_rects.contains_key(&entry.account_key);
-      let keep_group_behind =
-        group_work_behind && locked.in_flight_group_members.contains_key(&entry.account_key);
+      let keep_group_behind = group_work_behind
+        && locked
+          .in_flight_group_members
+          .keys()
+          .any(|k| base_account_key(k) == base_account_key(&entry.account_key));
       let keep_group_offscreen_win = !keep_visible
         && group_work_offscreen_win
-        && locked.in_flight_group_members.contains_key(&entry.account_key);
+        && locked
+          .in_flight_group_members
+          .keys()
+          .any(|k| base_account_key(k) == base_account_key(&entry.account_key));
       if keep_group_behind {
         Self::resume_warm_entry_if_needed(app, entry, auto_approve);
         let rect = (left_phys as i32, top_phys as i32, right_phys, wv_height_phys);

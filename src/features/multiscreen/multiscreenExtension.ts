@@ -115,7 +115,12 @@ function resolveTarget(snap: ManagerSnapshot, raw: string): MultiScreenTarget | 
   }
   if (kind === "ext" && a) {
     const ext = (snap.externalAgents ?? []).find((x) => x.id === a);
-    if (!ext) return null;
+    if (!ext) {
+      if (a === "00000000-0000-4000-8000-000000000b01") {
+        return { kind: "external", id: raw, providerId: "api", uuid: a, name: "内置大脑", platformTag: "API", badge: "API" };
+      }
+      return null;
+    }
     return {
       kind: "external",
       id: raw,
@@ -153,7 +158,7 @@ function buildOptions(snap: ManagerSnapshot, current: string): string {
     value: `ext|${e.id}`,
     label: `${e.name} · ${e.kind === "openai_api" ? "API" : "CLI"}`,
   }));
-  if (exts.length) groups.push({ label: "API / CLI", items: exts });
+  if (exts.length) groups.push({ label: "内置大脑 / 客卿", items: exts });
   const socials = (snap.customProviders ?? []).map((cp) => ({
     value: `social|${cp.id}`,
     label: `${cp.shortName || cp.name} · 自定义站点`,
@@ -227,10 +232,9 @@ function renderCell(ctx: DesktopExtensionContext, index: number): string {
       <button class="wx-pill-btn primary" data-ms-open="${index}" type="button">${esc(ctx.t("展开网页端"))}</button>
     </div>`;
   } else if (target.kind === "account" && !target.isProtocol) {
-    body = `<div class="ms-cell-guide">
-      <div class="ms-guide-title">${esc(target.name)}</div>
-      <div class="ms-guide-desc">${esc(ctx.t("借道令牌：复用现有网页隔离会话"))}</div>
-      <button class="wx-pill-btn primary" data-ms-open="${index}" type="button">${esc(ctx.t("展开网页端"))}</button>
+    // 内嵌多槽位：每格独立 webview 实例（派生 store），同令牌多格互不影响。
+    body = `<div class="ms-embedded-slot" data-ms-slot="${index}" data-ms-provider="${esc(target.providerId || "")}" data-ms-uuid="${esc(target.uuid || "")}" style="position:relative;flex:1;min-height:0;width:100%">
+      <div class="ms-cell-guide"><div class="ms-guide-desc">${esc(ctx.t("内嵌隔离实例载入中…"))}</div></div>
     </div>`;
   } else {
     const busy = Boolean(sending[index]);
@@ -248,6 +252,24 @@ function renderCell(ctx: DesktopExtensionContext, index: number): string {
   </section>`;
 }
 
+let slotSyncTimer: number | null = null;
+function syncEmbeddedSlots(): void {
+  if (slotSyncTimer !== null) window.clearTimeout(slotSyncTimer);
+  slotSyncTimer = window.setTimeout(() => {
+    const slots = Array.from(document.querySelectorAll<HTMLElement>("[data-ms-slot]"));
+    const specs = slots.map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        providerId: el.dataset.msProvider || "",
+        uuid: el.dataset.msUuid || "",
+        x: r.left, y: r.top, width: r.width, height: r.height,
+        instanceId: `ms-cell-${el.dataset.msSlot || "0"}`,
+      };
+    }).filter((sp) => sp.providerId && sp.uuid && sp.width > 10 && sp.height > 10);
+    void invoke("set_extra_desktop_webviews", { specs, hidden: specs.length === 0 }).catch(() => {});
+  }, 60);
+}
+
 function renderStage(ctx: DesktopExtensionContext): string {
   lastCtx = ctx;
   const stored = readStoredCount();
@@ -257,6 +279,7 @@ function renderStage(ctx: DesktopExtensionContext): string {
   }
   const count = cellCount();
   const cells = Array.from({ length: count }, (_, i) => renderCell(ctx, i)).join("");
+  syncEmbeddedSlots();
   return `<div class="ms-wrap">
     <div class="ms-toolbar">
       <div>
@@ -318,6 +341,7 @@ function bindEvents(ctx: DesktopExtensionContext): void {
   if (eventsBound) return;
   eventsBound = true;
 
+  window.addEventListener("resize", () => syncEmbeddedSlots());
   document.addEventListener("click", (ev) => {
     const el = ev.target as HTMLElement | null;
     const cur = lastCtx;
@@ -364,6 +388,21 @@ function bindEvents(ctx: DesktopExtensionContext): void {
     if (send) {
       const idx = Number(send.dataset.msSend);
       void sendCell(cur, idx);
+      return;
+    }
+    const isolated = el.closest<HTMLElement>("[data-ms-isolated]");
+    if (isolated) {
+      const idx = Number(isolated.dataset.msIsolated);
+      const target = resolveTarget(cur.snapshot, ui.cells[idx] ?? "");
+      if (target?.kind === "account" && target.providerId && target.uuid) {
+        void invoke<string>("open_isolated_chat", {
+          providerId: target.providerId,
+          uuid: target.uuid,
+          instanceId: `ms-cell-${idx}`,
+        })
+          .then((msg) => cur.showToast(msg))
+          .catch((err) => cur.showToast(String(err)));
+      }
       return;
     }
     const open = el.closest<HTMLElement>("[data-ms-open]");

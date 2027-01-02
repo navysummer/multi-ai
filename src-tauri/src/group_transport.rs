@@ -43,7 +43,14 @@ pub fn normalize_external_agent_input(
   enable_computer_use: bool,
   avatar_url: Option<&str>,
   created_at_ms: Option<u64>,
+  category: &str,
 ) -> Result<ExternalAgentRecord, String> {
+  let clean_category = match category.trim() {
+    "brain" => "brain",
+    "client" => "client",
+    _ => "",
+  }
+  .to_string();
   let clean_avatar_url = crate::storage::sanitize_custom_avatar_url(avatar_url)?;
   let clean_id = match id.map(str::trim).filter(|s| !s.is_empty()) {
     Some(raw) => normalize_uuid(raw).ok_or_else(|| "外部成员 ID 格式非法".to_string())?,
@@ -96,6 +103,7 @@ pub fn normalize_external_agent_input(
         host_device_id: None,
         host_device_name: None,
         avatar_url: clean_avatar_url,
+        category: clean_category.clone(),
       })
     }
     ExternalAgentKind::LocalCli => {
@@ -130,12 +138,13 @@ pub fn normalize_external_agent_input(
         args: clean_args,
         workdir: clean_workdir,
         created_at_ms: created_at_ms.unwrap_or_else(now_ms),
-        provider_preset: String::new(),
+        provider_preset: provider_preset.trim().chars().take(40).collect(),
         supports_vision: false,
         enable_computer_use: false,
         host_device_id: None,
         host_device_name: None,
         avatar_url: clean_avatar_url,
+        category: clean_category,
       })
     }
   }
@@ -1822,6 +1831,7 @@ mod tests {
       false,
       None,
       None,
+      "brain",
     );
     assert!(bad_url.is_err());
 
@@ -1840,6 +1850,7 @@ mod tests {
       true,
       None,
       None,
+      "brain",
     )
     .expect("localhost http should succeed");
     assert_eq!(local_ok.base_url, "http://127.0.0.1:11434/v1");
@@ -1869,8 +1880,10 @@ mod tests {
       false,
       None,
       None,
+      "client",
     )
     .expect("cli agent should succeed");
+    assert_eq!(cli_ok.category, "client");
     assert_eq!(cli_ok.command, "claude");
     assert_eq!(cli_ok.account_key().provider_id.as_str(), "cli");
   }
