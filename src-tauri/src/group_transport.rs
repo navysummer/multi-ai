@@ -16,7 +16,7 @@ use serde_json::Value;
 #[cfg(desktop)]
 use std::io::{Read, Write};
 #[cfg(desktop)]
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone)]
@@ -302,6 +302,62 @@ pub fn build_cli_args_and_stdin(args: &[String], prompt: &str) -> (Vec<String>, 
     (resolved, None)
   } else {
     (args.to_vec(), Some(prompt.to_string()))
+  }
+}
+
+
+/// Windows .cmd/.bat 不能被 CreateProcess 直接启动，须经 cmd /C。
+/// 纯函数（全平台编译便于单测）：批量文件返回完整命令行，否则 None。
+pub(crate) fn windows_batch_command_line(program: &str, args: &[String]) -> Option<String> {
+  let lower = program.trim().trim_matches('"').to_ascii_lowercase();
+  if !(lower.ends_with(".cmd") || lower.ends_with(".bat")) {
+    return None;
+  }
+  fn quote(token: &str) -> String {
+    // 始终加引号；内嵌引号双写，% 双写防 cmd 变量展开，换行压为空格防注入新命令。
+    let cleaned = token.replace(['\n', '\r'], " ");
+    format!("\"{}\"", cleaned.replace('"', "\"\"").replace('%', "%%"))
+  }
+  let mut line = quote(program.trim().trim_matches('"'));
+  for arg in args {
+    line.push(' ');
+    line.push_str(&quote(arg));
+  }
+  Some(line)
+}
+
+/// 构造本地 CLI 命令：Windows 批量文件走 cmd /C，其余直接启动。
+pub(crate) fn cli_command(program: &str, args: &[String]) -> std::process::Command {
+  #[cfg(windows)]
+  if let Some(line) = windows_batch_command_line(program, args) {
+    use std::os::windows::process::CommandExt;
+    let mut cmd = std::process::Command::new("cmd");
+    cmd.raw_arg("/C");
+    cmd.raw_arg(line);
+    return cmd;
+  }
+  let mut cmd = std::process::Command::new(program);
+  cmd.args(args);
+  cmd
+}
+
+#[cfg(test)]
+mod cli_command_tests {
+  use super::*;
+  #[test]
+  fn batch_files_go_through_cmd_with_quoting() {
+    let line = windows_batch_command_line(
+      r"C:\Users\a b\AppData\Roaming\npm\claude.cmd",
+      &["-p".to_string(), "hi & bye %PATH%".to_string()],
+    )
+    .expect("cmd file");
+    assert!(line.starts_with("\"C:\\Users\\a b\\AppData\\Roaming\\npm\\claude.cmd\""));
+    assert!(line.contains("\"hi & bye %%PATH%%\""), "{line}");
+    assert!(windows_batch_command_line(r"C:\bin\claude.exe", &[]).is_none());
+    assert!(windows_batch_command_line("/usr/local/bin/claude", &[]).is_none());
+    assert!(windows_batch_command_line("tool.BAT", &["x\"y".to_string()])
+      .unwrap()
+      .contains("\"x\"\"y\""));
   }
 }
 
@@ -1496,6 +1552,12 @@ fn build_augmented_path() -> Option<String> {
       "/usr/bin".to_string(),
       "/bin".to_string(),
     ];
+    #[cfg(target_os = "linux")]
+    extras.extend([
+      "/snap/bin".to_string(),
+      "/var/lib/flatpak/exports/bin".to_string(),
+      "/home/linuxbrew/.linuxbrew/bin".to_string(),
+    ]);
     if !home.is_empty() {
       extras.push(format!("{home}/.local/bin"));
       extras.push(format!("{home}/.npm-global/bin"));
@@ -1508,7 +1570,35 @@ fn build_augmented_path() -> Option<String> {
     }
     Some(parts.join(":"))
   }
-  #[cfg(not(unix))]
+  #[cfg(windows)]
+  {
+    let cur = std::env::var("PATH").unwrap_or_default();
+    let mut parts: Vec<String> = if cur.is_empty() {
+      Vec::new()
+    } else {
+      cur.split(';').map(|s| s.to_string()).collect()
+    };
+    let mut extras: Vec<String> = Vec::new();
+    if let Ok(appdata) = std::env::var("APPDATA") {
+      extras.push(format!("{appdata}\\npm"));
+    }
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+      extras.push(format!("{local}\\pnpm"));
+      extras.push(format!("{local}\\Microsoft\\WindowsApps"));
+    }
+    if let Ok(home) = std::env::var("USERPROFILE") {
+      for rel in ["scoop\\shims", ".volta\\bin", ".bun\\bin", ".cargo\\bin", ".local\\bin"] {
+        extras.push(format!("{home}\\{rel}"));
+      }
+    }
+    for ex in extras {
+      if !parts.iter().any(|p| p.eq_ignore_ascii_case(&ex)) {
+        parts.push(ex);
+      }
+    }
+    Some(parts.join(";"))
+  }
+  #[cfg(not(any(unix, windows)))]
   {
     None
   }
@@ -1582,8 +1672,7 @@ where
   F: FnMut(String),
 {
   let (final_args, stdin_payload) = build_cli_args_and_stdin(&agent.args, full_prompt);
-  let mut cmd = Command::new(&agent.command);
-  cmd.args(&final_args);
+  let mut cmd = cli_command(&agent.command, &final_args);
   if let Some(dir) = agent.workdir.as_deref().filter(|d| !d.trim().is_empty()) {
     cmd.current_dir(dir);
   }

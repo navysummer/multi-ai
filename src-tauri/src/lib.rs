@@ -3812,6 +3812,91 @@ struct CliClientDetect {
   searched_dirs: usize,
 }
 
+
+/// Windows 候选目录（纯函数，全平台编译便于单测；路径用反斜杠拼接）。
+#[allow(dead_code)]
+fn windows_cli_dirs(
+  home: &str,
+  appdata: Option<&str>,
+  local_appdata: Option<&str>,
+  program_files: Option<&str>,
+  program_files_x86: Option<&str>,
+  scoop: Option<&str>,
+) -> Vec<String> {
+  let mut dirs: Vec<String> = Vec::new();
+  let mut push = |d: String| {
+    if !d.is_empty() && !dirs.iter().any(|x| x.eq_ignore_ascii_case(&d)) { dirs.push(d); }
+  };
+  let roaming = appdata.map(|s| s.to_string())
+    .or_else(|| (!home.is_empty()).then(|| format!("{home}\\AppData\\Roaming")));
+  let local = local_appdata.map(|s| s.to_string())
+    .or_else(|| (!home.is_empty()).then(|| format!("{home}\\AppData\\Local")));
+  if let Some(r) = &roaming {
+    push(format!("{r}\\npm"));
+    push(format!("{r}\\nvm"));
+  }
+  if let Some(l) = &local {
+    for rel in ["pnpm", "Microsoft\\WindowsApps", "Programs", "Volta\\bin", "Yarn\\bin", "fnm_multishells"] {
+      push(format!("{l}\\{rel}"));
+    }
+  }
+  if let Some(scoop) = scoop.filter(|s| !s.is_empty()) {
+    push(format!("{scoop}\\shims"));
+  }
+  if !home.is_empty() {
+    for rel in [
+      "scoop\\shims", ".volta\\bin", ".bun\\bin", ".cargo\\bin", ".deno\\bin", ".local\\bin",
+      ".npm-global\\bin", ".yarn\\bin",
+      // 官方安装脚本目录（Windows 位置与 Unix 同为 home 下隐藏目录）
+      ".grok\\bin", ".stepcode\\bin", ".minimax-code\\bin", ".kimi-code\\bin", ".opencode\\bin",
+      ".claude\\bin", ".codex\\bin", ".pi\\bin", ".omp\\bin", ".hermes\\bin", ".openclaw\\bin",
+      ".antigravity\\bin", ".gemini\\bin",
+    ] {
+      push(format!("{home}\\{rel}"));
+    }
+  }
+  for pf in [program_files, program_files_x86].into_iter().flatten() {
+    if !pf.is_empty() {
+      push(format!("{pf}\\nodejs"));
+      push(format!("{pf}\\Git\\cmd"));
+    }
+  }
+  dirs
+}
+
+/// Linux 候选目录（纯函数）：snap / flatpak / linuxbrew。
+#[allow(dead_code)]
+fn linux_cli_dirs(home: &str) -> Vec<String> {
+  let mut dirs = vec![
+    "/snap/bin".to_string(),
+    "/var/lib/flatpak/exports/bin".to_string(),
+    "/home/linuxbrew/.linuxbrew/bin".to_string(),
+  ];
+  if !home.is_empty() {
+    dirs.push(format!("{home}/.local/share/flatpak/exports/bin"));
+    dirs.push(format!("{home}/.linuxbrew/bin"));
+  }
+  dirs
+}
+
+/// PATHEXT 解析（纯函数）：按 PATHEXT 顺序，小写去点去重，缺失时补默认四种。
+#[allow(dead_code)]
+fn pathext_extensions(pathext: Option<&str>) -> Vec<String> {
+  let mut exts: Vec<String> = Vec::new();
+  if let Some(raw) = pathext {
+    for part in raw.split(';') {
+      let ext = part.trim().trim_start_matches('.').to_ascii_lowercase();
+      if !ext.is_empty() && ext.chars().all(|c| c.is_ascii_alphanumeric()) && !exts.contains(&ext) {
+        exts.push(ext);
+      }
+    }
+  }
+  for fallback in ["exe", "cmd", "bat", "ps1"] {
+    if !exts.iter().any(|e| e == fallback) { exts.push(fallback.to_string()); }
+  }
+  exts
+}
+
 /// 候选搜索目录：进程 PATH + 登录 shell PATH（macOS GUI 缺失）+ 常见安装目录。
 fn cli_search_dirs(home: &str, path_env: Option<&std::ffi::OsStr>, login_path: Option<&str>) -> Vec<std::path::PathBuf> {
   let mut dirs: Vec<std::path::PathBuf> = Vec::new();
@@ -3826,6 +3911,21 @@ fn cli_search_dirs(home: &str, path_env: Option<&std::ffi::OsStr>, login_path: O
   }
   #[cfg(unix)]
   for extra in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/opt/local/bin"] {
+    push(std::path::PathBuf::from(extra), &mut dirs);
+  }
+  #[cfg(target_os = "linux")]
+  for extra in linux_cli_dirs(home) {
+    push(std::path::PathBuf::from(extra), &mut dirs);
+  }
+  #[cfg(windows)]
+  for extra in windows_cli_dirs(
+    home,
+    std::env::var("APPDATA").ok().as_deref(),
+    std::env::var("LOCALAPPDATA").ok().as_deref(),
+    std::env::var("ProgramFiles").ok().as_deref(),
+    std::env::var("ProgramFiles(x86)").ok().as_deref(),
+    std::env::var("SCOOP").ok().as_deref(),
+  ) {
     push(std::path::PathBuf::from(extra), &mut dirs);
   }
   if !home.is_empty() {
@@ -3922,9 +4022,11 @@ async fn detect_cli_clients(
       let cand = dir.join(&command);
       if is_executable_file(&cand) { found = Some(cand); break; }
       #[cfg(windows)]
-      for ext in ["exe", "cmd", "bat", "ps1"] {
-        let cand = dir.join(format!("{command}.{ext}"));
-        if cand.is_file() { found = Some(cand); break; }
+      if !command.contains('.') {
+        for ext in pathext_extensions(std::env::var("PATHEXT").ok().as_deref()) {
+          let cand = dir.join(format!("{command}.{ext}"));
+          if cand.is_file() { found = Some(cand); break; }
+        }
       }
       if found.is_some() { break; }
     }
@@ -3938,7 +4040,7 @@ async fn detect_cli_clients(
         Some(path) => {
           let path_buf = path.clone();
           let run = tokio::task::spawn_blocking(move || {
-            std::process::Command::new(&path_buf).arg("--version").output()
+            crate::group_transport::cli_command(&path_buf.to_string_lossy(), &["--version".to_string()]).output()
           });
           match tokio::time::timeout(std::time::Duration::from_secs(2), run).await {
             Ok(Ok(Ok(o))) => {
@@ -3973,6 +4075,47 @@ mod cli_detect_tests {
     // 去重
     let mut sorted = strs.clone(); sorted.sort(); sorted.dedup();
     assert_eq!(sorted.len(), strs.len());
+  }
+  #[test]
+  fn windows_dirs_cover_common_installers() {
+    let dirs = windows_cli_dirs(
+      r"C:\Users\test",
+      Some(r"C:\Users\test\AppData\Roaming"),
+      Some(r"C:\Users\test\AppData\Local"),
+      Some(r"C:\Program Files"),
+      Some(r"C:\Program Files (x86)"),
+      None,
+    );
+    for expect in [
+      r"C:\Users\test\AppData\Roaming\npm",
+      r"C:\Users\test\AppData\Local\pnpm",
+      r"C:\Users\test\scoop\shims",
+      r"C:\Users\test\.volta\bin",
+      r"C:\Users\test\.bun\bin",
+      r"C:\Users\test\.cargo\bin",
+      r"C:\Users\test\.local\bin",
+      r"C:\Users\test\.claude\bin",
+      r"C:\Program Files\nodejs",
+    ] {
+      assert!(dirs.iter().any(|d| d == expect), "missing {expect}");
+    }
+    // env 缺失时由 home 推导 AppData
+    let derived = windows_cli_dirs(r"C:\Users\test", None, None, None, None, Some(r"D:\scoop"));
+    assert!(derived.iter().any(|d| d == r"C:\Users\test\AppData\Roaming\npm"));
+    assert!(derived.iter().any(|d| d == r"D:\scoop\shims"));
+  }
+  #[test]
+  fn linux_dirs_cover_snap_flatpak_brew() {
+    let dirs = linux_cli_dirs("/home/test");
+    for expect in ["/snap/bin", "/var/lib/flatpak/exports/bin", "/home/linuxbrew/.linuxbrew/bin", "/home/test/.local/share/flatpak/exports/bin"] {
+      assert!(dirs.iter().any(|d| d == expect), "missing {expect}");
+    }
+  }
+  #[test]
+  fn pathext_parsing() {
+    assert_eq!(pathext_extensions(Some(".EXE;.CMD;.BAT")), vec!["exe", "cmd", "bat", "ps1"]);
+    assert_eq!(pathext_extensions(None), vec!["exe", "cmd", "bat", "ps1"]);
+    assert_eq!(pathext_extensions(Some(".cmd;.cmd;bad ext")), vec!["cmd", "exe", "bat", "ps1"]);
   }
 }
 
